@@ -11,6 +11,10 @@ on:
         description: Optional full base SHA for change checks (must be an ancestor of the checked commit)
         default: ''
         type: string
+      legacy-boundary:
+        description: Optional full SHA of the parent of the first canonical commit
+        default: ''
+        type: string
       artifact-name:
         description: Unique artifact name when calling this workflow more than once
         default: law-validation
@@ -28,9 +32,11 @@ jobs:
         env:
           VALIDATOR_REF: ${{ inputs.validator-ref }}
           CHANGE_BASE: ${{ inputs.change-base }}
+          LEGACY_BOUNDARY: ${{ inputs.legacy-boundary }}
         run: |
           [[ "$VALIDATOR_REF" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::validator-ref must be a full 40-character commit SHA"; exit 2; }
           [[ -z "$CHANGE_BASE" || "$CHANGE_BASE" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::change-base must be empty or a full 40-character commit SHA"; exit 2; }
+          [[ -z "$LEGACY_BOUNDARY" || "$LEGACY_BOUNDARY" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::legacy-boundary must be empty or a full 40-character commit SHA"; exit 2; }
       - name: Check out law data
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -55,8 +61,9 @@ jobs:
       - name: Validate law data and save reports
         env:
           CHANGE_BASE: ${{ inputs.change-base }}
+          LEGACY_BOUNDARY: ${{ inputs.legacy-boundary }}
         run: |
-          python3 validator/scripts/validate_law.py --repository law --validator validator --output reports --change-base "$CHANGE_BASE"
+          python3 validator/scripts/validate_law.py --repository law --validator validator --output reports --change-base "$CHANGE_BASE" --legacy-boundary "$LEGACY_BOUNDARY"
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

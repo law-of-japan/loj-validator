@@ -66,6 +66,7 @@ runner側は未完了とします（保存ファイルのサイズ上限では�
 ## 変更検査
 
 `change-base` は検査対象headの祖先である完全SHAを指定します（head自身は不可）。
+旧履歴の上で正本を開始した場合は、呼び出し側で `legacy-boundary` に正本の最初のコミットの親の完全SHAを指定できます。変更検査は引き続き `change-base` を指定したときに実行し、指定した境界を `provenance.json` の `legacyBoundary` に記録します。
 PRでは必要に応じて `${{ github.event.pull_request.base.sha }}`、mainへのpushでは
 `${{ github.event.before }}` を渡せます。ただし、PRのbaseが先に進んだ場合は
 headへ取り込むか、適切な共通祖先を別途決めてください。新規ブランチのpushに含まれる
