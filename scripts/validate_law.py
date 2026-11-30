@@ -51,16 +51,20 @@ def write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
 
-def validate(repository, validator, output, change_base=''):
+def validate(repository, validator, output, change_base='', legacy_boundary=''):
     output = Path(output).resolve()
     summary = []
     try:
         output.mkdir(parents=True, exist_ok=True)
-        if change_base and (not re.fullmatch('[0-9a-f]{40}', change_base) or change_base == '0' * 40):
-            raise ValueError('change-base must be a full commit SHA other than the zero SHA')
+        commits = (('change-base', change_base), ('legacy-boundary', legacy_boundary))
+        for name, commit in commits:
+            if commit and (not re.fullmatch('[0-9a-f]{40}', commit) or commit == '0' * 40):
+                raise ValueError(f'{name} must be a full commit SHA other than the zero SHA')
+        if legacy_boundary and not change_base:
+            raise ValueError('legacy-boundary requires change-base')
         # Keep Git history outside the artifact directory even on interruption.
         with tempfile.TemporaryDirectory(prefix='loj-ci-') as scratch:
-            status = _validate(repository, validator, output, change_base, Path(scratch), summary)
+            status = _validate(repository, validator, output, change_base, legacy_boundary, Path(scratch), summary)
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         status = 2 if isinstance(error, ValueError) else 3
         kind = 'configuration' if status == 2 else 'incomplete'
@@ -75,18 +79,20 @@ def validate(repository, validator, output, change_base=''):
     return status
 
 
-def _validate(repository, validator, output, change_base, scratch, summary):
+def _validate(repository, validator, output, change_base, legacy_boundary, scratch, summary):
     repository, validator, output = (Path(p).resolve() for p in (repository, validator, output))
     output.mkdir(parents=True, exist_ok=True)
     if not (repository / 'history.yaml').is_file():
         raise ValueError('A law repository with history.yaml is required')
     head = git(repository, 'rev-parse', 'HEAD')
-    if change_base == head:
-        raise ValueError('change-base must precede the checked head')
-    if change_base:
-        ancestor = git_run(repository, 'merge-base', '--is-ancestor', change_base, head, check=False)
+    for name, commit in (('change-base', change_base), ('legacy-boundary', legacy_boundary)):
+        if not commit:
+            continue
+        if commit == head:
+            raise ValueError(f'{name} must precede the checked head')
+        ancestor = git_run(repository, 'merge-base', '--is-ancestor', commit, head, check=False)
         if ancestor.returncode == 1:
-            raise ValueError('change-base must be an ancestor of the checked head')
+            raise ValueError(f'{name} must be an ancestor of the checked head')
         ancestor.check_returncode()
     executable = validator / 'target/release' / ('loj-validator.exe' if os.name == 'nt' else 'loj-validator')
     provenance = {
@@ -96,6 +102,8 @@ def _validate(repository, validator, output, change_base, scratch, summary):
         'binarySha256': hashlib.sha256(executable.read_bytes()).hexdigest(),
         'note': 'Directory reports are not canonical-commit certification. L2 and L4 are not checked.',
     }
+    if legacy_boundary:
+        provenance['legacyBoundary'] = legacy_boundary
     write_json(output / 'provenance.json', provenance)
     jobs = [(level, [str(repository), '--level', level]) for level in ('L0', 'L1', 'L3')]
     jobs.append(('rebuild', [str(repository), '--check', 'rebuild']))
@@ -120,7 +128,10 @@ def _validate(repository, validator, output, change_base, scratch, summary):
                 if original_error is None:
                     raise
                 print(f'incomplete: temporary ref cleanup also failed: {error}', file=sys.stderr)
-        jobs.append(('change', [str(bundle), '--base', change_base, '--head', head]))
+        args = [str(bundle), '--base', change_base, '--head', head]
+        if legacy_boundary:
+            args.extend(['--legacy-boundary', legacy_boundary])
+        jobs.append(('change', args))
     for name, args in jobs:
         command = [str(executable), 'check', *args, '--format', 'json']
         report_path = output / f'{name}.json'
@@ -156,5 +167,6 @@ if __name__ == '__main__':
     parser.add_argument('--validator', required=True)
     parser.add_argument('--output', required=True)
     parser.add_argument('--change-base', default='')
+    parser.add_argument('--legacy-boundary', default='')
     args = parser.parse_args()
-    raise SystemExit(validate(args.repository, args.validator, args.output, args.change_base))
+    raise SystemExit(validate(args.repository, args.validator, args.output, args.change_base, args.legacy_boundary))

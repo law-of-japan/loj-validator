@@ -81,6 +81,26 @@ class ValidationTests(unittest.TestCase):
         self.assertFalse((self.output / 'provenance.json').exists())
         self.assert_runner_error('configuration', 'full commit SHA')
 
+    def test_invalid_legacy_boundary(self):
+        # The mocked head is also invalid as a boundary.
+        for boundary in ('main', '0' * 40, 'a' * 40):
+            with self.subTest(boundary=boundary), patch.object(validate_law, 'git', return_value='a' * 40), patch.object(validate_law, 'git_run', return_value=subprocess.CompletedProcess(['git'], 0)):
+                self.assertEqual(validate_law.validate(self.repo, self.validator, self.output,
+                                                       'b' * 40, boundary), 2)
+                self.assert_runner_error('configuration', 'legacy-boundary')
+
+    def test_boundary_requires_change_base(self):
+        self.assertEqual(validate_law.validate(self.repo, self.validator, self.output,
+                                               legacy_boundary='b' * 40), 2)
+        self.assert_runner_error('configuration', 'legacy-boundary requires change-base')
+
+    def test_boundary_must_be_reachable_from_head(self):
+        results = [subprocess.CompletedProcess(['git'], code) for code in (0, 1)]
+        with patch.object(validate_law, 'git', return_value='a' * 40), patch.object(validate_law, 'git_run', side_effect=results):
+            self.assertEqual(validate_law.validate(self.repo, self.validator, self.output,
+                                                   'b' * 40, 'c' * 40), 2)
+        self.assert_runner_error('configuration', 'legacy-boundary must be an ancestor')
+
     def test_zero_exit_cannot_override_negative_or_no_applicable_results(self):
         for state in ('fail', 'incomplete', 'notApplicable'):
             report = json.dumps({'results': [{'check': 'L0', 'result': state}]}).encode()
@@ -164,7 +184,9 @@ class ValidationTests(unittest.TestCase):
         for key, value in [('user.name', 'Test'), ('user.email', 'test@example.invalid')]:
             validate_law.git(self.repo, 'config', key, value)
         validate_law.git(self.repo, 'add', '.')
-        validate_law.git(self.repo, 'commit', '-m', 'base')
+        validate_law.git(self.repo, 'commit', '-m', 'old history')
+        old = validate_law.git(self.repo, 'rev-parse', 'HEAD')
+        validate_law.git(self.repo, 'commit', '--allow-empty', '-m', 'boundary')
         base = validate_law.git(self.repo, 'rev-parse', 'HEAD')
         validate_law.git(self.repo, 'checkout', '--detach')
         (self.repo / 'history.yaml').write_text('changed synthetic fixture')
@@ -187,13 +209,23 @@ class ValidationTests(unittest.TestCase):
                 self.assertNotEqual(bundle.parent, self.output)
                 refs = real_git(self.repo, 'bundle', 'list-heads', str(bundle))
                 self.assertIn(head + ' refs/heads/loj-ci-validation', refs)
+                imported = self.root / 'imported'
+                real_git(self.root, 'init', '--bare', str(imported))
+                real_git(imported, 'fetch', str(bundle), 'refs/heads/loj-ci-validation')
+                self.assertEqual(real_git(imported, 'rev-parse', 'FETCH_HEAD^'), base)
+                self.assertEqual(real_git(imported, 'rev-parse', base + '^'), old)
+                real_git(imported, 'cat-file', '-e', old + '^{commit}')
+                self.assertEqual(command[command.index('--legacy-boundary') + 1], base)
                 self.assertEqual(command[command.index('--base') + 1], base)
                 self.assertEqual(command[command.index('--head') + 1], head)
             kwargs['stdout'].write(b'{"results": [{"check": "L0", "result": "pass"}]}')
             return subprocess.CompletedProcess(command, 0)
 
         with patch.object(validate_law, 'git', side_effect=git), patch.object(validate_law.subprocess, 'run', side_effect=run):
-            self.assertEqual(validate_law.validate(self.repo, self.validator, self.output, base), 0)
+            self.assertEqual(validate_law.validate(self.repo, self.validator, self.output, base, base), 0)
+        provenance = json.loads((self.output / 'provenance.json').read_text())
+        self.assertEqual(provenance['legacyBoundary'], base)
+        self.assertTrue(all('--legacy-boundary' not in command for command in calls[:-1]))
         self.assertEqual(len(calls), 5)
         self.assertEqual(len(bundles), 1)
         self.assertFalse(bundles[0].exists())
