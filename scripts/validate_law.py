@@ -60,6 +60,8 @@ def validate(repository, validator, output, change_base='', legacy_boundary=''):
         for name, commit in commits:
             if commit and (not re.fullmatch('[0-9a-f]{40}', commit) or commit == '0' * 40):
                 raise ValueError(f'{name} must be a full commit SHA other than the zero SHA')
+        if legacy_boundary and not change_base:
+            raise ValueError('legacy-boundary requires change-base')
         # Keep Git history outside the artifact directory even on interruption.
         with tempfile.TemporaryDirectory(prefix='loj-ci-') as scratch:
             status = _validate(repository, validator, output, change_base, legacy_boundary, Path(scratch), summary)

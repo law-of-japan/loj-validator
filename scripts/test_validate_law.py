@@ -82,11 +82,24 @@ class ValidationTests(unittest.TestCase):
         self.assert_runner_error('configuration', 'full commit SHA')
 
     def test_invalid_legacy_boundary(self):
+        # The mocked head is also invalid as a boundary.
         for boundary in ('main', '0' * 40, 'a' * 40):
-            with self.subTest(boundary=boundary), patch.object(validate_law, 'git', return_value='a' * 40):
+            with self.subTest(boundary=boundary), patch.object(validate_law, 'git', return_value='a' * 40), patch.object(validate_law, 'git_run', return_value=subprocess.CompletedProcess(['git'], 0)):
                 self.assertEqual(validate_law.validate(self.repo, self.validator, self.output,
-                                                       legacy_boundary=boundary), 2)
+                                                       'b' * 40, boundary), 2)
                 self.assert_runner_error('configuration', 'legacy-boundary')
+
+    def test_boundary_requires_change_base(self):
+        self.assertEqual(validate_law.validate(self.repo, self.validator, self.output,
+                                               legacy_boundary='b' * 40), 2)
+        self.assert_runner_error('configuration', 'legacy-boundary requires change-base')
+
+    def test_boundary_must_be_reachable_from_head(self):
+        results = [subprocess.CompletedProcess(['git'], code) for code in (0, 1)]
+        with patch.object(validate_law, 'git', return_value='a' * 40), patch.object(validate_law, 'git_run', side_effect=results):
+            self.assertEqual(validate_law.validate(self.repo, self.validator, self.output,
+                                                   'b' * 40, 'c' * 40), 2)
+        self.assert_runner_error('configuration', 'legacy-boundary must be an ancestor')
 
     def test_zero_exit_cannot_override_negative_or_no_applicable_results(self):
         for state in ('fail', 'incomplete', 'notApplicable'):
