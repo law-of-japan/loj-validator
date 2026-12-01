@@ -106,7 +106,7 @@ class ValidationTests(unittest.TestCase):
     def test_outcome_checks_exit_code_independently(self):
         for code, expected in [(0, 'pass'), (1, 'fail'), (2, 'error'), (3, 'notApplicable')]:
             with self.subTest(code=code):
-                self.assertEqual(validate_law.outcome(code, True, True), expected)
+                self.assertEqual(validate_law.outcome(code, valid_json=True, not_applicable=True), expected)
 
     def test_not_applicable_requires_incomplete_exit_code(self):
         passed = b'{"results": [{"check": "L3", "result": "pass"}]}'
