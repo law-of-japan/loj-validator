@@ -1,4 +1,4 @@
-# Next specification implementation (loj/v1alpha2 and the new kinds)
+# Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
 Target: loj-spec commit `84aea0089c295710d2bdd42078984f77112a2cc3`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
@@ -10,7 +10,7 @@ Target: loj-spec commit `84aea0089c295710d2bdd42078984f77112a2cc3`, vendored as
 | Module | Checks | Requirements |
 |---|---|---|
 | `common` | strict bytes, CORE-03 YAML, report, TimePoint arithmetic, schema-error mapping | CORE-03, VAL-04, VAL-07, TIME-02/03 |
-| `v1alpha2` | L0, L1 of one version package (built on the v1alpha1 pipeline) | BASIC, MAN, MD, HEAD, NUM, DIR, DISP, AST, SRC, ID, REF, PARA, TABLE, PRE, TOC, AMEND |
+| `v1alpha2` | L0, L1 of one `loj/v1alpha2` or `loj/v1alpha3` version package (built on the v1alpha1 pipeline) | BASIC, MAN, MD, HEAD, NUM, DIR, DISP, AST, SRC, ID, REF, PARA, TABLE, PRE, TOC, AMEND |
 | `repository` | L0/L1 of every version, L3 `historyStructure`, L3 `evidence` | HIST, REV, TIME, TYPE, GLYPH |
 | `registry` | registry check of `loj-registry/v1alpha1` and `v1alpha2` Records; Record resolution | REG, RID |
 | `xref` | L4 `relationResolution`, `relationConsistency`, `timeConsistency`, `displayConsistency` | XREF-01..03, XREF-05/06 |
@@ -231,12 +231,21 @@ or nothing passed.
 | Suite | Normative | Passed | Informative (not counted) |
 |---|---|---|---|
 | loj/v1alpha2 | 232 | 232 | 1 (pkg-026, L2) |
+| loj/v1alpha3 | 7 | 7 | 0 |
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
 | loj-glyphs/v1alpha1 | 34 | 34 | 0 |
 | loj-registry/v1alpha1 | 16 | 16 | 0 |
 | loj-registry/v1alpha2 | 7 | 7 | 0 |
 | loj-rebuild/v1alpha1 | 7 | 7 | 0 |
+
+`loj/v1alpha3` shares the `loj/v1alpha2` pipeline. The manifest's `schemaVersion`
+selects the schemas and is carried by every diagnostic and the AST. The only
+difference is DISP-01: an item display may be `第` and exactly one NUM-01 kanji
+component (`第十一`), never digits, a branch or an empty rank. The number is compared
+without `第`, and the display and text keep it. Paragraphs and subitems never take
+this form, and each item is checked on its own, so ranked and plain items may be
+mixed. XREF-05 reads the law number of either version.
 
 Each Record is checked under the registry version it declares, and its diagnostics
 carry that version. `loj-registry/v1alpha2` adds the required `names` list (REG-06):
@@ -247,15 +256,15 @@ missing top-level field of a v1alpha2 Record is REG-02 (VAL-07; v1alpha1 still r
 REG-01, #88). Names are never used to resolve references (RID-03). Which mixtures of
 versions may be read together (CORE-05) is not checked yet.
 
-The other draft versions of the pinned commit, `loj/v1alpha3` and `loj-glyphs/v1alpha2`,
-are not supported yet: their suites (pkg-001..007, glyph-001..002) are not run, and inputs declaring these versions
+The other draft version of the pinned commit, `loj-glyphs/v1alpha2`, is not supported
+yet: its suite (glyph-001..002) is not run, and inputs declaring this version
 are reported incomplete (VAL-04) rather than passed or failed.
 
 Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 470 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 477 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are

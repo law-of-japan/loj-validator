@@ -1,4 +1,9 @@
-//! `loj/v1alpha2` version packages: L0 and L1 (spec/v1alpha2).
+//! `loj/v1alpha2` and `loj/v1alpha3` version packages: L0 and L1
+//! (spec/v1alpha2, spec/v1alpha3).
+//!
+//! The two versions differ only in DISP-01: `loj/v1alpha3` also accepts a
+//! ranked item display (`第一`). Everything else is shared, and every
+//! diagnostic and the AST carry the version the manifest declares.
 //!
 //! Built on the v1alpha1 pipeline (manifest, CommonMark regions, markers,
 //! rank stack, IDs, byte positions) with unnumbered paragraphs (PARA-01),
@@ -18,6 +23,57 @@ pub const MANIFEST_SCHEMA: &str =
     include_str!("../../../../vendor/loj-spec/schemas/v1alpha2/manifest.schema.json");
 pub const AST_SCHEMA: &str =
     include_str!("../../../../vendor/loj-spec/schemas/v1alpha2/ast.schema.json");
+pub const SCHEMA_VERSION_V3: &str = "loj/v1alpha3";
+pub const MANIFEST_SCHEMA_V3: &str =
+    include_str!("../../../../vendor/loj-spec/schemas/v1alpha3/manifest.schema.json");
+pub const AST_SCHEMA_V3: &str =
+    include_str!("../../../../vendor/loj-spec/schemas/v1alpha3/ast.schema.json");
+
+/// A supported version-package `schemaVersion`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Version {
+    V1alpha2,
+    V1alpha3,
+}
+
+impl Version {
+    /// The version a `schemaVersion` value names, if it is supported.
+    #[must_use]
+    pub fn parse(schema_version: &str) -> Option<Version> {
+        match schema_version {
+            SCHEMA_VERSION => Some(Version::V1alpha2),
+            SCHEMA_VERSION_V3 => Some(Version::V1alpha3),
+            _ => None,
+        }
+    }
+    #[must_use]
+    pub fn schema_version(self) -> &'static str {
+        match self {
+            Version::V1alpha2 => SCHEMA_VERSION,
+            Version::V1alpha3 => SCHEMA_VERSION_V3,
+        }
+    }
+    /// DISP-01 of loj/v1alpha3: an item may display its rank (`第一`).
+    fn ranked_items(self) -> bool {
+        self == Version::V1alpha3
+    }
+    fn manifest_validator(self) -> &'static jsonschema::Validator {
+        static V2: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+        static V3: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+        match self {
+            Version::V1alpha2 => V2.get_or_init(|| validator(MANIFEST_SCHEMA, &[])),
+            Version::V1alpha3 => V3.get_or_init(|| validator(MANIFEST_SCHEMA_V3, &[])),
+        }
+    }
+    fn ast_validator(self) -> &'static jsonschema::Validator {
+        static V2: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+        static V3: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+        match self {
+            Version::V1alpha2 => V2.get_or_init(|| validator(AST_SCHEMA, &[])),
+            Version::V1alpha3 => V3.get_or_init(|| validator(AST_SCHEMA_V3, &[])),
+        }
+    }
+}
 pub const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 pub const MAX_TOTAL_BYTES: usize = 128 * 1024 * 1024;
 
@@ -46,6 +102,8 @@ pub(super) struct Context {
     positions: Vec<Value>,
     source_map: Map<String, Value>,
     level: Check,
+    /// The declared version; loj/v1alpha2 until the manifest has been read.
+    version: Version,
     /// L0 could not be completed (IO, limits, unsupported version).
     incomplete: bool,
     /// Some listed document could not be read; L1 cannot be completed.
@@ -60,6 +118,7 @@ impl Default for Context {
             positions: Vec::new(),
             source_map: Map::new(),
             level: Check::L0,
+            version: Version::V1alpha2,
             incomplete: false,
             missing: false,
         }
@@ -70,7 +129,8 @@ impl Context {
     fn diag(&mut self, rule: &str, message: &str, path: &str, start: usize, end: usize) {
         self.diagnostics.push((
             self.level,
-            Diagnostic::error(rule, SCHEMA_VERSION, message).at(path, Some((start, end))),
+            Diagnostic::error(rule, self.version.schema_version(), message)
+                .at(path, Some((start, end))),
         ));
     }
     /// A diagnostic with an implementation code of its own instead of the
@@ -85,7 +145,7 @@ impl Context {
     ) {
         self.diagnostics.push((
             self.level,
-            Diagnostic::error(rule, SCHEMA_VERSION, message)
+            Diagnostic::error(rule, self.version.schema_version(), message)
                 .with_code(code)
                 .at(path, Some((span.start, span.end))),
         ));
@@ -163,7 +223,7 @@ pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
                 );
             }
             let tree = syntax::build(&manifest, &documents, &mut ctx);
-            if !ast_validator().is_valid(&tree) {
+            if !ctx.version.ast_validator().is_valid(&tree) {
                 ctx.diag(
                     "AST-01",
                     "Constructed tree fails AST schema",
@@ -229,15 +289,6 @@ pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
         source_map: ctx.source_map,
         sources: ctx.sources.iter().map(Source::to_json).collect(),
     }
-}
-
-fn ast_validator() -> &'static jsonschema::Validator {
-    static V: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
-    V.get_or_init(|| validator(AST_SCHEMA, &[]))
-}
-fn manifest_validator() -> &'static jsonschema::Validator {
-    static V: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
-    V.get_or_init(|| validator(MANIFEST_SCHEMA, &[]))
 }
 
 #[cfg(test)]
