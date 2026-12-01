@@ -675,3 +675,187 @@ fn a_deleted_article_needs_a_blank_line_or_the_end_of_the_file() {
     let blank = content.replace("削除\n<!--", "削除\n\n<!--");
     assert_eq!(rules(&package(&dir, &blank)), Vec::<String>::new());
 }
+
+fn record_v2(id: &str, names: Value) -> Value {
+    let mut r = record(id);
+    r["schemaVersion"] = json!("loj-registry/v1alpha2");
+    r["names"] = names;
+    r
+}
+fn name(id: &str, kind: &str, value: &str) -> Value {
+    json!({"id":id,"kind":kind,"value":value,
+        "evidence":[{"source":"s","locator":"法令略称"}],"verification":{"state":"confirmed"}})
+}
+/// Registry check of the given Records: the result and the (rule, schemaVersion) of each error.
+fn registry(records: &[Value]) -> (Option<ResultValue>, Vec<(String, String)>) {
+    let dir = Scratch::new();
+    for r in records {
+        dir.write(
+            &format!("records/{}.yaml", r["id"].as_str().unwrap()),
+            r.to_string(),
+        );
+    }
+    let report = run_with_space(
+        &Input::Registry(dir.0.clone()),
+        &[Check::REGISTRY],
+        Some("loj"),
+    );
+    let errors = report
+        .diagnostics
+        .iter()
+        .filter(|d| d.class == Class::Error)
+        .map(|d| (d.rule.clone(), d.schema_version.clone()))
+        .collect();
+    (report.result(Check::REGISTRY), errors)
+}
+fn reg06() -> Vec<(String, String)> {
+    vec![("REG-06".into(), "loj-registry/v1alpha2".into())]
+}
+
+#[test]
+fn registry_names_compare_kind_and_code_points_within_one_record() {
+    let pass = (Some(ResultValue::Pass), vec![]);
+    // The same value under another kind, or in another Record, is allowed.
+    assert_eq!(
+        registry(&[record_v2(
+            "a7k2m9qd3x",
+            json!([
+                name("m1", "abbreviation", "祝日法"),
+                name("m2", "commonName", "祝日法")
+            ])
+        )]),
+        pass
+    );
+    assert_eq!(
+        registry(&[
+            record_v2("a7k2m9qd3x", json!([name("m1", "abbreviation", "祝日法")])),
+            record_v2("b7k2m9qd3x", json!([name("m1", "abbreviation", "祝日法")])),
+        ]),
+        pass
+    );
+    // Values are code point sequences, never normalized: a decomposed
+    // dakuten, a full-width letter and a CJK compatibility ideograph differ.
+    for (a, b) in [
+        ("ガス法", "カ\u{3099}ス法"),
+        ("Ａ法", "A法"),
+        ("\u{f9a2}法", "廉法"),
+    ] {
+        assert_eq!(
+            registry(&[record_v2(
+                "a7k2m9qd3x",
+                json!([name("m1", "abbreviation", a), name("m2", "abbreviation", b)])
+            )]),
+            pass,
+            "{a} {b}"
+        );
+    }
+    let duplicate = registry(&[record_v2(
+        "a7k2m9qd3x",
+        json!([
+            name("m1", "abbreviation", "祝日法"),
+            name("m2", "abbreviation", "祝日法")
+        ]),
+    )]);
+    assert_eq!(duplicate, (Some(ResultValue::Fail), reg06()));
+    let same_id = registry(&[record_v2(
+        "a7k2m9qd3x",
+        json!([
+            name("m1", "abbreviation", "祝日法"),
+            name("m1", "commonName", "休日法")
+        ]),
+    )]);
+    assert_eq!(same_id, (Some(ResultValue::Fail), reg06()));
+    // A name id may repeat the id of a number claim or a Source.
+    assert_eq!(
+        registry(&[record_v2(
+            "a7k2m9qd3x",
+            json!([name("s", "abbreviation", "祝日法")])
+        )]),
+        pass
+    );
+}
+
+#[test]
+fn registry_names_need_evidence_and_are_never_retracted() {
+    let mut empty = name("m1", "abbreviation", "祝日法");
+    empty["evidence"] = json!([]);
+    empty["verification"] = json!({"state":"unverified","reason":"未照合"});
+    assert_eq!(
+        registry(&[record_v2("a7k2m9qd3x", json!([empty.clone()]))]),
+        (Some(ResultValue::Fail), reg06())
+    );
+    // A confirmed name without evidence also breaks TYPE-05.
+    empty["verification"] = json!({"state":"confirmed"});
+    let (result, errors) = registry(&[record_v2("a7k2m9qd3x", json!([empty]))]);
+    assert_eq!(result, Some(ResultValue::Fail));
+    assert!(errors.contains(&reg06()[0]), "{errors:?}");
+    assert!(
+        errors.contains(&("TYPE-05".into(), "common/v1alpha1".into())),
+        "{errors:?}"
+    );
+    let mut retracted = name("m1", "abbreviation", "祝日法");
+    retracted["verification"] = json!({"state":"retracted","reason":"誤り"});
+    assert_eq!(
+        registry(&[record_v2("a7k2m9qd3x", json!([retracted]))]).1,
+        reg06()
+    );
+    // A field missing inside a name is REG-06, not the top-level REG-02.
+    for field in ["id", "kind", "value", "evidence", "verification"] {
+        let mut partial = name("m1", "abbreviation", "祝日法");
+        partial.as_object_mut().unwrap().remove(field);
+        let mut errors = registry(&[record_v2("a7k2m9qd3x", json!([partial]))]).1;
+        // A confirmed name without evidence also breaks TYPE-05.
+        errors.retain(|e| !(field == "evidence" && e.0 == "TYPE-05"));
+        assert_eq!(errors, reg06(), "{field}");
+    }
+    let mut empty_value = name("m1", "abbreviation", "");
+    assert_eq!(
+        registry(&[record_v2("a7k2m9qd3x", json!([empty_value.clone()]))]).1,
+        reg06()
+    );
+    empty_value["value"] = json!("祝日法");
+    empty_value["kind"] = json!("title");
+    assert_eq!(
+        registry(&[record_v2("a7k2m9qd3x", json!([empty_value]))]).1,
+        reg06()
+    );
+    // The evidence of a name cites a Source of its Record (TYPE-03).
+    let mut unknown = name("m1", "abbreviation", "祝日法");
+    unknown["evidence"] = json!([{"source":"missing","locator":"1"}]);
+    assert_eq!(
+        registry(&[record_v2("a7k2m9qd3x", json!([unknown]))]).1,
+        [("TYPE-03".to_owned(), "common/v1alpha1".to_owned())]
+    );
+}
+
+#[test]
+fn registry_versions_are_checked_by_their_own_record() {
+    // v1alpha2 requires the list (REG-02); v1alpha1 does not know it (REG-01).
+    let mut missing = record_v2("a7k2m9qd3x", json!([]));
+    missing.as_object_mut().unwrap().remove("names");
+    assert_eq!(
+        registry(&[missing]).1,
+        [("REG-02".to_owned(), "loj-registry/v1alpha2".to_owned())]
+    );
+    let mut v1 = record("a7k2m9qd3x");
+    v1["names"] = json!([]);
+    assert_eq!(
+        registry(&[v1]).1,
+        [("REG-01".to_owned(), "loj-registry/v1alpha1".to_owned())]
+    );
+    // A collision is stamped with the version of the Record that reports it.
+    let (_, errors) = registry(&[record("a7k2m9qd3x"), {
+        let mut b = record_v2("b7k2m9qd3x", json!([]));
+        b["aliases"] = json!([{"id":"A7K2M9QD3X","evidence":[{"source":"s","locator":"1"}],
+            "verification":{"state":"confirmed"}}]);
+        b
+    }]);
+    assert_eq!(
+        errors,
+        [("RID-01".to_owned(), "loj-registry/v1alpha2".to_owned())]
+    );
+    // Other versions stay unprocessable.
+    let mut v3 = record_v2("a7k2m9qd3x", json!([]));
+    v3["schemaVersion"] = json!("loj-registry/v1alpha3");
+    assert_eq!(registry(&[v3]).0, Some(ResultValue::Incomplete));
+}

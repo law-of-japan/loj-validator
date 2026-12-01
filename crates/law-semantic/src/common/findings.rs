@@ -128,7 +128,12 @@ impl Findings {
             }
             if instance.ends_with("/space") {
                 rule = "RID-04";
-                sv = "loj-registry/v1alpha1";
+                // A Record keeps the registry version its classifier returned
+                // (any loj-registry version, including later ones); other files
+                // cite v1alpha1, where RID-04 is the same.
+                if !sv.starts_with("loj-registry/") {
+                    sv = "loj-registry/v1alpha1";
+                }
             }
             self.error(check, rule, sv, e.to_string(), path, &instance);
         }

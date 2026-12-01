@@ -286,6 +286,8 @@ fn resolve(
         Err(e) => return err(f, "FIXREF-02", e),
     };
     if !crate::common::valid_registration_space(&p.space) {
+        // A reference string belongs to no Record; RID-04 is the same in
+        // every registry version, so v1alpha1 is cited.
         f.error(
             RF,
             "RID-04",
