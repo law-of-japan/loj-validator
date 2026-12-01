@@ -247,7 +247,8 @@ without `第`, and the display and text keep it. Paragraphs and subitems never t
 this form, and each item is checked on its own, so ranked and plain items may be
 mixed. XREF-05 reads the law number of either version. Which versions may be read
 together (CORE-05) is not checked yet: a repository holding `rebuild.yaml` and
-`loj/v1alpha3` packages is still checked rather than reported unprocessable.
+`loj/v1alpha3` packages is still checked rather than reported unprocessable
+(the last part of #86).
 
 Each Record is checked under the registry version it declares, and its diagnostics
 carry that version. `loj-registry/v1alpha2` adds the required `names` list (REG-06):

@@ -1012,10 +1012,51 @@ fn display_consistency_reads_loj_v1alpha3_packages() {
         let manifest = entry.unwrap().path().join("law.yaml");
         let text = std::fs::read_to_string(&manifest).unwrap();
         assert!(text.contains("loj/v1alpha2"));
-        std::fs::write(&manifest, text.replace("loj/v1alpha2", "loj/v1alpha3")).unwrap();
+        let text = text.replace("loj/v1alpha2", "loj/v1alpha3");
+        assert!(!text.contains("loj/v1alpha2"));
+        std::fs::write(&manifest, text).unwrap();
         changed += 1;
     }
     assert!(changed > 0);
     // The package number is compared the same way, not left undetermined.
     assert_eq!(check(), v2);
+}
+
+#[test]
+fn repository_checks_read_loj_v1alpha3_packages() {
+    let spec = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/loj-spec");
+    let dir = Scratch::new();
+    copy_tree(
+        &spec.join("conformance/loj-history/v1alpha1/valid/hist-001/repo"),
+        &dir.0,
+    );
+    // Without a rebuild report, so the packages may be loj/v1alpha3 (CORE-05).
+    std::fs::remove_file(dir.0.join("rebuild.yaml")).unwrap();
+    let checks = [
+        Check::L0,
+        Check::L1,
+        Check::HISTORY_STRUCTURE,
+        Check::EVIDENCE,
+    ];
+    let check = || run_with_space(&Input::Repository(dir.0.clone()), &checks, Some("loj"));
+    let v2 = check();
+    for c in checks {
+        assert_eq!(v2.result(c), Some(ResultValue::Pass), "{c:?}");
+    }
+    let mut changed = 0;
+    for entry in std::fs::read_dir(dir.0.join("versions")).unwrap() {
+        let manifest = entry.unwrap().path().join("law.yaml");
+        let text = std::fs::read_to_string(&manifest)
+            .unwrap()
+            .replace("loj/v1alpha2", "loj/v1alpha3");
+        assert!(!text.contains("loj/v1alpha2"));
+        std::fs::write(&manifest, text).unwrap();
+        changed += 1;
+    }
+    assert!(changed > 0);
+    let v3 = check();
+    for c in checks {
+        assert_eq!(v3.result(c), Some(ResultValue::Pass), "{c:?}");
+    }
+    assert_eq!(v3.diagnostics.len(), v2.diagnostics.len());
 }
