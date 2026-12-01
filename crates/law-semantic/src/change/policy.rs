@@ -567,7 +567,7 @@ fn registry_ids(change: &Change<'_>, before: &Snapshot, after: &Snapshot, f: &mu
             f.error(
                 CH,
                 "REG-01",
-                crate::registry::REGISTRY,
+                crate::registry::rule_version(record),
                 format!("retired Record file must be retained: {path}"),
                 change.at,
                 "",
@@ -601,7 +601,7 @@ fn registry_ids(change: &Change<'_>, before: &Snapshot, after: &Snapshot, f: &mu
                     f.error(
                         CH,
                         "RID-05",
-                        crate::registry::REGISTRY,
+                        crate::registry::rule_version(record),
                         format!("retired registry identifier reused in {path}"),
                         change.at,
                         "",

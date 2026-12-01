@@ -532,6 +532,11 @@ fn registry_v1alpha1() {
 }
 
 #[test]
+fn registry_v1alpha2() {
+    suite("loj-registry/v1alpha2");
+}
+
+#[test]
 fn common_v1alpha1() {
     suite("common/v1alpha1");
 }

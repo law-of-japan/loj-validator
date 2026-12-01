@@ -1,5 +1,11 @@
-//! Registry checks (loj-registry/v1alpha1: REG, RID), reported apart from
-//! the conformance levels (REG-01), and Record resolution for L4 (XREF-01).
+//! Registry checks (loj-registry/v1alpha1 and v1alpha2: REG, RID), reported
+//! apart from the conformance levels (REG-01), and Record resolution for L4
+//! (XREF-01).
+//!
+//! loj-registry/v1alpha2 is v1alpha1 with the required `names` list
+//! (REG-06). Each Record is checked under the version it declares, and its
+//! diagnostics carry that version. Names are never used for resolution
+//! (RID-03).
 use crate::common::findings::{common_type_rule, Findings};
 use crate::common::{load_yaml, Check, Loaded, Report, COMMON};
 use serde_json::{json, Value};
@@ -9,16 +15,46 @@ use std::path::Path;
 pub const REGISTRY: &str = "loj-registry/v1alpha1";
 pub const SCHEMA: &str =
     include_str!("../../../vendor/loj-spec/schemas/loj-registry/v1alpha1/record.schema.json");
+pub const REGISTRY_V2: &str = "loj-registry/v1alpha2";
+pub const SCHEMA_V2: &str =
+    include_str!("../../../vendor/loj-spec/schemas/loj-registry/v1alpha2/record.schema.json");
 const R: Check = Check::REGISTRY;
 
-fn validator() -> &'static jsonschema::Validator {
-    static V: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
-    V.get_or_init(|| crate::common::validator(SCHEMA, &[crate::repository::history::TYPES]))
+/// The supported registry version a Record declares, if any.
+#[must_use]
+pub fn version(record: &Value) -> Option<&'static str> {
+    match record["schemaVersion"].as_str() {
+        Some(REGISTRY) => Some(REGISTRY),
+        Some(REGISTRY_V2) => Some(REGISTRY_V2),
+        _ => None,
+    }
 }
 
-fn classify(schema_path: &str, _instance: &str) -> (Check, &'static str, &'static str) {
+/// The version to stamp on a diagnostic about `record`: the one it
+/// declares, or v1alpha1 for rules that are the same in every version.
+#[must_use]
+pub fn rule_version(record: &Value) -> &'static str {
+    version(record).unwrap_or(REGISTRY)
+}
+
+fn validator(version: &str) -> &'static jsonschema::Validator {
+    static V1: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+    static V2: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+    let types = crate::repository::history::TYPES;
+    if version == REGISTRY_V2 {
+        V2.get_or_init(|| crate::common::validator(SCHEMA_V2, &[types]))
+    } else {
+        V1.get_or_init(|| crate::common::validator(SCHEMA, &[types]))
+    }
+}
+
+fn classify(
+    schema_path: &str,
+    _instance: &str,
+    registry: &'static str,
+) -> (Check, &'static str, &'static str) {
     if schema_path.contains("/$defs/spaceId") || schema_path.contains("/properties/space/") {
-        return (R, "RID-04", REGISTRY);
+        return (R, "RID-04", registry);
     }
     if schema_path.starts_with("/properties/numbers/items/properties/glyphs") {
         return (R, "GLYPH-05", crate::repository::GLYPHS);
@@ -29,7 +65,17 @@ fn classify(schema_path: &str, _instance: &str) -> (Check, &'static str, &'stati
         }
     }
     if schema_path.starts_with("/properties/numbers") {
-        return (R, "REG-03", REGISTRY);
+        return (R, "REG-03", registry);
+    }
+    // REG-06 (v1alpha2): the form of each name. Common types inside a name
+    // (claimRule, Evidence, Verification) are reported by their own rules above.
+    if registry == REGISTRY_V2 && schema_path.starts_with("/properties/names") {
+        return (R, "REG-06", registry);
+    }
+    // VAL-07: a missing top-level field is a constraint of the REG-02 table.
+    // v1alpha1 keeps reporting it as REG-01 (#88).
+    if registry == REGISTRY_V2 && schema_path == "/required" {
+        return (R, "REG-02", registry);
     }
     if schema_path.starts_with("/allOf")
         || schema_path.starts_with("/properties/aliases")
@@ -39,15 +85,15 @@ fn classify(schema_path: &str, _instance: &str) -> (Check, &'static str, &'stati
         || schema_path.starts_with("/properties/repository")
         || schema_path.starts_with("/properties/status")
     {
-        return (R, "REG-02", REGISTRY);
+        return (R, "REG-02", registry);
     }
     if schema_path.starts_with("/properties/externalIds") {
-        return (R, "REG-05", REGISTRY);
+        return (R, "REG-05", registry);
     }
     if schema_path.starts_with("/properties/id") {
-        return (R, "RID-02", REGISTRY);
+        return (R, "RID-02", registry);
     }
-    (R, "REG-01", REGISTRY)
+    (R, "REG-01", registry)
 }
 
 /// A loaded registry.
@@ -209,25 +255,30 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
     files.sort();
     // RID-01/02: IDs and aliases never collide, ignoring case.
     let mut issued: HashMap<String, (String, bool)> = HashMap::new();
-    let mut claim =
-        |f: &mut Findings, id: &str, owner: &str, retired: bool, path: &str, ptr: &str| {
-            if let Some((prev, was_retired)) =
-                issued.insert(id.to_ascii_lowercase(), (owner.to_owned(), retired))
-            {
-                f.error(
-                    R,
-                    if retired || was_retired {
-                        "RID-05"
-                    } else {
-                        "RID-01"
-                    },
-                    REGISTRY,
-                    format!("{id} collides (ignoring case) with an ID or alias of {prev}"),
-                    path,
-                    ptr,
-                );
-            }
-        };
+    let mut claim = |f: &mut Findings,
+                     id: &str,
+                     owner: &str,
+                     retired: bool,
+                     sv: &'static str,
+                     path: &str,
+                     ptr: &str| {
+        if let Some((prev, was_retired)) =
+            issued.insert(id.to_ascii_lowercase(), (owner.to_owned(), retired))
+        {
+            f.error(
+                R,
+                if retired || was_retired {
+                    "RID-05"
+                } else {
+                    "RID-01"
+                },
+                sv,
+                format!("{id} collides (ignoring case) with an ID or alias of {prev}"),
+                path,
+                ptr,
+            );
+        }
+    };
     for path in files {
         if crate::cancellation::checkpoint() {
             break;
@@ -264,7 +315,7 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
                 continue;
             }
         };
-        if rec["schemaVersion"] != REGISTRY {
+        let Some(sv) = version(&rec) else {
             f.push(
                 R,
                 crate::common::Diagnostic::error("REG-01", REGISTRY, "unsupported schemaVersion")
@@ -273,13 +324,13 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
             );
             f.incomplete.insert(R);
             continue;
-        }
-        f.schema(validator(), &rec, &rel, classify);
+        };
+        f.schema(validator(sv), &rec, &rel, |p, i| classify(p, i, sv));
         if rec["id"] != stem {
             f.error(
                 R,
                 "REG-01",
-                REGISTRY,
+                sv,
                 format!("file name {stem} is not the id {}", rec["id"]),
                 &rel,
                 "/id",
@@ -290,18 +341,19 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
             rec["status"].as_str(),
             Some("merged" | "split" | "withdrawn")
         );
-        claim(f, &id, &id, retired, &rel, "/id");
+        claim(f, &id, &id, retired, sv, &rel, "/id");
         for (i, a) in rec["aliases"].as_array().into_iter().flatten().enumerate() {
             if let Some(a) = a["id"].as_str() {
-                claim(f, a, &id, retired, &rel, &format!("/aliases/{i}"));
+                claim(f, a, &id, retired, sv, &rel, &format!("/aliases/{i}"));
                 reg.aliases.insert(a.to_ascii_lowercase(), id.clone());
             }
         }
-        check_record(&rec, &rel, f);
+        check_record(&rec, &rel, sv, f);
         reg.records.insert(id, rec);
     }
     // REG-02: replacedBy targets resolve.
     for (id, rec) in &reg.records {
+        let sv = rule_version(rec);
         for (i, t) in rec["replacedBy"]
             .as_array()
             .into_iter()
@@ -314,7 +366,7 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
                     R,
                     crate::common::Class::Undetermined,
                     "REG-02",
-                    REGISTRY,
+                    sv,
                     "registration space is required to resolve explicit-space replacedBy",
                     &format!("records/{id}.yaml"),
                     &format!("/replacedBy/{i}"),
@@ -325,7 +377,7 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
                 f.error(
                     R,
                     "REG-02",
-                    REGISTRY,
+                    sv,
                     format!("replacedBy {target} does not resolve in the same registry"),
                     &format!("records/{id}.yaml"),
                     &format!("/replacedBy/{i}"),
@@ -336,7 +388,10 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
     Some(reg)
 }
 
-fn check_record(rec: &Value, rel: &str, f: &mut Findings) {
+fn check_record(rec: &Value, rel: &str, sv: &'static str, f: &mut Findings) {
+    if sv == REGISTRY_V2 {
+        check_names(rec, rel, f);
+    }
     let empty = Vec::new();
     let sources: HashSet<&str> = rec["sources"]
         .as_array()
@@ -367,7 +422,7 @@ fn check_record(rec: &Value, rel: &str, f: &mut Findings) {
         f.error(
             R,
             "REG-03",
-            REGISTRY,
+            sv,
             "number claim ids are not unique",
             rel,
             "/numbers",
@@ -381,7 +436,7 @@ fn check_record(rec: &Value, rel: &str, f: &mut Findings) {
         f.error(
             R,
             "REG-03",
-            REGISTRY,
+            sv,
             format!("{adopted} number claims are adopted at once"),
             rel,
             "/numbers",
@@ -395,7 +450,7 @@ fn check_record(rec: &Value, rel: &str, f: &mut Findings) {
                 None => f.error(
                     R,
                     "REG-04",
-                    REGISTRY,
+                    sv,
                     format!("supersedes {s} is not a claim of this file"),
                     rel,
                     &format!("{p}/supersedes"),
@@ -403,7 +458,7 @@ fn check_record(rec: &Value, rel: &str, f: &mut Findings) {
                 Some(old) if old["decision"] != "retracted" => f.error(
                     R,
                     "REG-04",
-                    REGISTRY,
+                    sv,
                     format!("superseded claim {s} is not retracted"),
                     rel,
                     &format!("{p}/supersedes"),
@@ -422,7 +477,7 @@ fn check_record(rec: &Value, rel: &str, f: &mut Findings) {
                 f.error(
                     R,
                     "REG-03",
-                    REGISTRY,
+                    sv,
                     "period.gregorian is not a range of existing dates",
                     rel,
                     &format!("{p}/structured/period"),
@@ -465,6 +520,41 @@ fn check_record(rec: &Value, rel: &str, f: &mut Findings) {
     }
 }
 
+/// REG-06: within one Record, name ids are unique and no two names share
+/// a `kind` and a `value` (compared as code points, never normalized).
+fn check_names(rec: &Value, rel: &str, f: &mut Findings) {
+    let mut ids = HashSet::new();
+    let mut pairs = HashSet::new();
+    for (i, name) in rec["names"].as_array().into_iter().flatten().enumerate() {
+        if let Some(id) = name["id"].as_str() {
+            if !ids.insert(id) {
+                f.error(
+                    R,
+                    "REG-06",
+                    REGISTRY_V2,
+                    format!("name id {id} is not unique in this Record"),
+                    rel,
+                    &format!("/names/{i}/id"),
+                );
+            }
+        }
+        if let (Some(kind), Some(value)) = (name["kind"].as_str(), name["value"].as_str()) {
+            if !pairs.insert((kind, value)) {
+                f.error(
+                    R,
+                    "REG-06",
+                    REGISTRY_V2,
+                    format!(
+                        "another name of this Record has the kind {kind} and the value {value}"
+                    ),
+                    rel,
+                    &format!("/names/{i}"),
+                );
+            }
+        }
+    }
+}
+
 /// The registry check of `dir`.
 pub fn check_with_space(dir: &Path, space: Option<&str>) -> Report {
     let mut f = Findings::default();
@@ -488,7 +578,7 @@ mod tests {
             "glyphs": [{"offset": offset, "recorded": "号"}],
         }]});
         let mut f = Findings::default();
-        check_record(&rec, "records/x.yaml", &mut f);
+        check_record(&rec, "records/x.yaml", REGISTRY, &mut f);
         f.items
             .iter()
             .map(|(_, d)| (d.rule.clone(), d.message.clone()))
@@ -509,7 +599,7 @@ mod tests {
         };
         let rules = |second: &str| {
             let mut f = Findings::default();
-            check_record(&rec(second), "records/x.yaml", &mut f);
+            check_record(&rec(second), "records/x.yaml", REGISTRY, &mut f);
             f.items
                 .iter()
                 .map(|(_, d)| d.rule.clone())
@@ -538,6 +628,28 @@ mod tests {
 #[cfg(test)]
 mod space_tests {
     use super::*;
+
+    /// RID-03: names are display values; a reference never resolves by them.
+    #[test]
+    fn names_are_not_used_to_resolve_records() {
+        let mut reg = Registry::default();
+        reg.records.insert(
+            "a7k2m9qd3x".into(),
+            json!({"schemaVersion": REGISTRY_V2, "id": "a7k2m9qd3x", "status": "active",
+                "names": [{"id": "m1", "kind": "abbreviation", "value": "b7k2m9qd3x"},
+                          {"id": "m2", "kind": "commonName", "value": "祝日法"}]}),
+        );
+        for id in ["b7k2m9qd3x", "祝日法", "m1"] {
+            assert!(
+                matches!(reg.resolve(&json!({"id": id})), Resolution::NotFetched(_)),
+                "{id}"
+            );
+        }
+        assert_eq!(
+            reg.resolve(&json!({"id": "a7k2m9qd3x"})),
+            Resolution::Resolved("a7k2m9qd3x".into())
+        );
+    }
     #[test]
     fn split_candidates_require_serializable_targets_and_form_a_set() {
         let mut reg = Registry::default();
