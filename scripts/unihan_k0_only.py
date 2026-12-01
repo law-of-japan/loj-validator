@@ -19,7 +19,11 @@ import zipfile
 
 
 def compatibility(code):
-    """CJK compatibility ideographs with a canonical decomposition (GLYPH-11)."""
+    """CJK compatibility ideographs with a canonical decomposition (GLYPH-11).
+
+    Keep in sync with compat() in crates/law-semantic/src/repository/glyphs.rs;
+    the tests of k0_only.rs check every generated code point against it.
+    """
     unified = {0xFA0E, 0xFA0F, 0xFA11, 0xFA13, 0xFA14, 0xFA1F,
                0xFA21, 0xFA23, 0xFA24, 0xFA27, 0xFA28, 0xFA29}
     return (0xF900 <= code <= 0xFA6D or 0xFA70 <= code <= 0xFAD9
@@ -35,7 +39,10 @@ def main(path):
     for line in text.splitlines():
         if not line or line.startswith('#'):
             continue
-        code, field, value = line.split('\t')
+        columns = line.split('\t')
+        if len(columns) != 3:
+            raise SystemExit(f'unexpected line in Unihan_IRGSources.txt: {line!r}')
+        code, field, value = columns
         if field.startswith('kIRG_') and field.endswith('Source'):
             sources.setdefault(int(code[2:], 16), []).append((field, value))
     found = sorted(
