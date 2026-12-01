@@ -1,0 +1,65 @@
+{
+  "suite": "loj-glyphs/v1alpha2",
+  "cases": [
+    {
+      "id": "glyph-001",
+      "title": "K0単独出典の候補と統合漢字",
+      "requirements": [
+        "GLYPH-06"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha2/valid/glyph-001/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha2/expected/glyph-001.json",
+      "success": true
+    },
+    {
+      "id": "glyph-002",
+      "title": "K0単独出典の互換漢字を選択",
+      "requirements": [
+        "GLYPH-06"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha2/invalid/glyph-002/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha2/expected/glyph-002.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-glyphs/v1alpha2/invalid/glyph-002/repo",
+          "from": "conformance/loj-glyphs/v1alpha2/valid/glyph-001/repo",
+          "edits": [
+            {
+              "file": "versions/q7v3n2xc/main.md",
+              "old": "連絡",
+              "new": "連絡"
+            },
+            {
+              "file": "versions/q7v3n2xc/glyphs.yaml",
+              "old": "recorded: 連",
+              "new": "recorded: 連"
+            },
+            {
+              "file": "versions/q7v3n2xc/glyphs.yaml",
+              "old": "kind: ambiguous\n    basis: unifiedDefault\n    candidates: [連, 連]",
+              "new": "kind: selected"
+            },
+            {
+              "file": "versions/q7v3n2xc/glyphs.yaml",
+              "old": "K0単独出典のため統合漢字を置いた",
+              "new": "書体の字形と似ているため選んだ"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
