@@ -868,7 +868,11 @@ fn registry_versions_are_checked_by_their_own_record() {
 /// An article with one paragraph whose items show `displays` and carry the
 /// marker numbers `numbers`.
 fn ranked_items(displays: &[&str], numbers: &[u32]) -> String {
-    assert_eq!(displays.len(), numbers.len(), "one marker number per display");
+    assert_eq!(
+        displays.len(),
+        numbers.len(),
+        "one marker number per display"
+    );
     let mut text = "# 第一条\n<!-- loj:paragraph number=1 -->\n本文。\n".to_owned();
     for (display, number) in displays.iter().zip(numbers) {
         text.push_str(&format!(
