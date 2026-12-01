@@ -77,7 +77,7 @@ pub const SCHEMA_V2: &str =
     include_str!("../../../../vendor/loj-spec/schemas/loj-glyphs/v1alpha2/glyphs.schema.json");
 
 /// The supported glyph-notes version a document declares, if any.
-fn version(doc: &Value) -> Option<&'static str> {
+pub(crate) fn version(doc: &Value) -> Option<&'static str> {
     match doc["schemaVersion"].as_str() {
         Some(GLYPHS) => Some(GLYPHS),
         Some(GLYPHS_V2) => Some(GLYPHS_V2),

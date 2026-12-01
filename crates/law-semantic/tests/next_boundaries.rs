@@ -851,7 +851,7 @@ fn registry_versions_are_checked_by_their_own_record() {
         [("REG-01".to_owned(), "loj-registry/v1alpha1".to_owned())]
     );
     // A collision is stamped with the version of the Record that reports it.
-    let (_, errors) = registry(&[record("a7k2m9qd3x"), {
+    let (_, errors) = registry(&[record_v2("a7k2m9qd3x", json!([])), {
         let mut b = record_v2("b7k2m9qd3x", json!([]));
         b["aliases"] = json!([{"id":"A7K2M9QD3X","evidence":[{"source":"s","locator":"1"}],
             "verification":{"state":"confirmed"}}]);
@@ -996,6 +996,8 @@ fn display_consistency_reads_loj_v1alpha3_packages() {
         &spec.join("conformance/common/v1alpha1/valid/common-014/hist-001"),
         &dir.0.join("repo"),
     );
+    // Without a rebuild report, so the packages may be loj/v1alpha3 (CORE-05).
+    std::fs::remove_file(dir.0.join("repo/rebuild.yaml")).unwrap();
     let check = || {
         law_semantic::checks::run_with_space(
             &law_semantic::checks::Input::Records {
@@ -1131,4 +1133,313 @@ fn a_record_without_a_version_is_unprocessable() {
     let mut r = record("a7k2m9qd3x");
     r.as_object_mut().unwrap().remove("schemaVersion");
     assert_eq!(missing(&r), (Some(ResultValue::Incomplete), vec![]));
+}
+
+/// A copy of a fixture of the vendored specification.
+fn fixture(path: &str) -> Scratch {
+    let spec = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/loj-spec");
+    let dir = Scratch::new();
+    copy_tree(&spec.join(path), &dir.0);
+    dir
+}
+
+/// Replace `from` with `to` in every file named `name` under `dir`.
+fn redeclare(dir: &std::path::Path, name: &str, from: &str, to: &str) -> usize {
+    let mut changed = 0;
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            changed += redeclare(&path, name, from, to);
+        } else if path.file_name().is_some_and(|n| n == name) {
+            let text = std::fs::read_to_string(&path).unwrap();
+            if text.contains(from) {
+                let text = text.replace(from, to);
+                assert!(!text.contains(from));
+                std::fs::write(&path, text).unwrap();
+                changed += 1;
+            }
+        }
+    }
+    changed
+}
+
+const REPOSITORY_CHECKS: [Check; 5] = [
+    Check::L0,
+    Check::L1,
+    Check::HISTORY_STRUCTURE,
+    Check::EVIDENCE,
+    Check::REBUILD,
+];
+
+fn repository(dir: &Scratch) -> law_semantic::common::Report {
+    run_with_space(
+        &Input::Repository(dir.0.clone()),
+        &REPOSITORY_CHECKS,
+        Some("loj"),
+    )
+}
+
+/// The checks that read the repository as a whole are incomplete, with one
+/// CORE-05 diagnostic each, and no other finding; L0 and L1 still pass.
+fn assert_unprocessable_combination(report: &law_semantic::common::Report) {
+    assert_eq!(report.result(Check::L0), Some(ResultValue::Pass));
+    assert_eq!(report.result(Check::L1), Some(ResultValue::Pass));
+    for c in [Check::HISTORY_STRUCTURE, Check::EVIDENCE, Check::REBUILD] {
+        assert_eq!(report.result(c), Some(ResultValue::Incomplete), "{c:?}");
+    }
+    let core: Vec<_> = report
+        .diagnostics
+        .iter()
+        .filter(|d| d.rule == "CORE-05")
+        .collect();
+    assert_eq!(core.len(), 3, "{:?}", report.diagnostics);
+    assert!(core
+        .iter()
+        .all(|d| d.class == Class::Undetermined && d.schema_version == "common/v1alpha1"));
+    assert!(
+        report.diagnostics.iter().all(|d| d.rule == "CORE-05"),
+        "{:?}",
+        report.diagnostics
+    );
+}
+
+#[test]
+fn a_rebuild_report_with_loj_v1alpha3_is_not_a_combination() {
+    // hist-001 is combination 1: loj/v1alpha2 packages and a rebuild report.
+    let dir = fixture("conformance/loj-history/v1alpha1/valid/hist-001/repo");
+    let combination_1 = repository(&dir);
+    for c in REPOSITORY_CHECKS {
+        assert_eq!(combination_1.result(c), Some(ResultValue::Pass), "{c:?}");
+    }
+    // Rows 3, 5 and 6 have no rebuild report version (spec/README.md).
+    assert!(redeclare(&dir.0, "law.yaml", "loj/v1alpha2", "loj/v1alpha3") > 0);
+    assert_unprocessable_combination(&repository(&dir));
+    // With glyph notes of v1alpha2 too (rows 5 and 6), it stays unprocessable.
+    assert!(
+        redeclare(
+            &dir.0,
+            "glyphs.yaml",
+            "loj-glyphs/v1alpha1",
+            "loj-glyphs/v1alpha2"
+        ) > 0
+    );
+    assert_unprocessable_combination(&repository(&dir));
+    // Without the report, it is combination 5 and is checked.
+    std::fs::remove_file(dir.0.join("rebuild.yaml")).unwrap();
+    let combination_5 = repository(&dir);
+    for c in [
+        Check::L0,
+        Check::L1,
+        Check::HISTORY_STRUCTURE,
+        Check::EVIDENCE,
+    ] {
+        assert_eq!(combination_5.result(c), Some(ResultValue::Pass), "{c:?}");
+    }
+    assert_eq!(
+        combination_5.result(Check::REBUILD),
+        Some(ResultValue::NotApplicable)
+    );
+}
+
+#[test]
+fn a_repository_holds_one_version_of_each_kind() {
+    let dir = fixture("conformance/loj-history/v1alpha1/valid/hist-001/repo");
+    // One package of loj/v1alpha3 next to one of loj/v1alpha2.
+    assert_eq!(
+        redeclare(
+            &dir.0.join("versions/98mj5vgx"),
+            "law.yaml",
+            "loj/v1alpha2",
+            "loj/v1alpha3"
+        ),
+        1
+    );
+    std::fs::remove_file(dir.0.join("rebuild.yaml")).unwrap();
+    let report = repository(&dir);
+    for c in [Check::HISTORY_STRUCTURE, Check::EVIDENCE] {
+        assert_eq!(report.result(c), Some(ResultValue::Incomplete), "{c:?}");
+    }
+    assert!(report.diagnostics.iter().any(|d| d.rule == "CORE-05"));
+
+    // Glyph notes of two versions.
+    let dir = fixture("conformance/loj-history/v1alpha1/valid/hist-001/repo");
+    assert_eq!(
+        redeclare(
+            &dir.0.join("versions/98mj5vgx"),
+            "glyphs.yaml",
+            "loj-glyphs/v1alpha1",
+            "loj-glyphs/v1alpha2"
+        ),
+        1
+    );
+    assert_unprocessable_combination(&repository(&dir));
+}
+
+#[test]
+fn a_violation_in_an_unprocessable_combination_is_not_reported() {
+    let dir = fixture("conformance/loj-history/v1alpha1/valid/hist-001/repo");
+    // Break the history structure: the Record ID no longer matches law.id.
+    let history = std::fs::read_to_string(dir.0.join("history.yaml")).unwrap();
+    let id = "record: {id: 19480720-law-178,";
+    assert!(history.contains(id));
+    std::fs::write(
+        dir.0.join("history.yaml"),
+        history.replacen(id, "record: {id: 29990101-act-999,", 1),
+    )
+    .unwrap();
+    assert_eq!(
+        repository(&dir).result(Check::HISTORY_STRUCTURE),
+        Some(ResultValue::Fail)
+    );
+    redeclare(&dir.0, "law.yaml", "loj/v1alpha2", "loj/v1alpha3");
+    let report = repository(&dir);
+    // CORE-05: unprocessable, never failed (VAL-04).
+    assert_eq!(
+        report.result(Check::HISTORY_STRUCTURE),
+        Some(ResultValue::Incomplete)
+    );
+    assert!(!report.diagnostics.iter().any(|d| d.rule == "HIST-02"));
+}
+
+#[test]
+fn a_registry_holds_records_of_one_version() {
+    let dir = fixture("conformance/loj-registry/v1alpha1/valid/reg-001/registry");
+    let check = || {
+        run_with_space(
+            &Input::Registry(dir.0.clone()),
+            &[Check::REGISTRY],
+            Some("loj"),
+        )
+    };
+    assert_eq!(check().result(Check::REGISTRY), Some(ResultValue::Pass));
+    // One Record of v1alpha2 among v1alpha1 Records.
+    let records = dir.0.join("records");
+    let first = std::fs::read_dir(&records)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .min()
+        .unwrap();
+    let text = std::fs::read_to_string(&first).unwrap();
+    std::fs::write(
+        &first,
+        text.replace("loj-registry/v1alpha1", "loj-registry/v1alpha2") + "names: []\n",
+    )
+    .unwrap();
+    let mixed = check();
+    assert_eq!(mixed.result(Check::REGISTRY), Some(ResultValue::Incomplete));
+    assert_eq!(
+        mixed
+            .diagnostics
+            .iter()
+            .map(|d| d.rule.as_str())
+            .collect::<Vec<_>>(),
+        ["CORE-05"]
+    );
+    // All Records of v1alpha2: checked again.
+    for entry in std::fs::read_dir(&records).unwrap() {
+        let path = entry.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        if text.contains("loj-registry/v1alpha1") {
+            std::fs::write(
+                &path,
+                text.replace("loj-registry/v1alpha1", "loj-registry/v1alpha2") + "names: []\n",
+            )
+            .unwrap();
+        }
+    }
+    assert_eq!(check().result(Check::REGISTRY), Some(ResultValue::Pass));
+}
+
+#[test]
+fn cross_record_checks_read_the_registry_and_repositories_together() {
+    let registry = fixture("conformance/loj-registry/v1alpha1/valid/reg-001/registry");
+    let repo = fixture("conformance/common/v1alpha1/valid/common-014/hist-001");
+    let check = || {
+        run_with_space(
+            &Input::Records {
+                registry: registry.0.clone(),
+                repositories: vec![repo.0.clone()],
+            },
+            &[Check::DISPLAY_CONSISTENCY],
+            Some("loj"),
+        )
+    };
+    let combination_1 = check();
+    assert_ne!(
+        combination_1.result(Check::DISPLAY_CONSISTENCY),
+        Some(ResultValue::Incomplete)
+    );
+    // loj-registry/v1alpha2 with loj/v1alpha2 and a rebuild report: row 2.
+    for entry in std::fs::read_dir(registry.0.join("records")).unwrap() {
+        let path = entry.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(
+            &path,
+            text.replace("loj-registry/v1alpha1", "loj-registry/v1alpha2") + "names: []\n",
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        check().result(Check::DISPLAY_CONSISTENCY),
+        combination_1.result(Check::DISPLAY_CONSISTENCY)
+    );
+    // With loj/v1alpha3 packages, the rebuild report fits no row.
+    assert!(redeclare(&repo.0, "law.yaml", "loj/v1alpha2", "loj/v1alpha3") > 0);
+    let misfit = check();
+    assert_eq!(
+        misfit.result(Check::DISPLAY_CONSISTENCY),
+        Some(ResultValue::Incomplete)
+    );
+    assert!(misfit.diagnostics.iter().any(|d| d.rule == "CORE-05"));
+    // Without it, row 6 (glyph notes of the fixture are absent or v1alpha2).
+    if repo.0.join("rebuild.yaml").exists() {
+        std::fs::remove_file(repo.0.join("rebuild.yaml")).unwrap();
+    }
+    redeclare(
+        &repo.0,
+        "glyphs.yaml",
+        "loj-glyphs/v1alpha1",
+        "loj-glyphs/v1alpha2",
+    );
+    assert_eq!(
+        check().result(Check::DISPLAY_CONSISTENCY),
+        combination_1.result(Check::DISPLAY_CONSISTENCY)
+    );
+}
+
+#[test]
+fn glyph_rules_without_a_notes_file_cite_v1alpha1() {
+    let dir = fixture("conformance/loj-history/v1alpha1/valid/hist-001/repo");
+    std::fs::remove_file(dir.0.join("rebuild.yaml")).unwrap();
+    for entry in std::fs::read_dir(dir.0.join("versions")).unwrap() {
+        let path = entry.unwrap().path().join("glyphs.yaml");
+        if path.exists() {
+            std::fs::remove_file(path).unwrap();
+        }
+    }
+    let history = std::fs::read_to_string(dir.0.join("history.yaml")).unwrap();
+    std::fs::write(dir.0.join("history.yaml"), strip_glyph_notes(&history)).unwrap();
+    let main = dir.0.join("versions/98mj5vgx/main.md");
+    let text = std::fs::read_to_string(&main).unwrap();
+    // A compatibility ideograph (U+FA19) without a note: GLYPH-11.
+    std::fs::write(&main, text.replacen("自由", "\u{fa19}由", 1)).unwrap();
+    let report = repository(&dir);
+    let glyph: Vec<_> = report
+        .diagnostics
+        .iter()
+        .filter(|d| d.rule == "GLYPH-11")
+        .collect();
+    assert!(!glyph.is_empty(), "{:?}", report.diagnostics);
+    assert!(glyph
+        .iter()
+        .all(|d| d.schema_version == "loj-glyphs/v1alpha1"));
+}
+
+/// The history manifest without its `glyphNotes` references.
+fn strip_glyph_notes(history: &str) -> String {
+    history
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("glyphNotes:"))
+        .map(|line| format!("{line}\n"))
+        .collect()
 }

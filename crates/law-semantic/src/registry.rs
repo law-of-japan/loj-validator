@@ -109,6 +109,8 @@ pub struct Registry {
     pub records: BTreeMap<String, Value>,
     /// Lowercased alias -> record ID.
     pub aliases: HashMap<String, String>,
+    /// The registry versions of the Records (CORE-05).
+    pub(crate) versions: BTreeSet<&'static str>,
 }
 
 /// How a Record reference resolved (VAL-06, XREF-01).
@@ -284,9 +286,14 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
             );
         }
     };
+    // Read every Record first: CORE-05 decides on the versions of all of
+    // them before any is checked.
+    let mut loaded = Vec::new();
     for path in files {
         if crate::cancellation::checkpoint() {
-            break;
+            // A partial set of versions cannot be judged (CORE-05).
+            f.incomplete.insert(R);
+            return None;
         }
         let name = path
             .file_name()
@@ -330,6 +337,33 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
             f.incomplete.insert(R);
             continue;
         };
+        loaded.push((rel, stem.to_owned(), sv, rec));
+    }
+    let versions: BTreeSet<&'static str> = loaded.iter().map(|(_, _, sv, _)| *sv).collect();
+    let combination = crate::common::combination::Versions {
+        registry: versions.clone(),
+        ..Default::default()
+    };
+    if let Some(why) = combination.misfit() {
+        // VAL-04: Records of two versions are not read together; none is checked.
+        f.note(
+            R,
+            crate::common::Class::Undetermined,
+            "CORE-05",
+            COMMON,
+            why,
+            "records",
+            "",
+        );
+        f.incomplete.insert(R);
+        return None;
+    }
+    reg.versions = versions;
+    for (rel, stem, sv, rec) in loaded {
+        if crate::cancellation::checkpoint() {
+            break;
+        }
+        let stem = stem.as_str();
         let Some(schema) = validator(sv) else {
             f.unprocessable(
                 R,

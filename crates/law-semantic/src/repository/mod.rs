@@ -16,6 +16,96 @@ pub const GLYPHS_V2: &str = "loj-glyphs/v1alpha2";
 pub(crate) const HS: Check = Check::HISTORY_STRUCTURE;
 pub(crate) const EVIDENCE: Check = Check::EVIDENCE;
 
+/// CORE-05: the versions of the files of a law repository: the history
+/// manifest, every version package, every glyph-notes file and the rebuild
+/// report. A file that cannot be read, or whose version is unknown, is left
+/// out: its own check reports it as unprocessable. Paths are resolved as the
+/// checks resolve them, so nothing outside the repository is read.
+///
+/// `Err` when the versions cannot all be gathered (the repository paths
+/// cannot be resolved, or the run was cancelled): a partial set could fit a
+/// combination the whole repository does not, so the caller must not judge.
+pub(crate) fn versions(
+    repo: &Path,
+    h: &Value,
+) -> Result<crate::common::combination::Versions, String> {
+    let mut v = crate::common::combination::Versions::default();
+    if h["schemaVersion"] == HISTORY {
+        v.history.insert(HISTORY);
+    }
+    let mut paths = crate::common::documents::DocumentPaths::new(&repo.join("history.yaml"))
+        .map_err(|e| format!("repository paths cannot be resolved: {e}"))?;
+    let mut read = |name: &str| match paths.resolve_yaml(name) {
+        Ok(path) if path.is_file() => match load_yaml(&path) {
+            Loaded::Ok(doc, _) => Some(doc),
+            _ => None,
+        },
+        _ => None,
+    };
+    for r in history::list(&h["revisions"]) {
+        if crate::cancellation::checkpoint() {
+            return Err("cancelled before every file version was read".into());
+        }
+        let Some(id) = r["id"].as_str().filter(|id| history::valid_revision_id(id)) else {
+            continue;
+        };
+        if matches!(r["text"]["status"].as_str(), Some("complete" | "partial")) {
+            if let Some(version) = read(&history::package_path(r)).and_then(|m| {
+                m["schemaVersion"]
+                    .as_str()
+                    .and_then(crate::v1alpha2::Version::parse)
+            }) {
+                v.loj.insert(version.schema_version());
+            }
+        }
+        if let Some(version) = read(&format!("versions/{id}/glyphs.yaml"))
+            .as_ref()
+            .and_then(glyphs::version)
+        {
+            v.glyphs.insert(version);
+        }
+    }
+    if read(crate::rebuild::FILE).is_some_and(|doc| doc["schemaVersion"] == crate::rebuild::REBUILD)
+    {
+        v.rebuild.insert(crate::rebuild::REBUILD);
+    }
+    Ok(v)
+}
+
+/// CORE-05 / VAL-04: when the versions of a repository are not a combination
+/// of the table, the checks that read it as a whole are unprocessable: each is
+/// incomplete with one diagnostic, and none of them is run.
+fn unprocessable_combination(repo: &Path, h: &Value, checks: &[Check], f: &mut Findings) -> bool {
+    let why = match versions(repo, h) {
+        Ok(v) => match v.misfit() {
+            Some(why) => why,
+            None => return false,
+        },
+        Err(why) => why,
+    };
+    // Violations found while loading the packages (HIST-02) are not reported
+    // either: an unprocessable check is never failed (VAL-04). Findings that
+    // explain why an input was unprocessable stay.
+    f.items
+        .retain(|(c, d)| !matches!(*c, HS | EVIDENCE | Check::REBUILD) || !Findings::violation(d));
+    for c in [HS, EVIDENCE, Check::REBUILD] {
+        if checks.contains(&c) {
+            f.applicable.insert(c);
+            f.incomplete.insert(c);
+            f.note(
+                c,
+                Class::Undetermined,
+                "CORE-05",
+                crate::common::COMMON,
+                why.clone(),
+                "history.yaml",
+                "",
+            );
+        }
+    }
+    true
+}
+
 /// Read `history.yaml`. `None` with an incomplete/fail finding on error.
 pub(crate) fn load_history(repo: &Path, f: &mut Findings) -> Option<Value> {
     match load_yaml(&repo.join("history.yaml")) {
@@ -147,7 +237,11 @@ pub fn check(repo: &Path, checks: &[Check]) -> Report {
             .fold(ResultValue::NotApplicable, |acc, (_, v)| acc.worst(*v));
         report.set(c, r);
     }
-    if let Some(h) = &h {
+    // CORE-05: L3 and the rebuild check read the repository as a whole.
+    let unprocessable = (l3 || wants(Check::REBUILD))
+        && h.as_ref()
+            .is_some_and(|h| unprocessable_combination(repo, h, checks, &mut f));
+    if let Some(h) = h.as_ref().filter(|_| !unprocessable) {
         if l3 {
             history::check(h, repo, &mut f);
             let sources = glyphs::source_kinds(&h["sources"]);
@@ -174,7 +268,7 @@ pub fn check(repo: &Path, checks: &[Check]) -> Report {
             row_key_reuse(h, &asts, &mut f);
         }
     }
-    if wants(Check::REBUILD) {
+    if wants(Check::REBUILD) && !unprocessable {
         crate::rebuild::check(repo, h.as_ref(), &asts, &mut f);
     }
     let mut out = Report::default();
@@ -354,6 +448,65 @@ fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Finding
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// CORE-05: on an unlisted combination, violations of the checks that
+    /// read the whole repository are dropped; findings that explain why an
+    /// input was unprocessable are kept.
+    #[test]
+    fn an_unlisted_combination_keeps_unprocessable_findings_only() {
+        fn copy(from: &Path, to: &Path) {
+            std::fs::create_dir_all(to).unwrap();
+            for entry in std::fs::read_dir(from).unwrap() {
+                let entry = entry.unwrap();
+                let target = to.join(entry.file_name());
+                if entry.file_type().unwrap().is_dir() {
+                    copy(&entry.path(), &target);
+                } else if entry.file_name() == "law.yaml" {
+                    let text = std::fs::read_to_string(entry.path()).unwrap();
+                    std::fs::write(target, text.replace("loj/v1alpha2", "loj/v1alpha3")).unwrap();
+                } else {
+                    std::fs::copy(entry.path(), target).unwrap();
+                }
+            }
+        }
+        let dir =
+            std::env::temp_dir().join(format!("loj-repository-combination-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../vendor/loj-spec/conformance/loj-history/v1alpha1/valid/hist-001/repo"),
+            &dir,
+        );
+        let mut f = Findings::default();
+        let h = load_history(&dir, &mut f).unwrap();
+        f.error(HS, "HIST-02", HISTORY, "a violation", "history.yaml", "");
+        f.unprocessable(
+            EVIDENCE,
+            crate::common::Diagnostic::error("GLYPH-01", GLYPHS, "unreadable"),
+        );
+        // A rebuild report with loj/v1alpha3 packages fits no row.
+        assert!(unprocessable_combination(&dir, &h, &[HS, EVIDENCE], &mut f));
+        let rules: Vec<_> = f.items.iter().map(|(c, d)| (*c, d.rule.as_str())).collect();
+        assert_eq!(
+            rules,
+            [
+                (EVIDENCE, "GLYPH-01"),
+                (HS, "CORE-05"),
+                (EVIDENCE, "CORE-05")
+            ]
+        );
+        assert_eq!(f.result(HS), ResultValue::Incomplete);
+        assert_eq!(f.result(EVIDENCE), ResultValue::Incomplete);
+        // Without the report, the same versions fit row 3.
+        std::fs::remove_file(dir.join("rebuild.yaml")).unwrap();
+        assert!(!unprocessable_combination(
+            &dir,
+            &h,
+            &[HS],
+            &mut Findings::default()
+        ));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
     #[test]
     fn row_lifetimes_follow_branches_and_skip_partial_snapshots() {
         let revision = |id: &str, parent: Option<&str>, status: &str| json!({"id":id,"status":"active","basedOn":parent,"text":{"status":status}});

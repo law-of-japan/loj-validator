@@ -57,12 +57,17 @@ impl Findings {
     }
     #[must_use]
     pub fn failed(&self, check: Check) -> bool {
-        self.items.iter().any(|(c, d)| {
-            *c == check
-                && d.is_error()
-                && !d.code.ends_with("/unprocessable")
-                && !d.code.ends_with("/unsupported-version")
-        })
+        self.items
+            .iter()
+            .any(|(c, d)| *c == check && Self::violation(d))
+    }
+    /// Whether `d` counts as a violation: an error that does not only explain
+    /// an unprocessable input (VAL-04).
+    #[must_use]
+    pub fn violation(d: &Diagnostic) -> bool {
+        d.is_error()
+            && !d.code.ends_with("/unprocessable")
+            && !d.code.ends_with("/unsupported-version")
     }
     /// fail > incomplete > pass; notApplicable when nothing was examined.
     #[must_use]
