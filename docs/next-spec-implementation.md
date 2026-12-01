@@ -245,7 +245,9 @@ difference is DISP-01: an item display may be `第` and exactly one NUM-01 kanji
 component (`第十一`), never digits, a branch or an empty rank. The number is compared
 without `第`, and the display and text keep it. Paragraphs and subitems never take
 this form, and each item is checked on its own, so ranked and plain items may be
-mixed. XREF-05 reads the law number of either version.
+mixed. XREF-05 reads the law number of either version. Which versions may be read
+together (CORE-05) is not checked yet: a repository holding `rebuild.yaml` and
+`loj/v1alpha3` packages is still checked rather than reported unprocessable.
 
 Each Record is checked under the registry version it declares, and its diagnostics
 carry that version. `loj-registry/v1alpha2` adds the required `names` list (REG-06):

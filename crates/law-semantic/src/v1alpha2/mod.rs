@@ -39,7 +39,7 @@ pub enum Version {
 impl Version {
     /// The version a `schemaVersion` value names, if it is supported.
     #[must_use]
-    pub fn parse(schema_version: &str) -> Option<Version> {
+    pub(crate) fn parse(schema_version: &str) -> Option<Version> {
         match schema_version {
             SCHEMA_VERSION => Some(Version::V1alpha2),
             SCHEMA_VERSION_V3 => Some(Version::V1alpha3),
