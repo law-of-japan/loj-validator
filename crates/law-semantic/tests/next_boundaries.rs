@@ -1062,3 +1062,61 @@ fn repository_checks_read_loj_v1alpha3_packages() {
     }
     assert_eq!(v3.diagnostics.len(), v2.diagnostics.len());
 }
+
+/// VAL-07: a field the REG-02 table requires is reported as REG-02 when it
+/// is missing, in every registry version; `schemaVersion` alone leaves the
+/// Record unprocessable.
+#[test]
+fn missing_record_fields_are_reg_02() {
+    for version in ["loj-registry/v1alpha1", "loj-registry/v1alpha2"] {
+        for field in [
+            "id",
+            "status",
+            "identity",
+            "collection",
+            "sources",
+            "numbers",
+            "externalIds",
+        ] {
+            let mut r = record_v2("a7k2m9qd3x", json!([]));
+            r["schemaVersion"] = json!(version);
+            if version == "loj-registry/v1alpha1" {
+                r.as_object_mut().unwrap().remove("names");
+            }
+            r.as_object_mut().unwrap().remove(field);
+            let dir = Scratch::new();
+            dir.write("records/a7k2m9qd3x.yaml", r.to_string());
+            let report = run_with_space(
+                &Input::Registry(dir.0.clone()),
+                &[Check::REGISTRY],
+                Some("loj"),
+            );
+            let rules: Vec<_> = report
+                .diagnostics
+                .iter()
+                .filter(|d| d.message.contains("is a required property"))
+                .map(|d| (d.rule.as_str(), d.schema_version.as_str()))
+                .collect();
+            // A missing `status` is also required by the conditions on it.
+            assert!(!rules.is_empty(), "{version} {field}");
+            assert!(
+                rules.iter().all(|r| *r == ("REG-02", version)),
+                "{version} {field}: {rules:?}"
+            );
+            assert_eq!(report.result(Check::REGISTRY), Some(ResultValue::Fail));
+        }
+        let mut r = record("a7k2m9qd3x");
+        r.as_object_mut().unwrap().remove("schemaVersion");
+        let dir = Scratch::new();
+        dir.write("records/a7k2m9qd3x.yaml", r.to_string());
+        let report = run_with_space(
+            &Input::Registry(dir.0.clone()),
+            &[Check::REGISTRY],
+            Some("loj"),
+        );
+        assert_eq!(
+            report.result(Check::REGISTRY),
+            Some(ResultValue::Incomplete)
+        );
+    }
+}

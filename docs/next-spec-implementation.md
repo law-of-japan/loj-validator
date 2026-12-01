@@ -256,8 +256,7 @@ carry that version. `loj-registry/v1alpha2` adds the required `names` list (REG-
 name ids are unique in the Record, no two names share `kind` and `value` (compared as
 code points, never normalized), every name has evidence, and `retracted` is refused.
 Schema errors in a name are REG-06 unless a common type (TYPE-03..05) owns them, and a
-missing top-level field of a v1alpha2 Record is REG-02 (VAL-07; v1alpha1 still reports
-REG-01, #88). Names are never used to resolve references (RID-03). Which mixtures of
+missing top-level field of a Record of either version is REG-02 (VAL-07). Names are never used to resolve references (RID-03). Which mixtures of
 versions may be read together (CORE-05) is not checked yet.
 
 Each glyph-notes file is checked under the version it declares, and its diagnostics
