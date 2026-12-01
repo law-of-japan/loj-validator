@@ -85,14 +85,16 @@ fn version(doc: &Value) -> Option<&'static str> {
     }
 }
 
-fn validator(version: &str) -> &'static jsonschema::Validator {
+/// The schema of a supported version; `None` for any other, so that a
+/// version added to [`version`] without a schema is never checked as another.
+fn validator(version: &str) -> Option<&'static jsonschema::Validator> {
     static V1: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
     static V2: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
     let types = super::history::TYPES;
-    if version == GLYPHS_V2 {
-        V2.get_or_init(|| crate::common::validator(SCHEMA_V2, &[types]))
-    } else {
-        V1.get_or_init(|| crate::common::validator(SCHEMA, &[types]))
+    match version {
+        GLYPHS => Some(V1.get_or_init(|| crate::common::validator(SCHEMA, &[types]))),
+        GLYPHS_V2 => Some(V2.get_or_init(|| crate::common::validator(SCHEMA_V2, &[types]))),
+        _ => None,
     }
 }
 
@@ -245,7 +247,7 @@ fn load(repo: &Path, n: &str, f: &mut Findings) -> Option<Value> {
             None
         }
         Loaded::Ok(v, _) => {
-            let Some(sv) = version(&v) else {
+            let Some((sv, schema)) = version(&v).and_then(|sv| Some((sv, validator(sv)?))) else {
                 f.unprocessable(
                     EV,
                     crate::common::Diagnostic::error(
@@ -258,7 +260,7 @@ fn load(repo: &Path, n: &str, f: &mut Findings) -> Option<Value> {
                 f.incomplete.insert(EV);
                 return None;
             };
-            f.schema(validator(sv), &v, n, |p, i| classify(p, i, sv));
+            f.schema(schema, &v, n, |p, i| classify(p, i, sv));
             Some(v)
         }
     }
@@ -544,7 +546,15 @@ mod tests {
     fn k0_only_compatibility_ideographs_are_not_selected_in_v1alpha2() {
         let error = vec![("GLYPH-06".to_owned(), GLYPHS_V2.to_owned())];
         // U+F99A and U+F9A2 have K0 sources only, alone or within the text.
-        for recorded in ["\u{f99a}", "\u{f9a2}", "\u{f99a}\u{f9a2}", "第\u{f9a2}"] {
+        // With a variation selector, the base character is still the
+        // compatibility ideograph that was selected.
+        for recorded in [
+            "\u{f99a}",
+            "\u{f9a2}",
+            "\u{f99a}\u{f9a2}",
+            "第\u{f9a2}",
+            "\u{f99a}\u{fe00}",
+        ] {
             assert_eq!(
                 glyph06(GLYPHS_V2, "selected", recorded),
                 error,
@@ -578,10 +588,11 @@ mod tests {
         let doc = |sv: &str| json!({"schemaVersion": sv, "revision": "q7v3n2xc", "notes": []});
         for sv in [GLYPHS, GLYPHS_V2] {
             assert_eq!(version(&doc(sv)), Some(sv));
-            assert!(validator(sv).is_valid(&doc(sv)), "{sv}");
+            assert!(validator(sv).unwrap().is_valid(&doc(sv)), "{sv}");
         }
-        assert!(!validator(GLYPHS).is_valid(&doc(GLYPHS_V2)));
-        assert!(!validator(GLYPHS_V2).is_valid(&doc(GLYPHS)));
+        assert!(!validator(GLYPHS).unwrap().is_valid(&doc(GLYPHS_V2)));
+        assert!(!validator(GLYPHS_V2).unwrap().is_valid(&doc(GLYPHS)));
+        assert!(validator("loj-glyphs/v1alpha3").is_none());
         assert_eq!(version(&doc("loj-glyphs/v1alpha3")), None);
     }
 
