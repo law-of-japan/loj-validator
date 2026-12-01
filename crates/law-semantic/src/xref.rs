@@ -75,10 +75,14 @@ pub fn check_with_space(
         registry: reg.versions.clone(),
         ..Default::default()
     };
+    let mut why = None;
     for (path, h) in manifests.values() {
-        versions.extend(&crate::repository::versions(Path::new(path), h));
+        match crate::repository::versions(Path::new(path), h) {
+            Ok(v) => versions.extend(&v),
+            Err(e) => why = Some(e),
+        }
     }
-    if let Some(why) = versions.misfit() {
+    if let Some(why) = why.or_else(|| versions.misfit()) {
         for c in [RES, CON, TIME, DISPLAY] {
             f.incomplete.insert(c);
             f.note(

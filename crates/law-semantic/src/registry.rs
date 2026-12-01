@@ -291,7 +291,9 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
     let mut loaded = Vec::new();
     for path in files {
         if crate::cancellation::checkpoint() {
-            break;
+            // A partial set of versions cannot be judged (CORE-05).
+            f.incomplete.insert(R);
+            return None;
         }
         let name = path
             .file_name()
