@@ -1,4 +1,4 @@
-use super::{manifest_validator, Context, Source, MAX_FILE_BYTES, MAX_TOTAL_BYTES, SCHEMA_VERSION};
+use super::{Context, Source, Version, MAX_FILE_BYTES, MAX_TOTAL_BYTES};
 use crate::common::budget::ReadBudget;
 use crate::common::documents::DocumentPaths;
 use crate::common::yaml::parse as yaml;
@@ -107,7 +107,7 @@ fn parse(source: &str, ctx: &mut Context) -> Option<Value> {
         );
         return None;
     }
-    if manifest["schemaVersion"] != SCHEMA_VERSION {
+    let Some(version) = manifest["schemaVersion"].as_str().and_then(Version::parse) else {
         // VAL-04: an unknown or other version is unprocessable, never read as this one.
         ctx.incomplete = true;
         let message = if manifest["schemaVersion"] == "loj/v1alpha1" {
@@ -123,8 +123,10 @@ fn parse(source: &str, ctx: &mut Context) -> Option<Value> {
             0..source.len(),
         );
         return None;
-    }
-    let errors: Vec<_> = manifest_validator()
+    };
+    ctx.version = version;
+    let errors: Vec<_> = version
+        .manifest_validator()
         .iter_errors(&manifest)
         .map(|e| e.to_string())
         .collect();

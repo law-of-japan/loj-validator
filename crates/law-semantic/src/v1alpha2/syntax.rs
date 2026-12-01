@@ -548,6 +548,13 @@ fn close(nodes: &mut [Node], index: usize, ctx: &mut Context) {
     };
     let parsed = if kind == Kind::Subitem {
         subitem_number(token).0
+    } else if let Some(rank) = token
+        .strip_prefix('第')
+        .filter(|_| kind == Kind::Item && ctx.version.ranked_items())
+    {
+        // loj/v1alpha3 DISP-01: `第` and exactly one kanji component, no
+        // branch. The display keeps `第`; only the number drops it.
+        number(rank, &[], Digits::Kanji)
     } else if kind == Kind::Item && token.chars().any(|c| ('０'..='９').contains(&c)) {
         None
     } else {
@@ -1516,7 +1523,7 @@ impl<'a> Builder<'a> {
                 }
             }
         }
-        json!({"schemaVersion":super::SCHEMA_VERSION,"law":manifest["law"],"root":export(nodes,0)})
+        json!({"schemaVersion":ctx.version.schema_version(),"law":manifest["law"],"root":export(nodes,0)})
     }
 }
 

@@ -182,7 +182,14 @@ fn registry_space_is_explicit_and_replaced_by_requires_the_same_registry() {
     assert_eq!(check(None).result(Check::REGISTRY), Some(ResultValue::Pass));
 }
 fn package(dir: &Scratch, text: &str) -> law_semantic::v1alpha2::PackageCheck {
-    dir.write("law.yaml", json!({"schemaVersion":"loj/v1alpha2","law":{"id":"synthetic","title":"Synthetic law","type":"act","number":null,"promulgatedAt":null,"language":"ja"},"documents":[{"path":"main.md","parent":"main"}]}).to_string());
+    package_version(dir, "loj/v1alpha2", text)
+}
+fn package_version(
+    dir: &Scratch,
+    version: &str,
+    text: &str,
+) -> law_semantic::v1alpha2::PackageCheck {
+    dir.write("law.yaml", json!({"schemaVersion":version,"law":{"id":"synthetic","title":"Synthetic law","type":"act","number":null,"promulgatedAt":null,"language":"ja"},"documents":[{"path":"main.md","parent":"main"}]}).to_string());
     dir.write("main.md", text);
     law_semantic::v1alpha2::check(&dir.0, &[Check::L0, Check::L1])
 }
@@ -858,4 +865,200 @@ fn registry_versions_are_checked_by_their_own_record() {
     let mut v3 = record_v2("a7k2m9qd3x", json!([]));
     v3["schemaVersion"] = json!("loj-registry/v1alpha3");
     assert_eq!(registry(&[v3]).0, Some(ResultValue::Incomplete));
+}
+
+/// An article with one paragraph whose items show `displays` and carry the
+/// marker numbers `numbers`.
+fn ranked_items(displays: &[&str], numbers: &[u32]) -> String {
+    assert_eq!(
+        displays.len(),
+        numbers.len(),
+        "one marker number per display"
+    );
+    let mut text = "# 第一条\n<!-- loj:paragraph number=1 -->\n本文。\n".to_owned();
+    for (display, number) in displays.iter().zip(numbers) {
+        text.push_str(&format!(
+            "<!-- loj:item number={number} -->\n{display}　号の本文。\n<!-- loj:end-item -->\n"
+        ));
+    }
+    text + "<!-- loj:end-paragraph -->\n"
+}
+
+#[test]
+fn ranked_item_displays_are_accepted_by_loj_v1alpha3_only() {
+    let dir = Scratch::new();
+    let text = ranked_items(
+        &["第一", "二", "第十一", "第九千九百九十九"],
+        &[1, 2, 11, 9999],
+    );
+    let v3 = package_version(&dir, "loj/v1alpha3", &text);
+    assert_eq!(
+        v3.report.result(Check::L1),
+        Some(ResultValue::Pass),
+        "{:?}",
+        v3.report.diagnostics
+    );
+    let ast = v3.ast.unwrap();
+    assert_eq!(ast["schemaVersion"], "loj/v1alpha3");
+    let ast = ast.to_string();
+    assert!(ast.contains(r#""display":"第十一""#), "{ast}");
+    assert!(ast.contains("第十一　号の本文。"), "{ast}");
+    // The published loj/v1alpha2 keeps reporting the ranked form.
+    let v2 = package(&dir, &text);
+    assert_eq!(rules(&v2), ["DISP-01", "DISP-01", "DISP-01"]);
+    assert!(v2
+        .report
+        .diagnostics
+        .iter()
+        .all(|d| d.schema_version == "loj/v1alpha2"));
+}
+
+#[test]
+fn ranked_item_displays_reject_other_forms() {
+    let dir = Scratch::new();
+    for (display, number) in [
+        ("第二", 1),     // the rank must match the marker
+        ("第1", 1),      // ASCII digits
+        ("第１", 1),     // full-width digits
+        ("第一ノ二", 1), // a branch with ノ
+        ("第一の二", 1), // a branch with の
+        ("第", 1),       // an empty rank
+        ("第〇", 1),     // not a NUM-01 component
+        ("第一一", 11),  // not a NUM-01 component
+        ("第第一", 1),   // `第` only once
+        ("一第", 1),     // `第` only in front
+    ] {
+        let result = package_version(&dir, "loj/v1alpha3", &ranked_items(&[display], &[number]));
+        assert_eq!(rules(&result), ["DISP-01"], "{display}");
+        let d = &result.report.diagnostics[0];
+        assert_eq!(d.schema_version, "loj/v1alpha3", "{display}");
+    }
+    // A ranked display without body text after it is still incomplete.
+    let bare = "# 第一条\n<!-- loj:paragraph number=1 -->\n本文。\n<!-- loj:item number=1 -->\n第一\n<!-- loj:end-item -->\n<!-- loj:end-paragraph -->\n";
+    assert_eq!(
+        rules(&package_version(&dir, "loj/v1alpha3", bare)),
+        ["DISP-01"]
+    );
+}
+
+#[test]
+fn ranked_displays_are_items_only() {
+    let dir = Scratch::new();
+    let paragraph = "# 第一条\n<!-- loj:paragraph number=1 -->\n本文。\n<!-- loj:end-paragraph -->\n<!-- loj:paragraph number=2 -->\n第二　項の本文。\n<!-- loj:end-paragraph -->\n";
+    let subitem = "# 第一条\n<!-- loj:paragraph number=1 -->\n本文。\n<!-- loj:item number=1 -->\n一　号の本文。\n<!-- loj:subitem level=1 number=1 -->\n第一　細分の本文。\n<!-- loj:end-subitem -->\n<!-- loj:end-item -->\n<!-- loj:end-paragraph -->\n";
+    for text in [paragraph, subitem] {
+        assert_eq!(
+            rules(&package_version(&dir, "loj/v1alpha3", text)),
+            ["DISP-01"]
+        );
+    }
+}
+
+#[test]
+fn other_package_versions_stay_unprocessable() {
+    let dir = Scratch::new();
+    for version in ["loj/v1alpha4", "loj/v1alpha", "LOJ/v1alpha3"] {
+        let result = package_version(&dir, version, &ranked_items(&["第一"], &[1]));
+        assert_eq!(
+            result.report.result(Check::L0),
+            Some(ResultValue::Incomplete)
+        );
+        assert_eq!(
+            result.report.result(Check::L1),
+            Some(ResultValue::Incomplete)
+        );
+        assert!(result.ast.is_none());
+    }
+}
+
+fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_tree(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+#[test]
+fn display_consistency_reads_loj_v1alpha3_packages() {
+    let spec = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/loj-spec");
+    let dir = Scratch::new();
+    copy_tree(
+        &spec.join("conformance/loj-registry/v1alpha1/valid/reg-001/registry"),
+        &dir.0.join("registry"),
+    );
+    copy_tree(
+        &spec.join("conformance/common/v1alpha1/valid/common-014/hist-001"),
+        &dir.0.join("repo"),
+    );
+    let check = || {
+        law_semantic::checks::run_with_space(
+            &law_semantic::checks::Input::Records {
+                registry: dir.0.join("registry"),
+                repositories: vec![dir.0.join("repo")],
+            },
+            &[Check::DISPLAY_CONSISTENCY],
+            Some("loj"),
+        )
+        .to_json()
+    };
+    let v2 = check();
+    assert!(v2.to_string().contains("XREF-05"), "{v2}");
+    let mut changed = 0;
+    for entry in std::fs::read_dir(dir.0.join("repo/versions")).unwrap() {
+        let manifest = entry.unwrap().path().join("law.yaml");
+        let text = std::fs::read_to_string(&manifest).unwrap();
+        assert!(text.contains("loj/v1alpha2"));
+        let text = text.replace("loj/v1alpha2", "loj/v1alpha3");
+        assert!(!text.contains("loj/v1alpha2"));
+        std::fs::write(&manifest, text).unwrap();
+        changed += 1;
+    }
+    assert!(changed > 0);
+    // The package number is compared the same way, not left undetermined.
+    assert_eq!(check(), v2);
+}
+
+#[test]
+fn repository_checks_read_loj_v1alpha3_packages() {
+    let spec = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/loj-spec");
+    let dir = Scratch::new();
+    copy_tree(
+        &spec.join("conformance/loj-history/v1alpha1/valid/hist-001/repo"),
+        &dir.0,
+    );
+    // Without a rebuild report, so the packages may be loj/v1alpha3 (CORE-05).
+    std::fs::remove_file(dir.0.join("rebuild.yaml")).unwrap();
+    let checks = [
+        Check::L0,
+        Check::L1,
+        Check::HISTORY_STRUCTURE,
+        Check::EVIDENCE,
+    ];
+    let check = || run_with_space(&Input::Repository(dir.0.clone()), &checks, Some("loj"));
+    let v2 = check();
+    for c in checks {
+        assert_eq!(v2.result(c), Some(ResultValue::Pass), "{c:?}");
+    }
+    let mut changed = 0;
+    for entry in std::fs::read_dir(dir.0.join("versions")).unwrap() {
+        let manifest = entry.unwrap().path().join("law.yaml");
+        let text = std::fs::read_to_string(&manifest)
+            .unwrap()
+            .replace("loj/v1alpha2", "loj/v1alpha3");
+        assert!(!text.contains("loj/v1alpha2"));
+        std::fs::write(&manifest, text).unwrap();
+        changed += 1;
+    }
+    assert!(changed > 0);
+    let v3 = check();
+    for c in checks {
+        assert_eq!(v3.result(c), Some(ResultValue::Pass), "{c:?}");
+    }
+    assert_eq!(v3.diagnostics.len(), v2.diagnostics.len());
 }

@@ -174,7 +174,12 @@ fn display_numbers(reg: &registry::Registry, repo: &Path, history: &Value, f: &m
             .and_then(|p| budget.read_file(&p).ok().flatten())
             .and_then(|bytes| crate::common::strict_text(bytes).ok())
             .and_then(|text| crate::common::yaml::parse(&text).ok());
-        let Some(manifest) = manifest.filter(|m| m["schemaVersion"] == "loj/v1alpha2") else {
+        let Some(manifest) = manifest.filter(|m| {
+            m["schemaVersion"]
+                .as_str()
+                .and_then(crate::v1alpha2::Version::parse)
+                .is_some()
+        }) else {
             f.note(
                 DISPLAY,
                 Class::Undetermined,

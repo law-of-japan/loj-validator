@@ -1,11 +1,12 @@
-//! `loj-validator check` for the next specification (loj/v1alpha2 and the
+//! `loj-validator check` for the next specification (loj/v1alpha2, loj/v1alpha3 and the
 //! loj-history, loj-glyphs, loj-registry, loj-rebuild kinds). The JSON output
 //! is a report of `schemas/common/v1alpha1/report.schema.json`.
 use law_semantic::checks::{run_with_space, Input, RepositoryKind};
 use law_semantic::common::{Check, Report};
 use std::path::PathBuf;
 
-pub const USAGE: &str = "next specification (loj/v1alpha2 and history, glyphs, registry, rebuild):
+pub const USAGE: &str =
+    "next specification (loj/v1alpha2, loj/v1alpha3 and history, glyphs, registry, rebuild):
   loj-validator check PATH [--level L0|L1|L3|L4]... [--category NAME]... [--check NAME]...
                      [--format json|text] [--ast FILE] [--registration-space SPACE] [--record ID]
   loj-validator check --registry DIR --repository DIR... [--level L4] [--category NAME]...

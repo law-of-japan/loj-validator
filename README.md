@@ -61,7 +61,7 @@ v1alpha1の正式適合データはライセンス・commit・SHA-256一覧と�
 `LOJ_CONFORMANCE_REPORT`に絶対パスを設定すると、ケース別JSON結果を保存します。
 
 [設計と制限](docs/v1alpha1-implementation.md)を参照してください。
-次期仕様（`loj/v1alpha2`、履歴マニフェスト、字体注記、登録台帳、再構築報告、L3・L4、変更・参照の検査）は
+次期仕様（`loj/v1alpha2`・`loj/v1alpha3`、履歴マニフェスト、字体注記、登録台帳、再構築報告、L3・L4、変更・参照の検査）は
 [次期仕様の実装](docs/next-spec-implementation.md)を参照してください。
 `law.yaml`とディレクトリの既定は次期仕様で、v1alpha1は`--profile v1alpha1`で選びます。
 次期仕様の適合ケースは`cargo test -p law-semantic --test next_conformance --locked`で実行し、
@@ -70,10 +70,12 @@ v1alpha1の正式適合データはライセンス・commit・SHA-256一覧と�
 
 ## 次期仕様の使い方
 
-固定仕様は `84aea0089c295710d2bdd42078984f77112a2cc3`、対応済みの版の規範適合ケースは470件です。
+固定仕様は `84aea0089c295710d2bdd42078984f77112a2cc3`、対応済みの版の規範適合ケースは477件です。
+版パッケージは`loj/v1alpha2`と草案の`loj/v1alpha3`を読みます。`loj/v1alpha3`は、号の表示番号に
+「第一」のような順位表示（「第」と漢数字一成分）を認めます（DISP-01）。
 登録台帳のRecordは`loj-registry/v1alpha1`と草案の`loj-registry/v1alpha2`を読み、Recordごとに宣言した版で検査します。
 `loj-registry/v1alpha2`では、名称（`names`）をREG-06で検査し、名称を参照の解決に使いません。
-この固定仕様に含まれるほかの草案の版（`loj/v1alpha3`、`loj-glyphs/v1alpha2`）には
+この固定仕様に含まれるほかの草案の版（`loj-glyphs/v1alpha2`）には
 まだ対応していません。これらの版の入力は、合格にも違反にもせず未完了（終了コード3）にします。
 
 ```text

@@ -27,6 +27,9 @@ pub(crate) enum Digits {
     Arabic,
     /// ASCII digits only: marker attributes and the display token of a subitem.
     Ascii,
+    /// Kanji numerals only: the rank after `第` in a ranked item display
+    /// (loj/v1alpha3 DISP-01).
+    Kanji,
 }
 
 fn component(s: &str, digits: Digits) -> Option<String> {
@@ -35,7 +38,9 @@ fn component(s: &str, digits: Digits) -> Option<String> {
     }
     let ascii = s.chars().all(|c| c.is_ascii_digit());
     let wide = s.chars().all(|c| ('０'..='９').contains(&c));
-    let value = if ascii || (wide && digits != Digits::Ascii) {
+    let value = if digits == Digits::Kanji && (ascii || wide) {
+        return None;
+    } else if ascii || (wide && digits != Digits::Ascii) {
         let t: String = s
             .chars()
             .map(|c| {
@@ -50,7 +55,7 @@ fn component(s: &str, digits: Digits) -> Option<String> {
             return None;
         }
         t.parse::<u32>().ok()?
-    } else if digits == Digits::Any {
+    } else if matches!(digits, Digits::Any | Digits::Kanji) {
         static NUMBERS: OnceLock<std::collections::HashMap<String, u32>> = OnceLock::new();
         *NUMBERS
             .get_or_init(|| (1..=9999).map(|n| (japanese(n), n)).collect())
@@ -72,6 +77,14 @@ pub(crate) fn number(s: &str, separators: &[char], digits: Digits) -> Option<Str
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn kanji_digits_refuse_every_other_form() {
+        assert_eq!(component("十一", Digits::Kanji), Some("11".into()));
+        for bad in ["", "1", "１", "11", "一1", "第一", "一の二"] {
+            assert_eq!(component(bad, Digits::Kanji), None, "{bad}");
+        }
+    }
+
     #[test]
     fn canonical_numbers_and_width_boundaries() {
         for n in 1..=9999 {

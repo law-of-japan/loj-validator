@@ -517,6 +517,11 @@ fn package_v1alpha2() {
 }
 
 #[test]
+fn package_v1alpha3() {
+    suite("v1alpha3");
+}
+
+#[test]
 fn history_v1alpha1() {
     suite("loj-history/v1alpha1");
 }
