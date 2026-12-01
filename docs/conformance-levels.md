@@ -34,6 +34,7 @@ Markdown一般構文、法令用追加構文、意味制約のレベル配分は
 
 次期仕様は `84aea0089c295710d2bdd42078984f77112a2cc3` に固定しています。
 草案の版 `loj/v1alpha3`・`loj-glyphs/v1alpha2`・`loj-registry/v1alpha2` に対応しています。
+一緒に読むファイルの版が仕様の対応表（CORE-05）の組に当たらないとき、その検査は未完了になります。L0・L1は版パッケージごとに判定します。
 L0はファイル・Manifest、L1はMarkdown固有構造・番号・表示・ASTです。MD系列の違反はL1で扱います。
 L3はRecordごとの `historyStructure` と `evidence`、L4はRecordごとの
 `relationResolution`・`relationConsistency`・`timeConsistency`・`displayConsistency`を独立して報告します。

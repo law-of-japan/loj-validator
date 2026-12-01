@@ -79,6 +79,13 @@ v1alpha1の正式適合データはライセンス・commit・SHA-256一覧と�
 `loj-glyphs/v1alpha2`では、Unicode 15.1のUnihanでIRG出典がK0だけの互換漢字を`selected`とした注記を、
 L3根拠のGLYPH-06の違反にします。
 
+一緒に読むファイルの版は、仕様の対応表（CORE-05、組1〜6）の組に当たらなければなりません。
+当たらないときは、その検査を不合格にせず未完了（終了コード3）にし、CORE-05の診断を一つ出します。
+法令リポジトリのL3と再構築報告の検査は、履歴・版パッケージ・字体注記・再構築報告の版で判断します。
+たとえば、再構築報告を持つリポジトリで`loj/v1alpha3`の版パッケージを読むと未完了になります。
+L0・L1は版パッケージごとの検査なので、組み合わせによらず実行します。
+登録台帳の検査はRecordの版がそろっていること、L4は登録台帳とリポジトリを合わせた版で判断します。
+
 ```text
 loj-validator check PATH [--level L0|L1|L3|L4]... [--category NAME]... [--check NAME]...
                          [--format json|text] [--ast FILE] [--registration-space SPACE] [--record ID]

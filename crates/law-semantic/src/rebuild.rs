@@ -11,7 +11,7 @@ pub const REBUILD: &str = "loj-rebuild/v1alpha1";
 pub const SCHEMA: &str =
     include_str!("../../../vendor/loj-spec/schemas/loj-rebuild/v1alpha1/rebuild.schema.json");
 const RB: Check = Check::REBUILD;
-const FILE: &str = "rebuild.yaml";
+pub(crate) const FILE: &str = "rebuild.yaml";
 
 fn validator() -> &'static jsonschema::Validator {
     static V: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();

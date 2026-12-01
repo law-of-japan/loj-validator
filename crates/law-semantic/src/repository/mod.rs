@@ -16,6 +16,86 @@ pub const GLYPHS_V2: &str = "loj-glyphs/v1alpha2";
 pub(crate) const HS: Check = Check::HISTORY_STRUCTURE;
 pub(crate) const EVIDENCE: Check = Check::EVIDENCE;
 
+/// CORE-05: the versions of the files of a law repository: the history
+/// manifest, every version package, every glyph-notes file and the rebuild
+/// report. A file that cannot be read, or whose version is unknown, is left
+/// out: its own check reports it as unprocessable. Paths are resolved as the
+/// checks resolve them, so nothing outside the repository is read.
+pub(crate) fn versions(repo: &Path, h: &Value) -> crate::common::combination::Versions {
+    let mut v = crate::common::combination::Versions::default();
+    if h["schemaVersion"] == HISTORY {
+        v.history.insert(HISTORY);
+    }
+    let Ok(mut paths) = crate::common::documents::DocumentPaths::new(&repo.join("history.yaml"))
+    else {
+        return v;
+    };
+    let mut read = |name: &str| match paths.resolve_yaml(name) {
+        Ok(path) if path.is_file() => match load_yaml(&path) {
+            Loaded::Ok(doc, _) => Some(doc),
+            _ => None,
+        },
+        _ => None,
+    };
+    for r in history::list(&h["revisions"]) {
+        if crate::cancellation::checkpoint() {
+            break;
+        }
+        let Some(id) = r["id"].as_str().filter(|id| history::valid_revision_id(id)) else {
+            continue;
+        };
+        if matches!(r["text"]["status"].as_str(), Some("complete" | "partial")) {
+            if let Some(version) = read(&history::package_path(r)).and_then(|m| {
+                m["schemaVersion"]
+                    .as_str()
+                    .and_then(crate::v1alpha2::Version::parse)
+            }) {
+                v.loj.insert(version.schema_version());
+            }
+        }
+        if let Some(version) = read(&format!("versions/{id}/glyphs.yaml"))
+            .as_ref()
+            .and_then(glyphs::version)
+        {
+            v.glyphs.insert(version);
+        }
+    }
+    if read(crate::rebuild::FILE).is_some_and(|doc| doc["schemaVersion"] == crate::rebuild::REBUILD)
+    {
+        v.rebuild.insert(crate::rebuild::REBUILD);
+    }
+    v
+}
+
+/// CORE-05 / VAL-04: when the versions of a repository are not a combination
+/// of the table, the checks that read it as a whole are unprocessable: each is
+/// incomplete with one diagnostic, and none of them is run.
+fn unprocessable_combination(repo: &Path, h: &Value, checks: &[Check], f: &mut Findings) -> bool {
+    let Some(why) = versions(repo, h).misfit() else {
+        return false;
+    };
+    // Findings made while loading the packages (HIST-02) are not reported
+    // either: an unprocessable check is never failed (VAL-04).
+    f.items
+        .retain(|(c, _)| !matches!(*c, HS | EVIDENCE | Check::REBUILD));
+    for c in [HS, EVIDENCE, Check::REBUILD] {
+        if checks.contains(&c) {
+            f.applicable.insert(c);
+            f.incomplete.insert(c);
+            f.note(
+                c,
+                Class::Undetermined,
+                "CORE-05",
+                crate::common::COMMON,
+                why.clone(),
+                "history.yaml",
+                "",
+            );
+        }
+    }
+    true
+}
+
 /// Read `history.yaml`. `None` with an incomplete/fail finding on error.
 pub(crate) fn load_history(repo: &Path, f: &mut Findings) -> Option<Value> {
     match load_yaml(&repo.join("history.yaml")) {
@@ -147,7 +227,11 @@ pub fn check(repo: &Path, checks: &[Check]) -> Report {
             .fold(ResultValue::NotApplicable, |acc, (_, v)| acc.worst(*v));
         report.set(c, r);
     }
-    if let Some(h) = &h {
+    // CORE-05: L3 and the rebuild check read the repository as a whole.
+    let unprocessable = (l3 || wants(Check::REBUILD))
+        && h.as_ref()
+            .is_some_and(|h| unprocessable_combination(repo, h, checks, &mut f));
+    if let Some(h) = h.as_ref().filter(|_| !unprocessable) {
         if l3 {
             history::check(h, repo, &mut f);
             let sources = glyphs::source_kinds(&h["sources"]);
@@ -174,7 +258,7 @@ pub fn check(repo: &Path, checks: &[Check]) -> Report {
             row_key_reuse(h, &asts, &mut f);
         }
     }
-    if wants(Check::REBUILD) {
+    if wants(Check::REBUILD) && !unprocessable {
         crate::rebuild::check(repo, h.as_ref(), &asts, &mut f);
     }
     let mut out = Report::default();

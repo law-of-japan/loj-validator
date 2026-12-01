@@ -70,6 +70,29 @@ pub fn check_with_space(
     for c in [RES, CON, TIME, DISPLAY] {
         f.applicable.insert(c);
     }
+    // CORE-05: L4 reads the registry and every repository together.
+    let mut versions = crate::common::combination::Versions {
+        registry: reg.versions.clone(),
+        ..Default::default()
+    };
+    for (path, h) in manifests.values() {
+        versions.extend(&crate::repository::versions(Path::new(path), h));
+    }
+    if let Some(why) = versions.misfit() {
+        for c in [RES, CON, TIME, DISPLAY] {
+            f.incomplete.insert(c);
+            f.note(
+                c,
+                Class::Undetermined,
+                "CORE-05",
+                COMMON,
+                why.clone(),
+                "",
+                "",
+            );
+        }
+        return finish(f, references, checks);
+    }
     let mut per_record = Vec::new();
     for (this, (path, h)) in &manifests {
         if crate::cancellation::checkpoint() {

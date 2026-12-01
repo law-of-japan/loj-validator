@@ -289,3 +289,48 @@ fn ast_output_preserves_package_report_and_reports_write_errors() {
     assert_eq!(code, 2);
     assert_eq!(report["error"]["kind"], "output");
 }
+
+/// CORE-05 / VAL-04: a repository with a rebuild report read with
+/// loj/v1alpha3 packages fits no combination: exit code 3, not 0 or 1.
+#[test]
+fn an_unlisted_version_combination_is_incomplete() {
+    fn copy(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            let target = to.join(entry.file_name());
+            if entry.file_type().unwrap().is_dir() {
+                copy(&entry.path(), &target);
+            } else if entry.file_name() == "law.yaml" {
+                let text = std::fs::read_to_string(entry.path()).unwrap();
+                std::fs::write(target, text.replace("loj/v1alpha2", "loj/v1alpha3")).unwrap();
+            } else {
+                std::fs::copy(entry.path(), target).unwrap();
+            }
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::temp_dir().join(format!("loj-cli-combination-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    copy(
+        &root.join("vendor/loj-spec/conformance/loj-history/v1alpha1/valid/hist-001/repo"),
+        &dir,
+    );
+    let (code, r) = json(&["check", dir.to_str().unwrap()]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(code, 3, "{r}");
+    let results = r["results"].as_array().unwrap();
+    for item in results {
+        let expected = if matches!(item["check"].as_str(), Some("L0" | "L1")) {
+            "pass"
+        } else {
+            "incomplete"
+        };
+        assert_eq!(item["result"], expected, "{item}");
+    }
+    assert!(r["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|d| d["rule"] == "CORE-05" && d["class"] == "undetermined"));
+}
