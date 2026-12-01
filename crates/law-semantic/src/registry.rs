@@ -32,6 +32,9 @@ pub fn version(record: &Value) -> Option<&'static str> {
 
 /// The version to stamp on a diagnostic about `record`: the one it
 /// declares, or v1alpha1 for rules that are the same in every version.
+/// A Record of an unknown version is reported unprocessable by the registry
+/// check itself; the rules cited with this (REG-01, REG-02, RID-01, RID-05)
+/// read only `id`, `aliases`, `status` and `replacedBy`, which all versions share.
 #[must_use]
 pub fn rule_version(record: &Value) -> &'static str {
     version(record).unwrap_or(REGISTRY)
@@ -522,6 +525,8 @@ fn check_record(rec: &Value, rel: &str, sv: &'static str, f: &mut Findings) {
 
 /// REG-06: within one Record, name ids are unique and no two names share
 /// a `kind` and a `value` (compared as code points, never normalized).
+/// A name whose fields are not strings is a schema error reported as REG-06
+/// already, so it is skipped here rather than reported twice.
 fn check_names(rec: &Value, rel: &str, f: &mut Findings) {
     let mut ids = HashSet::new();
     let mut pairs = HashSet::new();
@@ -628,6 +633,19 @@ mod tests {
 #[cfg(test)]
 mod space_tests {
     use super::*;
+
+    #[test]
+    fn rule_version_cites_the_declared_version_or_v1alpha1() {
+        assert_eq!(
+            rule_version(&json!({"schemaVersion": REGISTRY_V2})),
+            REGISTRY_V2
+        );
+        assert_eq!(rule_version(&json!({"schemaVersion": REGISTRY})), REGISTRY);
+        for unknown in [json!({"schemaVersion": "loj-registry/v1alpha3"}), json!({})] {
+            assert_eq!(version(&unknown), None);
+            assert_eq!(rule_version(&unknown), REGISTRY);
+        }
+    }
 
     /// RID-03: names are display values; a reference never resolves by them.
     #[test]

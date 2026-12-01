@@ -1038,6 +1038,32 @@ mod tests {
             .items
             .iter()
             .any(|(_, d)| d.rule == "REG-01" && d.schema_version == crate::registry::REGISTRY));
+        // A v1alpha2 Record is cited with its own version (REG-01, RID-05).
+        let mut before = Snapshot::default();
+        let retired = json!({"schemaVersion": crate::registry::REGISTRY_V2,
+            "id": "retired", "status": "merged"});
+        before
+            .documents
+            .insert("records/retired.yaml".into(), retired.clone());
+        let f = inspect("metadata", &before, &Snapshot::default());
+        assert!(f
+            .items
+            .iter()
+            .any(|(_, d)| d.rule == "REG-01" && d.schema_version == crate::registry::REGISTRY_V2));
+        let mut after = Snapshot::default();
+        let mut reuse = retired.clone();
+        reuse["id"] = json!("reused");
+        reuse["status"] = json!("active");
+        reuse["aliases"] = json!([{"id": "RETIRED"}]);
+        after
+            .documents
+            .insert("records/retired.yaml".into(), retired);
+        after.documents.insert("records/reused.yaml".into(), reuse);
+        let f = inspect("metadata", &before, &after);
+        assert!(f
+            .items
+            .iter()
+            .any(|(_, d)| d.rule == "RID-05" && d.schema_version == crate::registry::REGISTRY_V2));
         let empty = Snapshot::default();
         assert!(inspect("correction", &empty, &snapshot(json!({"revisions":[]}))).failed(CH));
     }
