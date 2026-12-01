@@ -2,6 +2,7 @@
 //! and evidence (VAL-05). Each result is judged independently (VAL-02).
 pub(crate) mod glyphs;
 pub(crate) mod history;
+mod k0_only;
 
 use crate::common::findings::Findings;
 use crate::common::{load_yaml, Check, Class, Loaded, Report, ResultValue};
@@ -11,6 +12,7 @@ use std::path::Path;
 
 pub const HISTORY: &str = "loj-history/v1alpha1";
 pub const GLYPHS: &str = "loj-glyphs/v1alpha1";
+pub const GLYPHS_V2: &str = "loj-glyphs/v1alpha2";
 pub(crate) const HS: Check = Check::HISTORY_STRUCTURE;
 pub(crate) const EVIDENCE: Check = Check::EVIDENCE;
 
