@@ -865,6 +865,8 @@ fn registry_versions_are_checked_by_their_own_record() {
     let mut v3 = record_v2("a7k2m9qd3x", json!([]));
     v3["schemaVersion"] = json!("loj-registry/v1alpha3");
     assert_eq!(registry(&[v3]).0, Some(ResultValue::Incomplete));
+}
+
 /// An article with one paragraph whose items show `displays` and carry the
 /// marker numbers `numbers`.
 fn ranked_items(displays: &[&str], numbers: &[u32]) -> String {
