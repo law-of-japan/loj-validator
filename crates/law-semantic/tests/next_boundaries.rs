@@ -1063,12 +1063,33 @@ fn repository_checks_read_loj_v1alpha3_packages() {
     assert_eq!(v3.diagnostics.len(), v2.diagnostics.len());
 }
 
+/// Registry check of one Record: the result and the (rule, version) of the
+/// errors about missing properties.
+fn missing(r: &Value) -> (Option<ResultValue>, Vec<(String, String)>) {
+    let dir = Scratch::new();
+    dir.write("records/a7k2m9qd3x.yaml", r.to_string());
+    let report = run_with_space(
+        &Input::Registry(dir.0.clone()),
+        &[Check::REGISTRY],
+        Some("loj"),
+    );
+    let rules = report
+        .diagnostics
+        .iter()
+        .filter(|d| d.message.contains("is a required property"))
+        .map(|d| (d.rule.clone(), d.schema_version.clone()))
+        .collect();
+    (report.result(Check::REGISTRY), rules)
+}
+
 /// VAL-07: a field the REG-02 table requires is reported as REG-02 when it
-/// is missing, in every registry version; `schemaVersion` alone leaves the
-/// Record unprocessable.
+/// is missing, in every registry version.
 #[test]
 fn missing_record_fields_are_reg_02() {
-    for version in ["loj-registry/v1alpha1", "loj-registry/v1alpha2"] {
+    for (version, base) in [
+        ("loj-registry/v1alpha1", record("a7k2m9qd3x")),
+        ("loj-registry/v1alpha2", record_v2("a7k2m9qd3x", json!([]))),
+    ] {
         for field in [
             "id",
             "status",
@@ -1078,45 +1099,36 @@ fn missing_record_fields_are_reg_02() {
             "numbers",
             "externalIds",
         ] {
-            let mut r = record_v2("a7k2m9qd3x", json!([]));
-            r["schemaVersion"] = json!(version);
-            if version == "loj-registry/v1alpha1" {
-                r.as_object_mut().unwrap().remove("names");
-            }
+            let mut r = base.clone();
             r.as_object_mut().unwrap().remove(field);
-            let dir = Scratch::new();
-            dir.write("records/a7k2m9qd3x.yaml", r.to_string());
-            let report = run_with_space(
-                &Input::Registry(dir.0.clone()),
-                &[Check::REGISTRY],
-                Some("loj"),
-            );
-            let rules: Vec<_> = report
-                .diagnostics
-                .iter()
-                .filter(|d| d.message.contains("is a required property"))
-                .map(|d| (d.rule.as_str(), d.schema_version.as_str()))
-                .collect();
+            let (result, rules) = missing(&r);
+            assert_eq!(result, Some(ResultValue::Fail), "{version} {field}");
             // A missing `status` is also required by the conditions on it.
             assert!(!rules.is_empty(), "{version} {field}");
             assert!(
-                rules.iter().all(|r| *r == ("REG-02", version)),
+                rules
+                    .iter()
+                    .all(|(rule, sv)| rule == "REG-02" && sv == version),
                 "{version} {field}: {rules:?}"
             );
-            assert_eq!(report.result(Check::REGISTRY), Some(ResultValue::Fail));
         }
-        let mut r = record("a7k2m9qd3x");
-        r.as_object_mut().unwrap().remove("schemaVersion");
-        let dir = Scratch::new();
-        dir.write("records/a7k2m9qd3x.yaml", r.to_string());
-        let report = run_with_space(
-            &Input::Registry(dir.0.clone()),
-            &[Check::REGISTRY],
-            Some("loj"),
-        );
-        assert_eq!(
-            report.result(Check::REGISTRY),
-            Some(ResultValue::Incomplete)
+        // A field missing inside an item keeps the rule of that item.
+        let mut r = base.clone();
+        r["numbers"] = json!([{"id":"n1","state":"exists","raw":"第一号",
+            "evidence":[{"source":"s","locator":"1"}],"verification":{"state":"confirmed"}}]);
+        let (_, rules) = missing(&r);
+        assert!(!rules.is_empty(), "{version}");
+        assert!(
+            rules.iter().all(|(rule, _)| rule == "REG-03"),
+            "{version}: {rules:?}"
         );
     }
+}
+
+/// A Record without `schemaVersion` is unprocessable, not REG-02.
+#[test]
+fn a_record_without_a_version_is_unprocessable() {
+    let mut r = record("a7k2m9qd3x");
+    r.as_object_mut().unwrap().remove("schemaVersion");
+    assert_eq!(missing(&r), (Some(ResultValue::Incomplete), vec![]));
 }
