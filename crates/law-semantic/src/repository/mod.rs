@@ -86,12 +86,8 @@ fn unprocessable_combination(repo: &Path, h: &Value, checks: &[Check], f: &mut F
     // Violations found while loading the packages (HIST-02) are not reported
     // either: an unprocessable check is never failed (VAL-04). Findings that
     // explain why an input was unprocessable stay.
-    f.items.retain(|(c, d)| {
-        !matches!(*c, HS | EVIDENCE | Check::REBUILD)
-            || !d.is_error()
-            || d.code.ends_with("/unprocessable")
-            || d.code.ends_with("/unsupported-version")
-    });
+    f.items
+        .retain(|(c, d)| !matches!(*c, HS | EVIDENCE | Check::REBUILD) || !Findings::violation(d));
     for c in [HS, EVIDENCE, Check::REBUILD] {
         if checks.contains(&c) {
             f.applicable.insert(c);

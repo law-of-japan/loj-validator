@@ -75,14 +75,19 @@ pub fn check_with_space(
         registry: reg.versions.clone(),
         ..Default::default()
     };
-    let mut why = None;
+    let mut unread = Vec::new();
     for (path, h) in manifests.values() {
         match crate::repository::versions(Path::new(path), h) {
             Ok(v) => versions.extend(&v),
-            Err(e) => why = Some(e),
+            Err(e) => unread.push(format!("{path}: {e}")),
         }
     }
-    if let Some(why) = why.or_else(|| versions.misfit()) {
+    let why = if unread.is_empty() {
+        versions.misfit()
+    } else {
+        Some(unread.join("; "))
+    };
+    if let Some(why) = why {
         for c in [RES, CON, TIME, DISPLAY] {
             f.incomplete.insert(c);
             f.note(
