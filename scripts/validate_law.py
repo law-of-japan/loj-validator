@@ -12,6 +12,7 @@ import tempfile
 
 CHECK_TIMEOUT_SECONDS = 120
 MAX_REPORT_BYTES = 16 * 1024 * 1024
+NOT_APPLICABLE_DIAGNOSTIC_CLASSES = ('warning',)
 
 
 def valid_report(report, exit_code):
@@ -37,7 +38,9 @@ def not_applicable_only(report, exit_code):
     """True when a report shows that nothing applied, as opposed to an incomplete check.
 
     The validator exits with 3 both when nothing applied and when a check is incomplete,
-    so only the report content can tell them apart.
+    so only the report content can tell them apart. Diagnostics are allow-listed: the
+    validator's classes are error, warning, undetermined and pending, and only warning
+    leaves nothing undecided. Any other or future class keeps the check incomplete.
     """
     if exit_code != 3 or not isinstance(report, dict) or 'error' in report:
         return False
@@ -47,14 +50,15 @@ def not_applicable_only(report, exit_code):
         isinstance(results, list) and bool(results)
         and all(isinstance(item, dict) and item.get('result') == 'notApplicable' for item in results)
         and isinstance(diagnostics, list)
-        and not any(not isinstance(item, dict) or item.get('class') == 'error' for item in diagnostics)
+        and all(isinstance(item, dict) and item.get('class') in NOT_APPLICABLE_DIAGNOSTIC_CLASSES
+                for item in diagnostics)
     )
 
 
 def outcome(exit_code, valid_json, not_applicable):
     if not valid_json:
         return 'incomplete'
-    if not_applicable:
+    if not_applicable and exit_code == 3:
         return 'notApplicable'
     return {0: 'pass', 1: 'fail', 2: 'error'}.get(exit_code, 'incomplete')
 

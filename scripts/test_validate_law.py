@@ -26,12 +26,14 @@ class ValidationTests(unittest.TestCase):
         spec.parent.mkdir(parents=True)
         spec.write_text('b' * 40)
 
-    def run_checks(self, codes, stdout=b'{"results": [{"check": "L0", "result": "pass"}]}'):
+    def run_checks(self, codes, stdout=b'{"results": [{"check": "L0", "result": "pass"}]}', outputs=None):
+        """Run L0, L1, L3 and rebuild with one exit code each, and the same report unless
+        `outputs` gives one report per check in that order."""
         codes = iter(codes)
-        outputs = iter(stdout) if isinstance(stdout, list) else None
+        reports = iter(outputs) if outputs is not None else None
 
         def execute(command, **kwargs):
-            kwargs['stdout'].write(next(outputs) if outputs else stdout)
+            kwargs['stdout'].write(next(reports) if reports else stdout)
             kwargs['stderr'].write(b'diagnostic')
             return subprocess.CompletedProcess(command, next(codes))
 
@@ -56,13 +58,15 @@ class ValidationTests(unittest.TestCase):
     def test_not_applicable_check_does_not_fail_the_run(self):
         passed = b'{"diagnostics": [], "results": [{"check": "L3", "result": "pass"}]}'
         empty = b'{"diagnostics": [], "results": [{"check": "rebuild", "result": "notApplicable"}]}'
-        # No rebuild.yaml, and a repository holding only absent-text revisions.
+        # Checks run as L0, L1, L3, rebuild. The cases are a repository without
+        # rebuild.yaml, and one holding only absent-text revisions (no packages for
+        # L0 and L1) and no rebuild.yaml either.
         for codes, outputs, expected in [
             ([0, 0, 0, 3], [passed] * 3 + [empty], ['pass', 'pass', 'pass', 'notApplicable']),
             ([3, 3, 0, 3], [empty, empty, passed, empty], ['notApplicable', 'notApplicable', 'pass', 'notApplicable']),
         ]:
             with self.subTest(codes=codes):
-                status, _ = self.run_checks(codes, outputs)
+                status, _ = self.run_checks(codes, outputs=outputs)
                 self.assertEqual(status, 0)
                 summary = self.summary()
                 self.assertEqual([item['outcome'] for item in summary], expected)
@@ -75,6 +79,12 @@ class ValidationTests(unittest.TestCase):
             b'{"results": [{"check": "L0", "result": "notApplicable"}, {"check": "L0", "result": "incomplete"}]}',
             b'{"results": [{"check": "rebuild", "result": "notApplicable"}],'
             b' "diagnostics": [{"class": "error", "rule": "REB-01"}]}',
+            b'{"results": [{"check": "rebuild", "result": "notApplicable"}],'
+            b' "diagnostics": [{"class": "undetermined", "rule": "REB-01"}]}',
+            b'{"results": [{"check": "rebuild", "result": "notApplicable"}],'
+            b' "diagnostics": [{"class": "pending", "rule": "REB-01"}]}',
+            b'{"results": [{"check": "rebuild", "result": "notApplicable"}],'
+            b' "diagnostics": [{"class": "futureClass", "rule": "REB-01"}]}',
             b'{"results": [{"check": "rebuild", "result": "notApplicable"}], "diagnostics": {}}',
             b'{"results": [{"check": "rebuild", "result": "notApplicable"}],'
             b' "error": {"kind": "incomplete", "message": "limit"}}',
@@ -82,16 +92,28 @@ class ValidationTests(unittest.TestCase):
         ]
         for report in reports:
             with self.subTest(report=report):
-                status, _ = self.run_checks([0, 0, 0, 3], [passed] * 3 + [report])
+                status, _ = self.run_checks([0, 0, 0, 3], outputs=[passed] * 3 + [report])
                 self.assertEqual(status, 1)
                 self.assertEqual(self.summary()[-1]['outcome'], 'incomplete')
+
+    def test_warnings_do_not_prevent_not_applicable(self):
+        passed = b'{"results": [{"check": "L3", "result": "pass"}]}'
+        empty = (b'{"results": [{"check": "rebuild", "result": "notApplicable"}],'
+                 b' "diagnostics": [{"class": "warning", "rule": "TIME-03"}]}')
+        self.assertEqual(self.run_checks([0, 0, 0, 3], outputs=[passed] * 3 + [empty])[0], 0)
+        self.assertEqual(self.summary()[-1]['outcome'], 'notApplicable')
+
+    def test_outcome_checks_exit_code_independently(self):
+        for code, expected in [(0, 'pass'), (1, 'fail'), (2, 'error'), (3, 'notApplicable')]:
+            with self.subTest(code=code):
+                self.assertEqual(validate_law.outcome(code, True, True), expected)
 
     def test_not_applicable_requires_incomplete_exit_code(self):
         passed = b'{"results": [{"check": "L3", "result": "pass"}]}'
         empty = b'{"results": [{"check": "rebuild", "result": "notApplicable"}]}'
         for code, expected in [(0, 'incomplete'), (1, 'fail'), (2, 'error')]:
             with self.subTest(code=code):
-                status, _ = self.run_checks([0, 0, 0, code], [passed] * 3 + [empty])
+                status, _ = self.run_checks([0, 0, 0, code], outputs=[passed] * 3 + [empty])
                 self.assertEqual(status, 1)
                 self.assertEqual(self.summary()[-1]['outcome'], expected)
 

@@ -51,7 +51,7 @@ SHAを指定して追加取得するため、移動し得る `refs/pull/N/head` 
 リポジトリの rebuild や、本文のない版だけのリポジトリの L0・L1 がこれに当たります。
 検査器は対象なしにも未完了と同じ終了コード3を返すため、レポートのJSONで区別します。
 終了コードが3で、JSONにトップレベルの `error` がなく、`results` が空でなく
-すべて `notApplicable` で、`diagnostics` に `class: error` のものがない場合だけを
+すべて `notApplicable` で、`diagnostics` が `class: warning` のものだけ（または空）の場合だけを
 対象なしとします。タイムアウト、読込上限の超過、検査器の起動の失敗、`incomplete` を
 含む結果、壊れたJSONは、従来どおり未完了としてジョブを失敗させます。
 合格した検査が一つもない場合も、ジョブは失敗します。
