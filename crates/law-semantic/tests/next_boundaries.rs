@@ -799,6 +799,15 @@ fn registry_names_need_evidence_and_are_never_retracted() {
         registry(&[record_v2("a7k2m9qd3x", json!([retracted]))]).1,
         reg06()
     );
+    // A field missing inside a name is REG-06, not the top-level REG-02.
+    for field in ["id", "kind", "value", "evidence", "verification"] {
+        let mut partial = name("m1", "abbreviation", "祝日法");
+        partial.as_object_mut().unwrap().remove(field);
+        let mut errors = registry(&[record_v2("a7k2m9qd3x", json!([partial]))]).1;
+        // A confirmed name without evidence also breaks TYPE-05.
+        errors.retain(|e| !(field == "evidence" && e.0 == "TYPE-05"));
+        assert_eq!(errors, reg06(), "{field}");
+    }
     let mut empty_value = name("m1", "abbreviation", "");
     assert_eq!(
         registry(&[record_v2("a7k2m9qd3x", json!([empty_value.clone()]))]).1,

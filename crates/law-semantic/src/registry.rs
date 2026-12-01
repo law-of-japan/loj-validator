@@ -40,14 +40,16 @@ pub fn rule_version(record: &Value) -> &'static str {
     version(record).unwrap_or(REGISTRY)
 }
 
-fn validator(version: &str) -> &'static jsonschema::Validator {
+/// The schema of a supported version; `None` for any other, so that a
+/// version added to [`version`] without a schema is never checked as another.
+fn validator(version: &str) -> Option<&'static jsonschema::Validator> {
     static V1: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
     static V2: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
     let types = crate::repository::history::TYPES;
-    if version == REGISTRY_V2 {
-        V2.get_or_init(|| crate::common::validator(SCHEMA_V2, &[types]))
-    } else {
-        V1.get_or_init(|| crate::common::validator(SCHEMA, &[types]))
+    match version {
+        REGISTRY => Some(V1.get_or_init(|| crate::common::validator(SCHEMA, &[types]))),
+        REGISTRY_V2 => Some(V2.get_or_init(|| crate::common::validator(SCHEMA_V2, &[types]))),
+        _ => None,
     }
 }
 
@@ -328,7 +330,15 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
             f.incomplete.insert(R);
             continue;
         };
-        f.schema(validator(sv), &rec, &rel, |p, i| classify(p, i, sv));
+        let Some(schema) = validator(sv) else {
+            f.unprocessable(
+                R,
+                crate::common::Diagnostic::error("REG-01", sv, "no schema for this version")
+                    .at_pointer(&rel, "/schemaVersion"),
+            );
+            continue;
+        };
+        f.schema(schema, &rec, &rel, |p, i| classify(p, i, sv));
         if rec["id"] != stem {
             f.error(
                 R,
@@ -633,6 +643,14 @@ mod tests {
 #[cfg(test)]
 mod space_tests {
     use super::*;
+
+    #[test]
+    fn every_supported_version_has_its_own_schema() {
+        assert!(validator(REGISTRY).is_some() && validator(REGISTRY_V2).is_some());
+        assert!(validator("loj-registry/v1alpha3").is_none());
+        let names = json!({"schemaVersion": REGISTRY_V2, "id": "a", "names": []});
+        assert!(!validator(REGISTRY).unwrap().is_valid(&names));
+    }
 
     #[test]
     fn rule_version_cites_the_declared_version_or_v1alpha1() {
