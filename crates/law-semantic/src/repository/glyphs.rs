@@ -1,6 +1,11 @@
-//! L3 evidence of `glyphs.yaml` (loj-glyphs/v1alpha1).
+//! L3 evidence of `glyphs.yaml` (loj-glyphs/v1alpha1 and v1alpha2).
+//!
+//! loj-glyphs/v1alpha2 adds one rule to GLYPH-06: a K0-only compatibility
+//! ideograph (see `k0_only`) is never `selected`; the unified ideograph is
+//! placed and the note is `ambiguous`. Each notes file is checked under the
+//! version it declares, and its diagnostics carry that version.
 use super::history::list;
-use super::{EVIDENCE as EV, GLYPHS};
+use super::{EVIDENCE as EV, GLYPHS, GLYPHS_V2};
 use crate::common::findings::{common_type_rule, Findings};
 use crate::common::{load_yaml, Check, Loaded, COMMON};
 use serde_json::Value;
@@ -68,13 +73,36 @@ pub(crate) fn other_source_evidence(note: &Value, kinds: &SourceKinds) -> bool {
 
 pub const SCHEMA: &str =
     include_str!("../../../../vendor/loj-spec/schemas/loj-glyphs/v1alpha1/glyphs.schema.json");
+pub const SCHEMA_V2: &str =
+    include_str!("../../../../vendor/loj-spec/schemas/loj-glyphs/v1alpha2/glyphs.schema.json");
 
-fn validator() -> &'static jsonschema::Validator {
-    static V: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
-    V.get_or_init(|| crate::common::validator(SCHEMA, &[super::history::TYPES]))
+/// The supported glyph-notes version a document declares, if any.
+fn version(doc: &Value) -> Option<&'static str> {
+    match doc["schemaVersion"].as_str() {
+        Some(GLYPHS) => Some(GLYPHS),
+        Some(GLYPHS_V2) => Some(GLYPHS_V2),
+        _ => None,
+    }
 }
 
-fn classify(schema_path: &str, instance: &str) -> (Check, &'static str, &'static str) {
+/// The schema of a supported version; `None` for any other, so that a
+/// version added to [`version`] without a schema is never checked as another.
+fn validator(version: &str) -> Option<&'static jsonschema::Validator> {
+    static V1: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+    static V2: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+    let types = super::history::TYPES;
+    match version {
+        GLYPHS => Some(V1.get_or_init(|| crate::common::validator(SCHEMA, &[types]))),
+        GLYPHS_V2 => Some(V2.get_or_init(|| crate::common::validator(SCHEMA_V2, &[types]))),
+        _ => None,
+    }
+}
+
+fn classify(
+    schema_path: &str,
+    instance: &str,
+    glyphs: &'static str,
+) -> (Check, &'static str, &'static str) {
     if let Some((check, rule)) = common_type_rule(schema_path) {
         if !schema_path.contains("/$defs/revisionId") {
             return (check, rule, COMMON);
@@ -88,12 +116,12 @@ fn classify(schema_path: &str, instance: &str) -> (Check, &'static str, &'static
         )
         || instance.contains("/candidates/")
     {
-        return (EV, "GLYPH-05", GLYPHS);
+        return (EV, "GLYPH-05", glyphs);
     }
     if matches!(field, "node" | "offset" | "recorded" | "field") {
-        return (EV, "GLYPH-04", GLYPHS);
+        return (EV, "GLYPH-04", glyphs);
     }
-    (EV, "GLYPH-01", GLYPHS)
+    (EV, "GLYPH-01", glyphs)
 }
 
 /// Text addressed by notes: per node ID, own text (children excluded) and display.
@@ -139,7 +167,7 @@ impl Texts {
     }
 }
 
-fn compat(c: char) -> bool {
+pub(super) fn compat(c: char) -> bool {
     matches!(c as u32, 0xF900..=0xFA6D | 0xFA70..=0xFAD9 | 0x2F800..=0x2FA1D)
         && !matches!(
             c as u32,
@@ -194,14 +222,16 @@ pub(crate) fn check(
     if notes.is_some() && doc.is_none() {
         return;
     }
+    // Without a notes file the rules are cited from v1alpha1, where they are the same.
+    let sv = doc.as_ref().and_then(version).unwrap_or(GLYPHS);
     let entries = doc.as_ref().map_or(&[][..], |d| list(&d["notes"]));
     if let Some(d) = &doc {
-        document(d, entries, revision, file, sources, f);
+        document(d, entries, revision, file, sources, sv, f);
     }
     // GLYPH-11 / VAL-02: notes address L1 node IDs; without a valid AST they are not judged.
     let texts = Texts::from_ast(ast);
-    let covered = located(entries, &texts, file, f);
-    unnoted(&texts, &covered, file, f);
+    let covered = located(entries, &texts, file, sv, f);
+    unnoted(&texts, &covered, file, sv, f);
 }
 
 /// GLYPH-01: read the notes file `n`. `None` when it cannot be used.
@@ -217,7 +247,7 @@ fn load(repo: &Path, n: &str, f: &mut Findings) -> Option<Value> {
             None
         }
         Loaded::Ok(v, _) => {
-            if v["schemaVersion"] != GLYPHS {
+            let Some((sv, schema)) = version(&v).and_then(|sv| Some((sv, validator(sv)?))) else {
                 f.unprocessable(
                     EV,
                     crate::common::Diagnostic::error(
@@ -228,11 +258,10 @@ fn load(repo: &Path, n: &str, f: &mut Findings) -> Option<Value> {
                     .at_pointer(n, "/schemaVersion"),
                 );
                 f.incomplete.insert(EV);
-                None
-            } else {
-                f.schema(validator(), &v, n, classify);
-                Some(v)
-            }
+                return None;
+            };
+            f.schema(schema, &v, n, |p, i| classify(p, i, sv));
+            Some(v)
         }
     }
 }
@@ -245,13 +274,14 @@ fn document(
     revision: &str,
     file: &str,
     sources: &SourceKinds,
+    sv: &'static str,
     f: &mut Findings,
 ) {
     if d["revision"].as_str().is_some_and(|r| r != revision) {
         f.error(
             EV,
             "GLYPH-01",
-            GLYPHS,
+            sv,
             format!("notes are for revision {}, not {revision}", d["revision"]),
             file,
             "/revision",
@@ -265,7 +295,7 @@ fn document(
                 f.error(
                     EV,
                     "GLYPH-05",
-                    GLYPHS,
+                    sv,
                     format!("duplicate note id {id}"),
                     file,
                     &p,
@@ -301,7 +331,7 @@ fn document(
                 f.error(
                     EV,
                     "GLYPH-05",
-                    GLYPHS,
+                    sv,
                     "IVD sequence must match recorded text with a variation selector",
                     file,
                     &format!("{p}/ivd"),
@@ -312,10 +342,26 @@ fn document(
             f.error(
                 EV,
                 "GLYPH-05",
-                GLYPHS,
+                sv,
                 "an illegible note read in another source needs the promulgated text and a distinct non-draft source",
                 file,
                 &format!("{p}/evidence"),
+            );
+        }
+        // GLYPH-06 (v1alpha2): a K0-only compatibility ideograph is not selected.
+        if sv == GLYPHS_V2
+            && n["kind"] == "selected"
+            && n["recorded"]
+                .as_str()
+                .is_some_and(|r| r.chars().any(super::k0_only::k0_only))
+        {
+            f.error(
+                EV,
+                "GLYPH-06",
+                sv,
+                "a K0-only compatibility ideograph must not be selected; place the unified ideograph as ambiguous",
+                file,
+                &format!("{p}/kind"),
             );
         }
         if n["kind"] == "ambiguous" && n["recorded"] != "〓" {
@@ -326,7 +372,7 @@ fn document(
                 f.error(
                     EV,
                     "GLYPH-05",
-                    GLYPHS,
+                    sv,
                     "candidates must include the recorded text",
                     file,
                     &format!("{p}/candidates"),
@@ -359,7 +405,13 @@ type Covered = HashMap<(String, bool), Vec<(usize, usize)>>;
 
 /// GLYPH-04: each note names a node of this version and the recorded text is
 /// at its offset. Returns what the notes cover.
-fn located(list: &[Value], texts: &Texts, file: &str, f: &mut Findings) -> Covered {
+fn located(
+    list: &[Value],
+    texts: &Texts,
+    file: &str,
+    sv: &'static str,
+    f: &mut Findings,
+) -> Covered {
     let mut covered = Covered::new();
     for (i, n) in list.iter().enumerate() {
         let p = format!("/notes/{i}");
@@ -375,7 +427,7 @@ fn located(list: &[Value], texts: &Texts, file: &str, f: &mut Findings) -> Cover
             f.error(
                 EV,
                 "GLYPH-04",
-                GLYPHS,
+                sv,
                 format!("note node {node} does not resolve in this version"),
                 file,
                 &format!("{p}/node"),
@@ -388,7 +440,7 @@ fn located(list: &[Value], texts: &Texts, file: &str, f: &mut Findings) -> Cover
             f.error(
                 EV,
                 "GLYPH-04",
-                GLYPHS,
+                sv,
                 format!("recorded text is not at offset {offset} of {node}"),
                 file,
                 &format!("{p}/offset"),
@@ -407,7 +459,7 @@ fn located(list: &[Value], texts: &Texts, file: &str, f: &mut Findings) -> Cover
 
 /// GLYPH-02 / GLYPH-11: every `〓`, compatibility ideograph and variation
 /// sequence of the text has a note. GLYPH-03: no forbidden code point.
-fn unnoted(texts: &Texts, covered: &Covered, file: &str, f: &mut Findings) {
+fn unnoted(texts: &Texts, covered: &Covered, file: &str, sv: &'static str, f: &mut Findings) {
     let mut ids: Vec<&String> = texts.nodes.keys().collect();
     ids.sort();
     for id in ids {
@@ -434,7 +486,7 @@ fn unnoted(texts: &Texts, covered: &Covered, file: &str, f: &mut Findings) {
                         f.error(
                             EV,
                             rule,
-                            GLYPHS,
+                            sv,
                             format!(
                                 "U+{:04X} at {field} offset {k} of {id} has no glyph note",
                                 *c as u32
@@ -448,7 +500,7 @@ fn unnoted(texts: &Texts, covered: &Covered, file: &str, f: &mut Findings) {
                     f.error(
                         EV,
                         "GLYPH-03",
-                        GLYPHS,
+                        sv,
                         format!(
                             "U+{:04X} must not be placed in the text (use 〓)",
                             *c as u32
@@ -466,6 +518,83 @@ fn unnoted(texts: &Texts, covered: &Covered, file: &str, f: &mut Findings) {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// GLYPH-06 errors of one note checked as `kind` with `recorded` text.
+    fn glyph06(sv: &'static str, kind: &str, recorded: &str) -> Vec<(String, String)> {
+        let mut note = json!({"id": "g1", "kind": kind, "recorded": recorded});
+        if kind == "ambiguous" {
+            note["candidates"] = json!([recorded]);
+        }
+        let mut f = Findings::default();
+        document(
+            &Value::Null,
+            &[note],
+            "rev",
+            "glyphs.yaml",
+            &SourceKinds::new(),
+            sv,
+            &mut f,
+        );
+        f.items
+            .iter()
+            .filter(|(_, d)| d.rule == "GLYPH-06")
+            .map(|(_, d)| (d.rule.clone(), d.schema_version.clone()))
+            .collect()
+    }
+
+    #[test]
+    fn k0_only_compatibility_ideographs_are_not_selected_in_v1alpha2() {
+        let error = vec![("GLYPH-06".to_owned(), GLYPHS_V2.to_owned())];
+        // U+F99A and U+F9A2 have K0 sources only, alone or within the text.
+        // With a variation selector, the base character is still the
+        // compatibility ideograph that was selected.
+        for recorded in [
+            "\u{f99a}",
+            "\u{f9a2}",
+            "\u{f99a}\u{f9a2}",
+            "第\u{f9a2}",
+            "\u{f99a}\u{fe00}",
+        ] {
+            assert_eq!(
+                glyph06(GLYPHS_V2, "selected", recorded),
+                error,
+                "{recorded}"
+            );
+            // The published v1alpha1 has no such exception.
+            assert!(
+                glyph06(GLYPHS, "selected", recorded).is_empty(),
+                "{recorded}"
+            );
+        }
+        // K0 with J3, UTC sources, other ideographs and ambiguous notes pass.
+        for (kind, recorded) in [
+            ("selected", "\u{f970}"),
+            ("selected", "\u{f9d0}"),
+            ("selected", "\u{fa17}"),
+            ("selected", "\u{fa19}"),
+            ("selected", "連"),
+            ("ambiguous", "連"),
+            ("ambiguous", "\u{f99a}"),
+        ] {
+            assert!(
+                glyph06(GLYPHS_V2, kind, recorded).is_empty(),
+                "{kind} {recorded}"
+            );
+        }
+    }
+
+    #[test]
+    fn notes_are_validated_by_the_schema_of_their_version() {
+        let doc = |sv: &str| json!({"schemaVersion": sv, "revision": "q7v3n2xc", "notes": []});
+        for sv in [GLYPHS, GLYPHS_V2] {
+            assert_eq!(version(&doc(sv)), Some(sv));
+            assert!(validator(sv).unwrap().is_valid(&doc(sv)), "{sv}");
+        }
+        assert!(!validator(GLYPHS).unwrap().is_valid(&doc(GLYPHS_V2)));
+        assert!(!validator(GLYPHS_V2).unwrap().is_valid(&doc(GLYPHS)));
+        assert!(validator("loj-glyphs/v1alpha3").is_none());
+        assert_eq!(version(&doc("loj-glyphs/v1alpha3")), None);
+    }
 
     #[test]
     fn ivd_covers_the_entire_recorded_sequence() {
@@ -486,6 +615,7 @@ mod tests {
                 "rev",
                 "glyphs.yaml",
                 &SourceKinds::new(),
+                GLYPHS,
                 &mut findings,
             );
             assert_eq!(!findings.failed(EV), valid);
@@ -628,7 +758,7 @@ mod tests {
             {"node": "law/p", "recorded": "字"},
         ]);
         let mut f = Findings::default();
-        let covered = located(list(&notes), &texts(), "glyphs.yaml", &mut f);
+        let covered = located(list(&notes), &texts(), "glyphs.yaml", GLYPHS, &mut f);
         assert_eq!(covered[&("law/p".to_owned(), false)], [(0, 1), (3, 4)]);
         assert_eq!(covered[&("law".to_owned(), true)], [(0, 2)]);
         assert_eq!(
@@ -646,7 +776,7 @@ mod tests {
         for offset in [u64::MAX, u64::MAX - 1, u64::from(u32::MAX) + 1, 7] {
             let notes = json!([{"node": "law/p", "offset": offset, "recorded": "字の"}]);
             let mut f = Findings::default();
-            let covered = located(list(&notes), &texts(), "glyphs.yaml", &mut f);
+            let covered = located(list(&notes), &texts(), "glyphs.yaml", GLYPHS, &mut f);
             assert!(covered.is_empty(), "{offset}");
             assert_eq!(found(&f), [("GLYPH-04", "/notes/0/offset".to_owned())]);
             assert_eq!(
@@ -676,7 +806,7 @@ mod tests {
     fn characters_that_need_a_note_are_reported_once_each() {
         let mut f = Findings::default();
         let covered = Covered::from([(("law/p".to_owned(), false), vec![(0, 1)])]);
-        unnoted(&texts(), &covered, "glyphs.yaml", &mut f);
+        unnoted(&texts(), &covered, "glyphs.yaml", GLYPHS, &mut f);
         // `〓` at 0 is covered; the compatibility ideograph at 3 is not.
         let messages: Vec<_> = f.items.iter().map(|(_, d)| d.message.as_str()).collect();
         assert_eq!(

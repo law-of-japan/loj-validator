@@ -532,6 +532,11 @@ fn glyphs_v1alpha1() {
 }
 
 #[test]
+fn glyphs_v1alpha2() {
+    suite("loj-glyphs/v1alpha2");
+}
+
+#[test]
 fn registry_v1alpha1() {
     suite("loj-registry/v1alpha1");
 }

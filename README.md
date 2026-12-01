@@ -70,13 +70,14 @@ v1alpha1の正式適合データはライセンス・commit・SHA-256一覧と�
 
 ## 次期仕様の使い方
 
-固定仕様は `84aea0089c295710d2bdd42078984f77112a2cc3`、対応済みの版の規範適合ケースは477件です。
+固定仕様は `84aea0089c295710d2bdd42078984f77112a2cc3`、対応済みの版の規範適合ケースは479件です。
 版パッケージは`loj/v1alpha2`と草案の`loj/v1alpha3`を読みます。`loj/v1alpha3`は、号の表示番号に
 「第一」のような順位表示（「第」と漢数字一成分）を認めます（DISP-01）。
 登録台帳のRecordは`loj-registry/v1alpha1`と草案の`loj-registry/v1alpha2`を読み、Recordごとに宣言した版で検査します。
 `loj-registry/v1alpha2`では、名称（`names`）をREG-06で検査し、名称を参照の解決に使いません。
-この固定仕様に含まれるほかの草案の版（`loj-glyphs/v1alpha2`）には
-まだ対応していません。これらの版の入力は、合格にも違反にもせず未完了（終了コード3）にします。
+字体注記は`loj-glyphs/v1alpha1`と草案の`loj-glyphs/v1alpha2`を読み、ファイルごとに宣言した版で検査します。
+`loj-glyphs/v1alpha2`では、Unicode 15.1のUnihanでIRG出典がK0だけの互換漢字を`selected`とした注記を、
+L3根拠のGLYPH-06の違反にします。
 
 ```text
 loj-validator check PATH [--level L0|L1|L3|L4]... [--category NAME]... [--check NAME]...
