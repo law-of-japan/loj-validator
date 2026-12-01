@@ -12,6 +12,7 @@ import tempfile
 
 CHECK_TIMEOUT_SECONDS = 120
 MAX_REPORT_BYTES = 16 * 1024 * 1024
+NOT_APPLICABLE_DIAGNOSTIC_CLASSES = ('warning',)
 
 
 def valid_report(report, exit_code):
@@ -31,6 +32,36 @@ def valid_report(report, exit_code):
         and item.get('result') in ('pass', 'fail', 'incomplete', 'notApplicable')
         for item in results
     )
+
+
+def not_applicable_only(report, exit_code):
+    """True when a report shows that nothing applied, as opposed to an incomplete check.
+
+    The validator exits with 3 both when nothing applied and when a check is incomplete,
+    so only the report content can tell them apart. Diagnostics are allow-listed: the
+    validator's classes are error, warning, undetermined and pending, and only warning
+    leaves nothing undecided. Any other or future class keeps the check incomplete.
+    Callers must first accept the report with valid_report().
+    """
+    if exit_code != 3 or not isinstance(report, dict) or 'error' in report:
+        return False
+    results = report.get('results')
+    diagnostics = report.get('diagnostics', [])
+    return (
+        isinstance(results, list) and bool(results)
+        and all(isinstance(item, dict) and item.get('result') == 'notApplicable' for item in results)
+        and isinstance(diagnostics, list)
+        and all(isinstance(item, dict) and item.get('class') in NOT_APPLICABLE_DIAGNOSTIC_CLASSES
+                for item in diagnostics)
+    )
+
+
+def outcome(exit_code, *, valid_json, not_applicable):
+    if not valid_json:
+        return 'incomplete'
+    if not_applicable and exit_code == 3:
+        return 'notApplicable'
+    return {0: 'pass', 1: 'fail', 2: 'error'}.get(exit_code, 'incomplete')
 
 
 def git_run(repository, *args, check=True):
@@ -70,7 +101,8 @@ def validate(repository, validator, output, change_base='', legacy_boundary=''):
         kind = 'configuration' if status == 2 else 'incomplete'
         message = str(error)
         print(f'{kind}: {message}', file=sys.stderr)
-        summary.append({'check': 'runner', 'exitCode': status, 'error': {'kind': kind, 'message': message}})
+        summary.append({'check': 'runner', 'exitCode': status, 'outcome': 'error' if status == 2 else 'incomplete',
+                        'error': {'kind': kind, 'message': message}})
     try:
         write_json(output / 'summary.json', summary)
     except OSError as error:
@@ -142,23 +174,31 @@ def _validate(repository, validator, output, change_base, legacy_boundary, scrat
         except (OSError, subprocess.TimeoutExpired) as error:
             message = str(error)
             write_json(output / f'{name}.json', {'error': {'kind': 'incomplete', 'message': message}})
-            summary.append({'check': name, 'command': command, 'exitCode': 3, 'error': {'kind': 'incomplete', 'message': message}})
+            summary.append({'check': name, 'command': command, 'exitCode': 3, 'outcome': 'incomplete',
+                            'error': {'kind': 'incomplete', 'message': message}})
             print(f'{name}: incomplete: {message}', file=sys.stderr)
             continue
         # A malformed or empty report is an execution failure, never a pass.
         try:
             if report_path.stat().st_size > MAX_REPORT_BYTES:
-                summary.append({'check': name, 'command': command, 'exitCode': 3,
+                summary.append({'check': name, 'command': command, 'exitCode': 3, 'outcome': 'incomplete',
                                 'validatorExitCode': result.returncode,
                                 'error': {'kind': 'incomplete', 'message': 'Report exceeds 16 MiB parsing limit'}})
                 print(f'{name}: incomplete: report exceeds parsing limit', file=sys.stderr)
                 continue
-            valid_json = valid_report(json.loads(report_path.read_bytes()), result.returncode)
+            report = json.loads(report_path.read_bytes())
+            valid_json = valid_report(report, result.returncode)
+            not_applicable = valid_json and not_applicable_only(report, result.returncode)
         except (ValueError, UnicodeError):
-            valid_json = False
-        summary.append({'check': name, 'command': command, 'exitCode': result.returncode, 'validJson': valid_json})
-        print(f'{name}: exit {result.returncode}, JSON={valid_json}', flush=True)
-    return 0 if all(item['exitCode'] == 0 and item.get('validJson', False) for item in summary) else 1
+            valid_json = not_applicable = False
+        state = outcome(result.returncode, valid_json=valid_json, not_applicable=not_applicable)
+        summary.append({'check': name, 'command': command, 'exitCode': result.returncode,
+                        'validJson': valid_json, 'outcome': state})
+        print(f'{name}: exit {result.returncode}, JSON={valid_json}, outcome={state}', flush=True)
+    # Nothing applicable is not a failure, but a run where nothing passed is not a pass.
+    outcomes = [item['outcome'] for item in summary]
+    passed = all(state in ('pass', 'notApplicable') for state in outcomes) and 'pass' in outcomes
+    return 0 if passed else 1
 
 
 if __name__ == '__main__':
