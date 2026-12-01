@@ -1,0 +1,17 @@
+schemaVersion: loj-glyphs/v1alpha2
+revision: q7v3n2xc
+notes:
+  - id: g1
+    node: 20990101-imp-1/main/article/1/paragraph/1
+    offset: 0
+    recorded: 連
+    kind: selected
+    evidence: [{source: src-fiction, locator: 第一條冒頭}]
+    verification: {state: unverified, reason: U+F99Aは書体の字形と似ているため選んだ}
+  - id: g2
+    node: 20990101-imp-1/main/article/1/paragraph/1
+    offset: 6
+    recorded: 類
+    kind: selected
+    evidence: [{source: src-fiction, locator: 第一條末尾の種類の字形}]
+    verification: {state: confirmed}

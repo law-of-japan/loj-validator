@@ -2,6 +2,8 @@
 
 本ディレクトリは、法令リポジトリの構成と、履歴マニフェスト（`history.yaml`）の要件を定める。本ディレクトリの要件と[履歴マニフェストのSchema](../../../schemas/loj-history/v1alpha1/history.schema.json)を規範とする。共通の型（RecordRef、Source、Evidence、Verification、Scope）は[共通の型](../../common/v1alpha1/05-types.md)、時点値（TimePoint）は[時点値](../../common/v1alpha1/06-time.md)による。
 
+本章が引用する版パッケージの要件IDは、[対応表](../../README.md#組み合わせて使える版)の該当する組の `loj` 列の版を指す。
+
 ## HIST-01 ファイルと形式
 
 - 法令リポジトリは、一つのRecordにつき一つとし、次の構成とする。
@@ -11,7 +13,7 @@
     history.yaml                 # 履歴マニフェスト
     rebuild.yaml                 # 再構築報告（旧リポジトリから移したRecordだけ。loj-rebuild）
     versions/
-      <revision_id>/             # 版パッケージ（loj/v1alpha2）と字体注記
+      <revision_id>/             # 版パッケージと字体注記
         law.yaml
         main.md
         glyphs.yaml
@@ -55,7 +57,7 @@
 - 関係の撤回は、削除せず`status: retracted`とし、理由を`verification.reason`に残す。内訳の一部だけの撤回は、その項目の`verification.state`を`retracted`とし、関係全体の撤回と区別する。
 - `repeals`・`totallyRevises`の`items`は、通常、終点のRecord全体を対象範囲（`scope.text`例: 「全部」）とする一項目で、`effective`に廃止・全部改正の効力の発生の時点を書く。一部だけを廃止する規定は`amends`（削る改正）とする。
 - `status: active`の`repeals`・`totallyRevises`の関係は、`verification.state`が`retracted`でない内訳を二つ以上持ってはならない（MUST NOT）。廃止・全部改正の効力の発生の時点は一つであり、効力の終了の後の適用は適用関係（HIST-07）で表す。内訳を差し替えるときは、古い内訳を撤回し、新しい内訳を加える。すべての内訳を撤回した関係の扱いは、HIST-12による。
-- 改正法の附則のうち、被改正法令の状態に関わる規定（施行期日、経過措置）は、関係・内訳の根拠として`evidence`で参照する（`locator`に「附則第一項」等）。改正法の附則は、版パッケージに写さない（[BASIC-03](../../v1alpha2/01-overview.md)）。
+- 改正法の附則のうち、被改正法令の状態に関わる規定（施行期日、経過措置）は、関係・内訳の根拠として`evidence`で参照する（`locator`に「附則第一項」等）。改正法の附則は、版パッケージに写さない（BASIC-03、[v1alpha2](../../v1alpha2/01-overview.md)・[v1alpha3](../../v1alpha3/01-overview.md)）。
 
 ## HIST-04 起点と基礎状態
 
@@ -195,7 +197,7 @@
 
 ## HIST-13 表の行のkeyの再使用
 
-- 同じ履歴マニフェストの`basedOn`の連なり（起点から各Revisionまで）で、版パッケージの表の行の`key`（v1alpha2の[TABLE-02](../../v1alpha2/09-structures.md)）の再使用を検査する。同じ表のID（v1alpha2のID-01）の下で、ある版にあった`key`が、後の版でなくなり、さらに後の版に再び現れたら違反とする。`basedOn`が分岐する場合は、起点から各Revisionまでの連なりごとに独立して比べ、別の枝の版とは比べない。
+- 同じ履歴マニフェストの`basedOn`の連なり（起点から各Revisionまで）で、版パッケージの表の行の`key`（TABLE-02、[v1alpha2](../../v1alpha2/09-structures.md)・[v1alpha3](../../v1alpha3/09-structures.md)）の再使用を検査する。同じ表のID（ID-01）の下で、ある版にあった`key`が、後の版でなくなり、さらに後の版に再び現れたら違反とする。`basedOn`が分岐する場合は、起点から各Revisionまでの連なりごとに独立して比べ、別の枝の版とは比べない。
 - 付け方の誤りを記録訂正で直して消えた`key`（TABLE-02）も、削った`key`と同じに扱う。後の版でその`key`を戻すと違反になる。
 - 比べるのは、`status: active`で、`text.status: complete`で、版パッケージがL1に合格した版だけとする。本文のない版、本文が一部しかない版、L1が不合格の版は、行がないことの根拠にならないので飛ばす。飛ばした版があっても、判定不能とはしない。このため、飛ばした版の間で`key`が消えて再び現れた場合は、見逃すことがある。
 - 表の番号が変わると表のIDが変わるので、別の表として扱う。

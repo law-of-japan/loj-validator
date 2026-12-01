@@ -1,0 +1,110 @@
+{
+  "suite": "loj/v1alpha3",
+  "cases": [
+    {
+      "id": "pkg-001",
+      "title": "号の順位表示",
+      "requirements": [
+        "DISP-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/valid/pkg-001/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-001.json",
+      "success": true
+    },
+    {
+      "id": "pkg-002",
+      "title": "号の順位表示と番号の不一致",
+      "requirements": [
+        "DISP-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-002/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-002.json",
+      "success": false
+    },
+    {
+      "id": "pkg-003",
+      "title": "号に第とASCII数字",
+      "requirements": [
+        "DISP-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-003/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-003.json",
+      "success": false
+    },
+    {
+      "id": "pkg-004",
+      "title": "順位に枝番号",
+      "requirements": [
+        "DISP-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-004/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-004.json",
+      "success": false
+    },
+    {
+      "id": "pkg-005",
+      "title": "第だけの順位",
+      "requirements": [
+        "DISP-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-005/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-005.json",
+      "success": false
+    },
+    {
+      "id": "pkg-006",
+      "title": "項に順位表示",
+      "requirements": [
+        "DISP-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-006/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-006.json",
+      "success": false
+    },
+    {
+      "id": "pkg-007",
+      "title": "細分に順位表示",
+      "requirements": [
+        "DISP-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-007/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-007.json",
+      "success": false
+    }
+  ]
+}

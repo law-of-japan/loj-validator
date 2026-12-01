@@ -8,12 +8,15 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 
 | ディレクトリ | 対象 | schemaVersion | 状態 |
 |---|---|---|---|
-| [common/v1alpha1](common/v1alpha1/01-overview.md) | 種類にまたがる要件（構成、文字、適合レベル、共通の型、時点値、変更の種類、固定参照、派生ビュー、Record間の検査） | なし（共通の型の版） | 草案 |
-| [v1alpha2](v1alpha2/01-overview.md) | 版パッケージ（`law.yaml`と本文のMarkdown） | `loj/v1alpha2` | 草案 |
-| [loj-history/v1alpha1](loj-history/v1alpha1/01-history.md) | 履歴マニフェスト（`history.yaml`） | `loj-history/v1alpha1` | 草案 |
-| [loj-glyphs/v1alpha1](loj-glyphs/v1alpha1/01-glyphs.md) | 字体注記（`glyphs.yaml`） | `loj-glyphs/v1alpha1` | 草案 |
-| [loj-registry/v1alpha1](loj-registry/v1alpha1/01-registry.md) | 登録台帳のRecord（`records/<Record ID>.yaml`） | `loj-registry/v1alpha1` | 草案 |
-| [loj-rebuild/v1alpha1](loj-rebuild/v1alpha1/01-rebuild.md) | 原典からの再構築と再構築報告（`rebuild.yaml`） | `loj-rebuild/v1alpha1` | 草案 |
+| [common/v1alpha1](common/v1alpha1/01-overview.md) | 種類にまたがる要件（構成、文字、適合レベル、共通の型、時点値、変更の種類、固定参照、派生ビュー、Record間の検査） | なし（共通の型の版） | 公開 |
+| [v1alpha2](v1alpha2/01-overview.md) | 版パッケージ（`law.yaml`と本文のMarkdown） | `loj/v1alpha2` | 公開 |
+| [v1alpha3](v1alpha3/01-overview.md) | 版パッケージ。号の順位表示を加えた版 | `loj/v1alpha3` | 草案 |
+| [loj-history/v1alpha1](loj-history/v1alpha1/01-history.md) | 履歴マニフェスト（`history.yaml`） | `loj-history/v1alpha1` | 公開 |
+| [loj-glyphs/v1alpha1](loj-glyphs/v1alpha1/01-glyphs.md) | 字体注記（`glyphs.yaml`） | `loj-glyphs/v1alpha1` | 公開 |
+| [loj-glyphs/v1alpha2](loj-glyphs/v1alpha2/01-glyphs.md) | 字体注記。K0単独出典の互換漢字の選択基準を加えた版 | `loj-glyphs/v1alpha2` | 草案 |
+| [loj-registry/v1alpha1](loj-registry/v1alpha1/01-registry.md) | 登録台帳のRecord（`records/<Record ID>.yaml`） | `loj-registry/v1alpha1` | 公開 |
+| [loj-registry/v1alpha2](loj-registry/v1alpha2/01-registry.md) | 登録台帳のRecord（`records/<Record ID>.yaml`）。v1alpha1に名称（`names`）を加えた版 | `loj-registry/v1alpha2` | 草案 |
+| [loj-rebuild/v1alpha1](loj-rebuild/v1alpha1/01-rebuild.md) | 原典からの再構築と再構築報告（`rebuild.yaml`） | `loj-rebuild/v1alpha1` | 公開 |
 
 - 「状態」の列の意味は、[版の状態](#版の状態)で定める。
 - `spec/`の下でMarkdownを置くディレクトリは、この表と「[凍結した版](#凍結した版)」の表のディレクトリだけとする。版のディレクトリの下にディレクトリを作って、Markdownを置かない。
@@ -49,7 +52,7 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 ## 要件ID
 
 - `## <ID> <名前>`の見出しで、一つの要件に一つのIDを付ける。要件IDは、検査の診断で報告する規則（rule）でもある（[VAL-07](common/v1alpha1/03-validation.md)）。
-- 一つの系列（IDの接頭辞）は、一つのディレクトリに属する。系列の名前は、すべてのディレクトリを通じて一意である。
+- 一つの系列（IDの接頭辞）は、一つの種類（版パッケージ、履歴マニフェスト等。共通の型を一つの種類とみなす）に属する。同じ種類の版のディレクトリは、同じ系列を使う。系列の名前は、種類の間で重ならない。
 - 番号は、系列の中で読む順に01から振る。一度公開した版（[版の状態](#版の状態)）で使った番号を、後の版で別の意味に使ってはならない（MUST NOT）。廃止した番号は欠番として残す。
 - 要件IDは版ごとに意味を持つ。同じIDでも、版が違えば別の規則である。
 
@@ -57,9 +60,12 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 |---|---|
 | common/v1alpha1 | CORE、CHAR、VAL、SRCM、CONF、TYPE、TIME、CHG、FIXREF、VIEW、XREF |
 | v1alpha2 | BASIC、MAN、MD、HEAD、NUM、DIR、DISP、AST、SRC、ID、REF、PARA、LIST、TABLE、PRE、TOC、AMEND |
+| v1alpha3 | BASIC、MAN、MD、HEAD、NUM、DIR、DISP、AST、SRC、ID、REF、PARA、LIST、TABLE、PRE、TOC、AMEND |
 | loj-history/v1alpha1 | HIST、REV |
 | loj-glyphs/v1alpha1 | GLYPH |
+| loj-glyphs/v1alpha2 | GLYPH |
 | loj-registry/v1alpha1 | REG、RID |
+| loj-registry/v1alpha2 | REG、RID |
 | loj-rebuild/v1alpha1 | REB、REBR |
 
 ## 組み合わせて使える版
@@ -69,7 +75,16 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 | 組 | `loj` | `loj-history` | `loj-glyphs` | `loj-rebuild` | `loj-registry` | 共通の型 |
 |---|---|---|---|---|---|---|
 | 1 | v1alpha2 | v1alpha1 | v1alpha1 | v1alpha1 | v1alpha1 | v1alpha1 |
+| 2（草案） | v1alpha2 | v1alpha1 | v1alpha1 | v1alpha1 | v1alpha2 | v1alpha1 |
+| 3（草案） | v1alpha3 | v1alpha1 | v1alpha1 | なし | v1alpha1 | v1alpha1 |
+| 4（草案） | v1alpha2 | v1alpha1 | v1alpha2 | v1alpha1 | v1alpha1 | v1alpha1 |
+| 5（草案） | v1alpha3 | v1alpha1 | v1alpha2 | なし | v1alpha1 | v1alpha1 |
+| 6（草案） | v1alpha3 | v1alpha1 | v1alpha2 | なし | v1alpha2 | v1alpha1 |
 
+- `loj-rebuild`列の「なし」は、その組に再構築報告の版が一つも含まれないことを示す。[REB-01](loj-rebuild/v1alpha1/01-rebuild.md#reb-01-対象と新しい版で書くこと)が旧リポジトリからの再構築で指定する版パッケージは`loj/v1alpha2`である。このため、再構築には組1・2・4を使える。新しく登録するRecordにはREB-01が適用されず、組3・5・6も使える。
+  - 再構築報告は正本のファイルであり（[REBR-01](loj-rebuild/v1alpha1/02-report.md#rebr-01-置き場所と形式)）、再構築を終えた後に取り除く規則はない。
+  - このため、再構築報告を持つ法令リポジトリは、再構築の後に版を加えても、組3・5・6のいずれにも当たらない。組3・5・6で読もうとすれば、対応表にない組み合わせとして処理不能となる（[CORE-05](common/v1alpha1/01-overview.md)、[VAL-04](common/v1alpha1/03-validation.md)）。
+  - これは対応表とREBR-01から導かれることで、新しい規則ではない。
 - 版を上げるときは、行を加える。行を加えることは、既にある版の意味を変えることではない。
 - `loj/v1alpha1`の版パッケージは、どの組にも含まない。
 

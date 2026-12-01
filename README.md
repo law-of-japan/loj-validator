@@ -70,7 +70,9 @@ v1alpha1の正式適合データはライセンス・commit・SHA-256一覧と�
 
 ## 次期仕様の使い方
 
-固定仕様は `8f6a357007289271c115e60a9b0845fb14f52134`、規範適合ケースは463件です。
+固定仕様は `84aea0089c295710d2bdd42078984f77112a2cc3`、対応済みの版の規範適合ケースは463件です。
+この固定仕様に含まれる草案の版（`loj/v1alpha3`、`loj-glyphs/v1alpha2`、`loj-registry/v1alpha2`）には
+まだ対応していません。これらの版の入力は、合格にも違反にもせず未完了（終了コード3）にします。
 
 ```text
 loj-validator check PATH [--level L0|L1|L3|L4]... [--category NAME]... [--check NAME]...
