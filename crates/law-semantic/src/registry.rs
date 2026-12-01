@@ -77,9 +77,9 @@ fn classify(
     if registry == REGISTRY_V2 && schema_path.starts_with("/properties/names") {
         return (R, "REG-06", registry);
     }
-    // VAL-07: a missing top-level field is a constraint of the REG-02 table.
-    // v1alpha1 keeps reporting it as REG-01 (#88).
-    if registry == REGISTRY_V2 && schema_path == "/required" {
+    // VAL-07: a missing top-level field is a constraint of the REG-02 table,
+    // in every version.
+    if schema_path == "/required" {
         return (R, "REG-02", registry);
     }
     if schema_path.starts_with("/allOf")
