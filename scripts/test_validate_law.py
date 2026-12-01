@@ -28,9 +28,10 @@ class ValidationTests(unittest.TestCase):
 
     def run_checks(self, codes, stdout=b'{"results": [{"check": "L0", "result": "pass"}]}'):
         codes = iter(codes)
+        outputs = iter(stdout) if isinstance(stdout, list) else None
 
         def execute(command, **kwargs):
-            kwargs['stdout'].write(stdout)
+            kwargs['stdout'].write(next(outputs) if outputs else stdout)
             kwargs['stderr'].write(b'diagnostic')
             return subprocess.CompletedProcess(command, next(codes))
 
@@ -48,6 +49,63 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(provenance['repositoryCommit'], 'a' * 40)
         self.assertEqual(provenance['specCommit'], 'b' * 40)
         self.assertEqual((self.output / 'L3.stderr.txt').read_bytes(), b'diagnostic')
+
+    def summary(self):
+        return json.loads((self.output / 'summary.json').read_text())
+
+    def test_not_applicable_check_does_not_fail_the_run(self):
+        passed = b'{"diagnostics": [], "results": [{"check": "L3", "result": "pass"}]}'
+        empty = b'{"diagnostics": [], "results": [{"check": "rebuild", "result": "notApplicable"}]}'
+        # No rebuild.yaml, and a repository holding only absent-text revisions.
+        for codes, outputs, expected in [
+            ([0, 0, 0, 3], [passed] * 3 + [empty], ['pass', 'pass', 'pass', 'notApplicable']),
+            ([3, 3, 0, 3], [empty, empty, passed, empty], ['notApplicable', 'notApplicable', 'pass', 'notApplicable']),
+        ]:
+            with self.subTest(codes=codes):
+                status, _ = self.run_checks(codes, outputs)
+                self.assertEqual(status, 0)
+                summary = self.summary()
+                self.assertEqual([item['outcome'] for item in summary], expected)
+                self.assertEqual([item['exitCode'] for item in summary], codes)
+
+    def test_real_incomplete_is_not_mistaken_for_not_applicable(self):
+        passed = b'{"results": [{"check": "L3", "result": "pass"}]}'
+        reports = [
+            b'{"results": [{"check": "rebuild", "result": "incomplete"}]}',
+            b'{"results": [{"check": "L0", "result": "notApplicable"}, {"check": "L0", "result": "incomplete"}]}',
+            b'{"results": [{"check": "rebuild", "result": "notApplicable"}],'
+            b' "diagnostics": [{"class": "error", "rule": "REB-01"}]}',
+            b'{"results": [{"check": "rebuild", "result": "notApplicable"}], "diagnostics": {}}',
+            b'{"results": [{"check": "rebuild", "result": "notApplicable"}],'
+            b' "error": {"kind": "incomplete", "message": "limit"}}',
+            b'{"error": {"kind": "incomplete", "message": "limit"}}',
+        ]
+        for report in reports:
+            with self.subTest(report=report):
+                status, _ = self.run_checks([0, 0, 0, 3], [passed] * 3 + [report])
+                self.assertEqual(status, 1)
+                self.assertEqual(self.summary()[-1]['outcome'], 'incomplete')
+
+    def test_not_applicable_requires_incomplete_exit_code(self):
+        passed = b'{"results": [{"check": "L3", "result": "pass"}]}'
+        empty = b'{"results": [{"check": "rebuild", "result": "notApplicable"}]}'
+        for code, expected in [(0, 'incomplete'), (1, 'fail'), (2, 'error')]:
+            with self.subTest(code=code):
+                status, _ = self.run_checks([0, 0, 0, code], [passed] * 3 + [empty])
+                self.assertEqual(status, 1)
+                self.assertEqual(self.summary()[-1]['outcome'], expected)
+
+    def test_nothing_passed_is_not_a_pass(self):
+        empty = b'{"results": [{"check": "L0", "result": "notApplicable"}]}'
+        status, _ = self.run_checks([3] * 4, empty)
+        self.assertEqual(status, 1)
+        self.assertEqual({item['outcome'] for item in self.summary()}, {'notApplicable'})
+
+    def test_timeout_remains_incomplete(self):
+        with patch.object(validate_law, 'git', return_value='a' * 40), patch.object(
+                validate_law.subprocess, 'run', side_effect=subprocess.TimeoutExpired('validator', 120)):
+            self.assertEqual(validate_law.validate(self.repo, self.validator, self.output), 1)
+        self.assertEqual({item['outcome'] for item in self.summary()}, {'incomplete'})
 
     def test_failure_error_and_incomplete_do_not_skip_other_checks(self):
         for code in (1, 2, 3):
