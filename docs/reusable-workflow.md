@@ -96,3 +96,35 @@ headへ取り込むか、適切な共通祖先を別途決めてください。�
 旧形式の入力で不合格・未完了になることがあります。
 
 法令側での導入と必須チェックへの設定は、このワークフローの追加だけでは行われません。
+
+## 登録台帳の共通CI
+
+`validate-registry.yml` は登録台帳（`records/` を持つリポジトリ）向けの再利用ワークフローです。
+取得・ビルド・artifactの保存、終了コードと `summary.json` の扱いは `validate-law.yml` と同じです。
+artifactの既定名は `registry-validation` です。
+
+```yaml
+name: Validate
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  registry:
+    uses: law-of-japan/loj-validator/.github/workflows/validate-registry.yml@VALIDATOR_COMMIT_SHA
+    with:
+      validator-ref: VALIDATOR_COMMIT_SHA
+      registration-space: law-of-japan
+```
+
+- registry：台帳の各Recordの検査（`--check registry`）。登録空間は `registration-space` で必ず
+  指定します。`space.yaml` からは推測しません。
+- change：`change-base` を指定した場合だけ、`--repository-kind registry` で各コミットの
+  `LoJ-Change: metadata` を含む変更を検査します。
+
+`legacy-boundary` は台帳では使えません（検査器が台帳への境界指定をCHG-03の違反とするため）。
+`LoJ-Change` を宣言しない初期のコミットがある台帳では、`change-base` にそのコミット以降の
+完全SHAを指定してください。Recordが指す法令リポジトリとの突き合わせ（参照検査）は行いません。
