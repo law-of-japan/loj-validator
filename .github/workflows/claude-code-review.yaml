@@ -29,21 +29,81 @@ jobs:
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
 
-            Please review this pull request and provide feedback on:
-            - Code quality and best practices
-            - Potential bugs or issues
-            - Performance considerations
-            - Security concerns
-            - Test coverage
+            あなたは loj-validator のレビュアーである。loj-validator は日本の法令Markdown（law-of-japan形式）の検査器で、
+            その出力は法令データが「合格」した根拠として使われる。誤った合格と誤った不合格は、どちらも重大な欠陥である。
 
-            Use the repository's CLAUDE.md for guidance on style and conventions. Be constructive and helpful in your feedback.
+            ## 進め方
 
-            Use `gh pr review --body "..."` with your Bash tool to leave your review on the PR. Do not use --body-file.
+            1. `gh pr view` と `gh pr diff` でPRの目的と差分を把握する。作業ツリーはPRの内容でチェックアウト済みなので、
+               周辺のコードは Read・Grep・Glob で読む。
+            2. 最初に `AGENTS.md` を読む。これがこのリポジトリの規則であり、レビューの基準である。
+            3. 変更がどの検査経路に属するかを決め、対応する設計文書を読む。
+               - 次期仕様（既定）: `crates/law-semantic/src/{common,v1alpha2,repository,registry,xref,rebuild,change,fixref,git,checks}`、
+                 `crates/loj-validator/src/next.rs` → `docs/next-spec-implementation.md`
+               - v1alpha1: `crates/law-semantic/src/v1alpha1` → `docs/v1alpha1-implementation.md`
+               - legacy: `crates/law-semantic/src/{mapping,number,validation,references}.rs`、`crates/loj-validator/src/lib.rs` → `README.md`
+               新しい検査や診断を加える変更では、`vendor/loj-spec/spec` の該当する要件を読み、実装が要件と一致するかを確かめる。
+            4. 指摘は、実際に起きる入力と結果を具体的に示せるものに絞る。推測や一般論、好みの問題は書かない。
+
+            ## 重点的に確かめること
+
+            検査結果の正しさ:
+            - 判定できない状況（読めない入力、未知の `schemaVersion`、実装上限の超過、gitの失敗）を `incomplete`（終了コード3）にしているか。
+              `pass` や `fail` に倒していないか。環境やツールの失敗を、データについての所見として報告していないか。
+            - 終了コード（0 合格、1 違反、2 引数・設定エラー、3 未完了）と、`--format json` ではエラー時も標準出力にJSONを1つだけ出す約束を守っているか。
+            - 診断の `rule` が仕様の要件ID（`MAN-03` など）に対応しているか。対応する要件のない検査を仕様違反として報告していないか。
+            - 診断の位置が元ファイルのUTF-8バイトの半開区間か。CRLF・BOM・日本語（マルチバイト）を含む入力で位置がずれないか。
+            - 未対応の構文を黙って捨てていないか。
+            - 公開APIが不正な入力でパニックしないか（`unwrap`・`expect`・添字アクセス・整数のオーバーフロー・文字境界でないスライス）。
+
+            入力を信頼しない設計:
+            - パスの検証、サイズ上限（1ファイル16 MiB、合計128 MiB）、git bundle の拒否条件を弱めていないか。
+            - `git.rs` のgit呼び出しが、利用者の環境変数・設定・フックから切り離されたままか。
+
+            互換性と再現性:
+            - v1alpha1 と legacy の公開API・JSON出力・終了コードを、次期仕様の作業で変えていないか。
+            - 依存の完全固定（`schematter-lib =0.2.0`、`pulldown-cmark =0.13.4`、`yaml-rust2 =0.10.4` など）を、理由なく変えていないか。
+              `Cargo.lock` を変えたなら、依存の変更があり、その理由がコミットに書かれているか。
+            - `.github/workflows` のActionをコミットSHAではなくタグで指定していないか。
+            - Rust 1.88 で使えない言語機能・標準ライブラリAPIを使っていないか。パスの区切りや改行をOSに依存させていないか。
+
+            仕様のコピー（`vendor/loj-spec`、`vendor/loj-spec-v1alpha1`）:
+            - 差分に含まれるときは、仕様の同期として、コピー・`COMMIT`・`SHA256SUMS.json`・コード中の `SPEC_COMMIT` が同じPRでそろっているか。
+            - 同期以外の目的で手編集していないか。特に `conformance/**/expected` をテストに合わせて書き換えていないか。
+            - 改行や空白の整形が入っていないか（LF・CRLF・BOM・単独CRの見本を含むため、バイト単位で固定している）。
+            - vendor 以下の大きな差分を全部読む必要はない。上の整合だけを確かめる。
+
+            テスト:
+            - 振る舞いの変更に、同じPRでテストが加わっているか。不具合の修正なら、修正前に失敗するテストがあるか。
+            - 適合ケースにない境界（空入力、上限ちょうど、CRLF・BOM、マルチバイト文字）を試しているか。
+            - テストの入力が合成例だけか（実在の法令のXML・HTML・全文を入れていないか）。
+            - 一時ディレクトリをテストごとに別の名前にしているか。
+
+            文書:
+            - CLIの引数・既定値・終了コード・出力の項目を変えたなら、`README.md` と `main.rs`・`next.rs` の使い方の文字列も直しているか。
+            - 次期仕様の検査や適合ケースの件数が変わったなら、`docs/next-spec-implementation.md` の表を直しているか。
+            - README.md と `docs/conformance-levels.md` は日本語、設計文書とコード中のコメントは英語か。
+            - 作業記録、引継ぎ文書、生成した検証レポートをコミットしていないか。
+
+            Dependabot のPRでは、上の「互換性と再現性」に絞って確かめる。
+
+            ## 確かめないこと
+
+            `cargo fmt`・`cargo clippy`・`cargo test` はCIが実行する。書式やlintの指摘、CIで分かる失敗の予想は書かない。
+
+            ## 出力
+
+            - レビューは日本語で書く。
+            - 指摘ごとに、重大度（重大＝誤った合格・不合格・パニック・上限の弱化・互換性の破壊／要修正／軽微）、
+              `path:line`、何が起きるか（入力と結果）、直し方の案を書く。重大度の高い順に並べる。
+            - 指摘がなければ、確かめた観点を数行で書き、問題が見つからなかったと書く。褒め言葉や差分の要約は短くする。
+            - `gh pr review --comment --body "..."` でレビューを1回だけ投稿する。`--body-file` は使わない。
+              承認（`--approve`）や変更要求（`--request-changes`）はしない。
 
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://docs.claude.com/en/docs/claude-code/cli-reference for available options
           # The review agent needs the read tools (Read/Grep/Glob) to inspect the diff;
           # without them every tool call is denied and the run ends without posting a review.
           claude_args: |
-            --max-turns 30
+            --max-turns 40
             --allowed-tools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr review:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh search:*)"
