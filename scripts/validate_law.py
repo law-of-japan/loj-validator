@@ -1,4 +1,4 @@
-"""Run independent law-repository checks without executing code from the law repo."""
+"""Run independent law-repository or registry checks without executing code from the checked repo."""
 
 import argparse
 import hashlib
@@ -13,6 +13,8 @@ import tempfile
 CHECK_TIMEOUT_SECONDS = 120
 MAX_REPORT_BYTES = 16 * 1024 * 1024
 NOT_APPLICABLE_DIAGNOSTIC_CLASSES = ('warning',)
+REPOSITORY_KINDS = ('law', 'registry')
+REGISTRATION_SPACE = re.compile('[a-z][a-z0-9-]*')
 
 
 def valid_report(report, exit_code):
@@ -82,11 +84,22 @@ def write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
 
-def validate(repository, validator, output, change_base='', legacy_boundary=''):
+def validate(repository, validator, output, change_base='', legacy_boundary='',
+             repository_kind='law', registration_space=''):
     output = Path(output).resolve()
     summary = []
     try:
         output.mkdir(parents=True, exist_ok=True)
+        if repository_kind not in REPOSITORY_KINDS:
+            raise ValueError(f'repository-kind must be one of {", ".join(REPOSITORY_KINDS)}')
+        if repository_kind == 'registry':
+            if not REGISTRATION_SPACE.fullmatch(registration_space):
+                raise ValueError('A registry requires registration-space matching [a-z][a-z0-9-]*')
+            if legacy_boundary:
+                # The validator rejects a legacy boundary for a registry (CHG-03).
+                raise ValueError('legacy-boundary applies only to a law repository')
+        elif registration_space:
+            raise ValueError('registration-space applies only to a registry')
         commits = (('change-base', change_base), ('legacy-boundary', legacy_boundary))
         for name, commit in commits:
             if commit and (not re.fullmatch('[0-9a-f]{40}', commit) or commit == '0' * 40):
@@ -95,7 +108,8 @@ def validate(repository, validator, output, change_base='', legacy_boundary=''):
             raise ValueError('legacy-boundary requires change-base')
         # Keep Git history outside the artifact directory even on interruption.
         with tempfile.TemporaryDirectory(prefix='loj-ci-') as scratch:
-            status = _validate(repository, validator, output, change_base, legacy_boundary, Path(scratch), summary)
+            status = _validate(repository, validator, output, change_base, legacy_boundary,
+                               repository_kind, registration_space, Path(scratch), summary)
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         status = 2 if isinstance(error, ValueError) else 3
         kind = 'configuration' if status == 2 else 'incomplete'
@@ -111,11 +125,14 @@ def validate(repository, validator, output, change_base='', legacy_boundary=''):
     return status
 
 
-def _validate(repository, validator, output, change_base, legacy_boundary, scratch, summary):
+def _validate(repository, validator, output, change_base, legacy_boundary,
+              repository_kind, registration_space, scratch, summary):
     repository, validator, output = (Path(p).resolve() for p in (repository, validator, output))
     output.mkdir(parents=True, exist_ok=True)
-    if not (repository / 'history.yaml').is_file():
+    if repository_kind == 'law' and not (repository / 'history.yaml').is_file():
         raise ValueError('A law repository with history.yaml is required')
+    if repository_kind == 'registry' and not (repository / 'records').is_dir():
+        raise ValueError('A registry with a records directory is required')
     head = git(repository, 'rev-parse', 'HEAD')
     for name, commit in (('change-base', change_base), ('legacy-boundary', legacy_boundary)):
         if not commit:
@@ -132,13 +149,22 @@ def _validate(repository, validator, output, change_base, legacy_boundary, scrat
         'validatorCommit': git(validator, 'rev-parse', 'HEAD'),
         'specCommit': (validator / 'vendor/loj-spec/COMMIT').read_text().strip(),
         'binarySha256': hashlib.sha256(executable.read_bytes()).hexdigest(),
-        'note': 'Directory reports are not canonical-commit certification. L2 and L4 are not checked.',
+        'repositoryKind': repository_kind,
+        'note': ('Directory reports are not canonical-commit certification. '
+                 + ('L2 and L4 are not checked.' if repository_kind == 'law'
+                    else 'Records are not resolved against law repositories.')),
     }
     if legacy_boundary:
         provenance['legacyBoundary'] = legacy_boundary
+    if registration_space:
+        provenance['registrationSpace'] = registration_space
     write_json(output / 'provenance.json', provenance)
-    jobs = [(level, [str(repository), '--level', level]) for level in ('L0', 'L1', 'L3')]
-    jobs.append(('rebuild', [str(repository), '--check', 'rebuild']))
+    if repository_kind == 'law':
+        jobs = [(level, [str(repository), '--level', level]) for level in ('L0', 'L1', 'L3')]
+        jobs.append(('rebuild', [str(repository), '--check', 'rebuild']))
+    else:
+        jobs = [('registry', [str(repository), '--check', 'registry',
+                              '--registration-space', registration_space])]
     if change_base:
         # Never compare the synthetic PR merge commit. Export only the checked head
         # and its ancestors under a branch ref, as required by the bundle reader.
@@ -160,7 +186,7 @@ def _validate(repository, validator, output, change_base, legacy_boundary, scrat
                 if original_error is None:
                     raise
                 print(f'incomplete: temporary ref cleanup also failed: {error}', file=sys.stderr)
-        args = [str(bundle), '--base', change_base, '--head', head]
+        args = [str(bundle), '--repository-kind', repository_kind, '--base', change_base, '--head', head]
         if legacy_boundary:
             args.extend(['--legacy-boundary', legacy_boundary])
         jobs.append(('change', args))
@@ -208,5 +234,9 @@ if __name__ == '__main__':
     parser.add_argument('--output', required=True)
     parser.add_argument('--change-base', default='')
     parser.add_argument('--legacy-boundary', default='')
+    # Not argparse choices: a bad value must still leave a configuration summary.json.
+    parser.add_argument('--repository-kind', default='law')
+    parser.add_argument('--registration-space', default='')
     args = parser.parse_args()
-    raise SystemExit(validate(args.repository, args.validator, args.output, args.change_base, args.legacy_boundary))
+    raise SystemExit(validate(args.repository, args.validator, args.output, args.change_base, args.legacy_boundary,
+                              args.repository_kind, args.registration_space))

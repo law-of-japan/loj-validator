@@ -312,5 +312,114 @@ class ValidationTests(unittest.TestCase):
         self.assertNotIn('loj-ci-validation', real_git(self.repo, 'show-ref'))
 
 
+
+class RegistryValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.repo = self.root / 'registry'
+        self.validator = self.root / 'validator'
+        self.output = self.root / 'reports'
+        (self.repo / 'records').mkdir(parents=True)
+        binary = self.validator / 'target/release' / ('loj-validator.exe' if os.name == 'nt' else 'loj-validator')
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b'synthetic executable')
+        spec = self.validator / 'vendor/loj-spec/COMMIT'
+        spec.parent.mkdir(parents=True)
+        spec.write_text('b' * 40)
+
+    def summary(self):
+        return json.loads((self.output / 'summary.json').read_text())
+
+    def validate(self, *args, **kwargs):
+        kwargs.setdefault('repository_kind', 'registry')
+        kwargs.setdefault('registration_space', 'law-of-japan')
+        return validate_law.validate(self.repo, self.validator, self.output, *args, **kwargs)
+
+    @staticmethod
+    def ancestor_then_no_ref():
+        # The base is an ancestor of head, and the temporary bundle ref is absent.
+        return [subprocess.CompletedProcess(['git'], 0), subprocess.CompletedProcess(['git'], 1)]
+
+    def run_checks(self, codes, base=''):
+        codes = iter(codes)
+        commands = []
+
+        def execute(command, **kwargs):
+            commands.append(command)
+            kwargs['stdout'].write(b'{"results": [{"check": "registry", "result": "pass"}]}')
+            return subprocess.CompletedProcess(command, next(codes))
+
+        with patch.object(validate_law, 'git', return_value='a' * 40), patch.object(
+                validate_law, 'git_run', side_effect=self.ancestor_then_no_ref()), patch.object(
+                validate_law.subprocess, 'run', side_effect=execute):
+            status = self.validate(base)
+        return status, commands
+
+    def test_registry_runs_only_the_registry_check(self):
+        status, commands = self.run_checks([0])
+        self.assertEqual(status, 0)
+        self.assertEqual(len(commands), 1)
+        self.assertEqual(commands[0][1:], ['check', str(self.repo.resolve()), '--check', 'registry',
+                                           '--registration-space', 'law-of-japan', '--format', 'json'])
+        self.assertEqual([item['check'] for item in self.summary()], ['registry'])
+        provenance = json.loads((self.output / 'provenance.json').read_text())
+        self.assertEqual(provenance['repositoryKind'], 'registry')
+        self.assertEqual(provenance['registrationSpace'], 'law-of-japan')
+
+    def test_registry_failure_fails_the_run(self):
+        for code, expected in [(1, 'fail'), (2, 'error'), (3, 'incomplete')]:
+            with self.subTest(code=code):
+                self.assertEqual(self.run_checks([code])[0], 1)
+                self.assertEqual(self.summary()[-1]['outcome'], expected)
+
+    def test_registry_change_check_declares_the_repository_kind(self):
+        status, commands = self.run_checks([0, 0], base='b' * 40)
+        self.assertEqual(status, 0)
+        change = commands[-1]
+        self.assertEqual(change[change.index('--repository-kind') + 1], 'registry')
+        self.assertEqual(change[change.index('--base') + 1], 'b' * 40)
+        self.assertNotIn('--legacy-boundary', change)
+        self.assertEqual([item['check'] for item in self.summary()], ['registry', 'change'])
+
+    def test_law_change_check_declares_the_law_kind(self):
+        (self.repo / 'history.yaml').write_text('synthetic fixture')
+        commands = []
+
+        def execute(command, **kwargs):
+            commands.append(command)
+            kwargs['stdout'].write(b'{"results": [{"check": "L0", "result": "pass"}]}')
+            return subprocess.CompletedProcess(command, 0)
+
+        with patch.object(validate_law, 'git', return_value='a' * 40), patch.object(
+                validate_law, 'git_run', side_effect=self.ancestor_then_no_ref()), patch.object(
+                validate_law.subprocess, 'run', side_effect=execute):
+            self.assertEqual(validate_law.validate(self.repo, self.validator, self.output, 'b' * 40), 0)
+        self.assertEqual(commands[-1][commands[-1].index('--repository-kind') + 1], 'law')
+
+    def test_configuration_errors_are_rejected_before_git(self):
+        cases = [
+            ({'registration_space': ''}, 'registration-space'),
+            ({'registration_space': 'Law_of_Japan'}, 'registration-space'),
+            ({'registration_space': 'law-of-japan\n'}, 'registration-space'),
+            ({'legacy_boundary': 'c' * 40}, 'only to a law repository'),
+            ({'repository_kind': 'law'}, 'only to a registry'),
+            ({'repository_kind': 'spec'}, 'repository-kind'),
+        ]
+        for kwargs, message in cases:
+            with self.subTest(kwargs=kwargs), patch.object(validate_law, 'git') as git:
+                self.assertEqual(self.validate('b' * 40, **kwargs), 2)
+                git.assert_not_called()
+                self.assertEqual(self.summary()[-1]['error']['kind'], 'configuration')
+                self.assertIn(message, self.summary()[-1]['error']['message'])
+        self.assertFalse((self.output / 'provenance.json').exists())
+
+    def test_registry_requires_records_directory(self):
+        (self.repo / 'records').rmdir()
+        self.assertEqual(self.validate(), 2)
+        self.assertIn('records', self.summary()[-1]['error']['message'])
+
+
 if __name__ == '__main__':
     unittest.main()
