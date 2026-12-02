@@ -1,0 +1,28 @@
+schemaVersion: loj-history/v1alpha1
+record: {id: 20990101-imp-1, label: 架空勅令第一号}
+sources:
+  - {id: notice, kind: promulgation, title: 架空文庫A1 頒布勅令第一号, glyphPreservation: preserved}
+  - {id: collection, kind: other, title: 架空文庫B1 架空法令全書 第二巻（底本の字体を保持した画像）, uri: 'https://example.org/collection/2', glyphPreservation: preserved}
+relations: []
+revisions:
+  - id: q7v3n2xc
+    label: 制定
+    origin: enactment
+    effective:
+      state: date
+      value: "2099-01-01"
+      raw: 二千九十九年一月一日
+      precision: day
+      evidence: [{source: notice, locator: 勅令文1頁 施行日}]
+      verification: {state: confirmed}
+    applicability: {state: unsurveyed}
+    text:
+      status: complete
+      sources:
+        - {source: notice, locator: 勅令文1頁 別冊の指定}
+        - {source: collection, locator: 21頁 別冊第一條}
+      glyphCheck: unverified
+      correctionsSurveyed: {state: unsurveyed, reason: 正誤を調査していない}
+      glyphNotes: versions/q7v3n2xc/glyphs.yaml
+    status: active
+coverage: {state: unconfirmed}

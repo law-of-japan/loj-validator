@@ -60,6 +60,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "glyph-003",
+      "title": "配布本の勅令文と指定別冊を照合",
+      "requirements": [
+        "GLYPH-07"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha2/valid/glyph-003/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha2/expected/glyph-003.json",
+      "success": true
+    },
+    {
+      "id": "glyph-004",
+      "title": "配布本未照合で法令集から翻刻",
+      "requirements": [
+        "GLYPH-07"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha2/valid/glyph-004/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha2/expected/glyph-004.json",
+      "success": true
+    },
+    {
+      "id": "glyph-005",
+      "title": "別冊の指定を配布本で確かめ、別冊の本文を法令集から翻刻",
+      "requirements": [
+        "GLYPH-07"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha2/valid/glyph-005/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha2/expected/glyph-005.json",
+      "success": true
     }
   ]
 }
