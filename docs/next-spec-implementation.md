@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `84aea0089c295710d2bdd42078984f77112a2cc3`, vendored as
+Target: loj-spec commit `45c3704cf37d10c8d8959dc8fbbb25b05d28bf75`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -235,7 +235,7 @@ or nothing passed.
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
 | loj-glyphs/v1alpha1 | 34 | 34 | 0 |
-| loj-glyphs/v1alpha2 | 2 | 2 | 0 |
+| loj-glyphs/v1alpha2 | 5 | 5 | 0 |
 | loj-registry/v1alpha1 | 16 | 16 | 0 |
 | loj-registry/v1alpha2 | 7 | 7 | 0 |
 | loj-rebuild/v1alpha1 | 7 | 7 | 0 |
@@ -299,7 +299,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 479 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 482 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are
