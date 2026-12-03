@@ -1,6 +1,6 @@
 # loj-registry/v1alpha2 — 登録台帳
 
-本ディレクトリは、法令を同定するRecordの集合である登録台帳と、Record IDの要件を定める。本版は草案である。[loj-registry/v1alpha1](../v1alpha1/01-registry.md)に、題名と別の名前（名称、REG-06）を加えた版である。本ディレクトリの要件と[Recordのファイルのschema](../../../schemas/loj-registry/v1alpha2/record.schema.json)を規範とする。共通の型は[共通の型](../../common/v1alpha1/05-types.md)による。
+本ディレクトリは、法令を同定するRecordの集合である登録台帳と、Record IDの要件を定める。[loj-registry/v1alpha1](../v1alpha1/01-registry.md)に、題名と別の名前（名称、REG-06）を加えた版である。本ディレクトリの要件と[Recordのファイルのschema](../../../schemas/loj-registry/v1alpha2/record.schema.json)を規範とする。共通の型は[共通の型](../../common/v1alpha1/05-types.md)による。
 
 ## REG-01 置き場所と形式
 
