@@ -35,7 +35,8 @@ group nodes by revision and count matches and human confirmations separately.
 TYPE-03 binds each digest to its own Source before any read. The local store
 is artifacts/<hex>.bin. Only --artifact-base enables an HTTPS fallback via
 curl with a caller-supplied directory, no redirects, no metadata URLs, and a
-20 second timeout per request. Packages, notes, collation and artifact bytes
+20 second timeout per request. Only HTTP 2xx bodies are accepted. The curl
+process inherits only PATH and SystemRoot. Packages, notes, collation and artifact bytes
 share 128 MiB with 16 MiB per file. Registry and history loading retain their
 separate limits. The check never claims authenticity or transcription independence.
 

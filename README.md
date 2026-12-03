@@ -123,7 +123,7 @@ L3の区分は `historyStructure`・`evidence`、L4は `relationResolution`・`r
 
 資料は既定でリポジトリ内の `artifacts/<SHA-256の小文字16進64桁>.bin` だけを読みます。
 `--artifact-base https://example.org/store` を付けた場合に限り、手元にない資料を `curl` で指定先の `<小文字16進64桁>.bin` から取得します。
-入力中のURL、リダイレクト、curl設定ファイルは使いません。1ファイル16 MiB、版パッケージ・照合記録・字体注記・資料の合計128 MiBまでです。
+入力中のURL、リダイレクト、curl設定ファイル、環境変数によるプロキシ設定は使いません。HTTPの2xx以外は取得失敗とします。1ファイル16 MiB、版パッケージ・照合記録・字体注記・資料の合計128 MiBまでです。
 取得失敗やハッシュ不一致は未完了（終了コード3）です。ハッシュの一致は資料の真正性を証明しません。
 
 `sourceMatch.nodes` は版とノードごとの結果、`matched` は翻字と一致した数、`confirmed` は人の確認だけの数、`networkUsed` は外部取得の有無です。

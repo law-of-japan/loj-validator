@@ -245,6 +245,11 @@ impl Comparison<'_> {
                     });
                     if ch == '〓' && note.is_none() {
                         reason = reason.min(Reason::UnsupportedGlyph);
+                        // The placeholder itself cannot establish a mismatch.
+                        // Keep comparing the rest of this field and the other field.
+                        if let Some(other) = b.get_mut(offset) {
+                            *other = ch;
+                        }
                     }
                     if let Some(n) = note.filter(|n| {
                         ch != '〓' && n["kind"] == "illegible" && n["basis"] == "otherSource"

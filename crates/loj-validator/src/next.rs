@@ -368,7 +368,14 @@ fn valid_base(base: &str) -> bool {
 fn fetch_artifact(base: &str, hex: &str, limit: u64) -> Option<Vec<u8>> {
     use std::io::Read;
     use std::process::{Command, Stdio};
-    let mut child = Command::new("curl")
+    let mut cmd = Command::new("curl");
+    cmd.env_clear();
+    for key in ["PATH", "SystemRoot"] {
+        if let Some(value) = std::env::var_os(key) {
+            cmd.env(key, value);
+        }
+    }
+    let mut child = cmd
         .args([
             "-q",
             "--proto",
@@ -378,6 +385,8 @@ fn fetch_artifact(base: &str, hex: &str, limit: u64) -> Option<Vec<u8>> {
             "--silent",
             "--max-time",
             "20",
+            "--write-out",
+            "%{http_code}",
             "--max-filesize",
         ])
         .arg(limit.to_string())
@@ -388,11 +397,31 @@ fn fetch_artifact(base: &str, hex: &str, limit: u64) -> Option<Vec<u8>> {
         .spawn()
         .ok()?;
     let mut bytes = Vec::new();
-    let read = child.stdout.take()?.take(limit + 1).read_to_end(&mut bytes);
-    if read.is_err() || bytes.len() as u64 > limit {
+    let read = child.stdout.take()?.take(limit + 4).read_to_end(&mut bytes);
+    if read.is_err() || bytes.len() as u64 > limit + 3 {
         let _ = child.kill();
         let _ = child.wait();
         return None;
     }
-    child.wait().ok()?.success().then_some(bytes)
+    if !child.wait().ok()?.success() {
+        return None;
+    }
+    response_body(bytes)
+}
+
+fn response_body(mut output: Vec<u8>) -> Option<Vec<u8>> {
+    let size = output.len().checked_sub(3)?;
+    if !matches!(&output[size..], [b'2', b'0'..=b'9', b'0'..=b'9']) {
+        return None;
+    }
+    output.truncate(size);
+    Some(output)
+}
+
+#[test]
+fn only_successful_http_responses_are_artifacts() {
+    assert_eq!(response_body(vec![0, 255, 50, 48, 48]), Some(vec![0, 255]));
+    for bytes in ["", "x", "redirect302", "error500", "000", "200301"] {
+        assert_eq!(response_body(bytes.as_bytes().to_vec()), None);
+    }
 }
