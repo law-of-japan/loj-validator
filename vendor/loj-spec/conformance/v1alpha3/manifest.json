@@ -105,6 +105,556 @@
       },
       "expected": "conformance/v1alpha3/expected/pkg-007.json",
       "success": false
+    },
+    {
+      "id": "pkg-008",
+      "title": "一つのファイルの中の参照（条・項・号、削除条、範囲の削除条、範囲、通常のリンクと固定参照の表記のリンク）",
+      "requirements": [
+        "REF-01",
+        "REF-02",
+        "REF-04",
+        "REF-05",
+        "REF-06",
+        "REF-07",
+        "AST-01"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/valid/pkg-008/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-008.json",
+      "success": true
+    },
+    {
+      "id": "pkg-009",
+      "title": "分割したファイルの間の参照（本則から附則・附属資料、附則から本則、附属資料の本文から本則）",
+      "requirements": [
+        "REF-04",
+        "REF-05",
+        "REF-07",
+        "AST-01"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/valid/pkg-009/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-009.json",
+      "success": true
+    },
+    {
+      "id": "pkg-010",
+      "title": "印のない版（通常のリンク、固定参照の表記、相対パス、フラグメントのリンクだけ）",
+      "requirements": [
+        "REF-01",
+        "REF-07"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/valid/pkg-010/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-010.json",
+      "success": true
+    },
+    {
+      "id": "pkg-011",
+      "title": "存在しない条を指す印",
+      "requirements": [
+        "REF-04"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-011/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-011.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-011",
+          "from": "conformance/v1alpha3/valid/pkg-008",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "lojref:main/article/7)",
+              "new": "lojref:main/article/999)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-012",
+      "title": "範囲の削除条に含まれる一つの条のIDを指す印",
+      "requirements": [
+        "REF-04"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-012/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-012.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-012",
+          "from": "conformance/v1alpha3/valid/pkg-008",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "lojref:main/article/3:5)",
+              "new": "lojref:main/article/4)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-013",
+      "title": "終点が存在しない範囲",
+      "requirements": [
+        "REF-04",
+        "REF-06"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-013/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-013.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-013",
+          "from": "conformance/v1alpha3/valid/pkg-008",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "lojref:main/article/2..main/article/6)",
+              "new": "lojref:main/article/2..main/article/99)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-014",
+      "title": "始点が終点より後の範囲",
+      "requirements": [
+        "REF-06"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-014/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-014.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-014",
+          "from": "conformance/v1alpha3/valid/pkg-008",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "lojref:main/article/2..main/article/6)",
+              "new": "lojref:main/article/6..main/article/2)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-015",
+      "title": "始点と終点が同じ範囲",
+      "requirements": [
+        "REF-06"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-015/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-015.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-015",
+          "from": "conformance/v1alpha3/valid/pkg-008",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "lojref:main/article/2..main/article/6)",
+              "new": "lojref:main/article/6..main/article/6)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-016",
+      "title": "親が異なる項の範囲",
+      "requirements": [
+        "REF-06"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-016/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-016.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-016",
+          "from": "conformance/v1alpha3/valid/pkg-008",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "lojref:main/article/2..main/article/6)",
+              "new": "lojref:main/article/2/paragraph/2..main/article/7/paragraph/1)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-017",
+      "title": "kindが異なる範囲（本則から附則まで）",
+      "requirements": [
+        "REF-06"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-017/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-017.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-017",
+          "from": "conformance/v1alpha3/valid/pkg-009",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "lojref:supplement/original)",
+              "new": "lojref:main..supplement/original)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-018",
+      "title": "表のセルを指す印",
+      "requirements": [
+        "REF-05"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-018/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-018.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-018",
+          "from": "conformance/v1alpha2/valid/pkg-110",
+          "edits": [
+            {
+              "file": "law.yaml",
+              "old": "loj/v1alpha2",
+              "new": "loj/v1alpha3"
+            },
+            {
+              "file": "main.md",
+              "old": "前項の表は、保管の場所を定める。",
+              "new": "前項の表の[一号倉庫](lojref:main/article/1/paragraph/1/table/1/row/k3v9/cell/2)は、白雲を保管する。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-019",
+      "title": "改正内容の中の印",
+      "requirements": [
+        "REF-03"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-019/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-019.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-019",
+          "from": "conformance/v1alpha2/valid/pkg-192",
+          "edits": [
+            {
+              "file": "law.yaml",
+              "old": "loj/v1alpha2",
+              "new": "loj/v1alpha3"
+            },
+            {
+              "file": "main.md",
+              "old": "高い空の雲を観る。",
+              "new": "高い空の[雲](lojref:main/paragraph/1)を観る。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-020",
+      "title": "文法に合わないリンク先（空の区間）",
+      "requirements": [
+        "REF-02"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-020/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-020.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-020",
+          "from": "conformance/v1alpha3/valid/pkg-008",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "lojref:main/article/7)",
+              "new": "lojref:main//article/7)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-021",
+      "title": "law.idを含む完全な形のリンク先",
+      "requirements": [
+        "REF-02"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-021/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-021.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-021",
+          "from": "conformance/v1alpha3/valid/pkg-008",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "lojref:main/article/7)",
+              "new": "lojref:20990101-act-1/main/article/7)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-022",
+      "title": "参照リンクの印",
+      "requirements": [
+        "REF-02"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-022/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-022.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-022",
+          "from": "conformance/v1alpha3/valid/pkg-008",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "[第七条](lojref:main/article/7)による。\n",
+              "new": "[第七条][art7]による。\n\n[art7]: lojref:main/article/7\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-023",
+      "title": "自動リンクの印",
+      "requirements": [
+        "REF-02"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-023/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-023.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-023",
+          "from": "conformance/v1alpha3/valid/pkg-008",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "[第七条](lojref:main/article/7)",
+              "new": "第七条（<lojref:main/article/7>）"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-024",
+      "title": "titleを持つ印",
+      "requirements": [
+        "REF-02"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-024/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-024.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-024",
+          "from": "conformance/v1alpha3/valid/pkg-008",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "[第七条](lojref:main/article/7)",
+              "new": "[第七条](lojref:main/article/7 \"第七条\")"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-025",
+      "title": "表示語句が空の印",
+      "requirements": [
+        "REF-02"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-025/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-025.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-025",
+          "from": "conformance/v1alpha3/valid/pkg-008",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "[第七条](lojref:main/article/7)",
+              "new": "第七条[](lojref:main/article/7)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-026",
+      "title": "L1が不合格で、印に構文の違反がない（L2は未完了）",
+      "requirements": [
+        "REF-07",
+        "DIR-02"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-026/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-026.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-026",
+          "from": "conformance/v1alpha3/valid/pkg-008",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "削除されている。\n<!-- loj:end-paragraph -->\n",
+              "new": "削除されている。\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-027",
+      "title": "L1が不合格で、印に構文の違反がある（L2は不合格）",
+      "requirements": [
+        "REF-02",
+        "REF-07",
+        "DIR-02"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha3/invalid/pkg-027/law.yaml"
+      },
+      "expected": "conformance/v1alpha3/expected/pkg-027.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha3/invalid/pkg-027",
+          "from": "conformance/v1alpha3/valid/pkg-008",
+          "edits": [
+            {
+              "file": "main.md",
+              "old": "lojref:main/article/7)",
+              "new": "lojref:main//article/7)"
+            },
+            {
+              "file": "main.md",
+              "old": "削除されている。\n<!-- loj:end-paragraph -->\n",
+              "new": "削除されている。\n"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

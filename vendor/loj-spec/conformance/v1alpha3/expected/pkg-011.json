@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "check": "L2",
+      "result": "fail"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "REF-04",
+      "schemaVersion": "loj/v1alpha3",
+      "class": "error"
+    }
+  ],
+  "nodeReferences": [
+    {
+      "from": {
+        "node": "20990101-act-1/main/article/1/paragraph/1",
+        "offset": 25,
+        "length": 3
+      },
+      "target": "main/article/999",
+      "result": "error"
+    }
+  ]
+}

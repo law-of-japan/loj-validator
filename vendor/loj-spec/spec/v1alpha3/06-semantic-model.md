@@ -7,6 +7,7 @@
 - `number`は正規の番号の文字列とする。範囲のラベルの削除条のArticleは、範囲の番号（[HEAD-04](04-headings.md)）とする。番号を持たないLaw、MainProvision、SupplementaryProvision、AppendedMaterial、AmendmentContent、EnactStatement、Toc、Preamble、Rowは`null`とする。Amendmentの`number`は、同じ親の中の改正規定の順序とする（[AMEND-01](09-structures.md)）。Listの`number`は、同じ親の中の列記の順序とする（[LIST-01](09-structures.md)）。Cellの`number`は行の中での位置（1始まり）とする。
 - `display`は次のとおりとする。Lawは`law.title`、MainProvisionは空文字列、SupplementaryProvisionは附則の見出しの原文のラベル（HEAD-03）、AppendedMaterialは宣言した`title`。List、Table、Row、Cell、Amendment、AmendmentContent、EnactStatement、Toc、Preambleは空文字列。
 - `content`は、textのオブジェクトまたは子ノードの、順序のある配列でなければならない（MUST）。textは原文のMarkdownであり、HTMLにした結果ではない。
+- textでは、L2の参照の印（[REF-02](08-references.md)）のうちインラインリンクのものを、そのリンクのテキスト（原文のMarkdownのまま）に置き換える。印のリンク先とtitleは、textに残さない。置き換えは、リンク先の形、印の位置、参照先の有無によらない。参照リンク・自動リンクの印と、印でないリンク（`loj:`、`http(s):`、`#`、相対パス等）は、置き換えずに残す。このため、インラインリンクの印を付けても外しても、意味ASTは変わらない。
 - 親と子は次のとおりとする。
 
   | 親 | 許す子・回数 |
@@ -39,7 +40,7 @@
 - すべてのノードのIDは一意でなければならない（MUST）。
 - 親子の制約、IDの導出、元の入力との本文の一致、`display`と`number`、Manifestのメタデータの一致は、schemaだけでは十分に検査できない。意味の検査を必須とする。
 - 入力が不合格の場合、部分的なASTを返してよい（MAY）が、有効な完全なASTとして返してはならない（MUST NOT）。
-- 番号・`key`の重複は、そこから導いたノードIDの重複を生む。この現象は、番号・`key`の重複を定める規則（分類・条は[HEAD-02](04-headings.md)、項・号・細分・表は[DIR-02](05-directives.md)、行の`key`は[TABLE-02](09-structures.md)）の違反として報告する。本要件の違反として報告するのは、連鎖する違反（[VAL-07](../common/v1alpha1/03-validation.md)）である。番号・`key`の重複を本要件の違反だけで報告する実装は、それらの規則の違反を報告していない。
+- 番号・`key`の重複は、そこから導いたノードIDの重複を生む。この現象は、番号・`key`の重複を定める規則（分類・条は[HEAD-02](04-headings.md)、項・号・細分・表は[DIR-02](05-directives.md)、行の`key`は[TABLE-02](09-structures.md)）の違反として報告する。本要件の違反として報告するのは、連鎖する違反（[VAL-07](../common/v1alpha2/03-validation.md)）である。番号・`key`の重複を本要件の違反だけで報告する実装は、それらの規則の違反を報告していない。
 
 ## SRC-01 ソースの位置
 

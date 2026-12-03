@@ -9,6 +9,7 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 | ディレクトリ | 対象 | schemaVersion | 状態 |
 |---|---|---|---|
 | [common/v1alpha1](common/v1alpha1/01-overview.md) | 種類にまたがる要件（構成、文字、適合レベル、共通の型、時点値、変更の種類、固定参照、派生ビュー、Record間の検査） | なし（共通の型の版） | 公開 |
+| [common/v1alpha2](common/v1alpha2/01-overview.md) | 種類にまたがる要件。L2の正式な判定と、L2の参照の結果の報告と比べ方を加えた版 | なし（共通の型の版） | 草案 |
 | [v1alpha2](v1alpha2/01-overview.md) | 版パッケージ（`law.yaml`と本文のMarkdown） | `loj/v1alpha2` | 公開 |
 | [v1alpha3](v1alpha3/01-overview.md) | 版パッケージ。号の順位表示を加えた版 | `loj/v1alpha3` | 草案 |
 | [loj-history/v1alpha1](loj-history/v1alpha1/01-history.md) | 履歴マニフェスト（`history.yaml`） | `loj-history/v1alpha1` | 公開 |
@@ -59,6 +60,7 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 | ディレクトリ | 系列 |
 |---|---|
 | common/v1alpha1 | CORE、CHAR、VAL、SRCM、CONF、TYPE、TIME、CHG、FIXREF、VIEW、XREF |
+| common/v1alpha2 | CORE、CHAR、VAL、SRCM、CONF、TYPE、TIME、CHG、FIXREF、VIEW、XREF |
 | v1alpha2 | BASIC、MAN、MD、HEAD、NUM、DIR、DISP、AST、SRC、ID、REF、PARA、LIST、TABLE、PRE、TOC、AMEND |
 | v1alpha3 | BASIC、MAN、MD、HEAD、NUM、DIR、DISP、AST、SRC、ID、REF、PARA、LIST、TABLE、PRE、TOC、AMEND |
 | loj-history/v1alpha1 | HIST、REV |
@@ -76,16 +78,17 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 |---|---|---|---|---|---|---|
 | 1 | v1alpha2 | v1alpha1 | v1alpha1 | v1alpha1 | v1alpha1 | v1alpha1 |
 | 2（草案） | v1alpha2 | v1alpha1 | v1alpha1 | v1alpha1 | v1alpha2 | v1alpha1 |
-| 3（草案） | v1alpha3 | v1alpha1 | v1alpha1 | なし | v1alpha1 | v1alpha1 |
+| 3（草案） | v1alpha3 | v1alpha1 | v1alpha1 | なし | v1alpha1 | v1alpha2 |
 | 4（草案） | v1alpha2 | v1alpha1 | v1alpha2 | v1alpha1 | v1alpha1 | v1alpha1 |
-| 5（草案） | v1alpha3 | v1alpha1 | v1alpha2 | なし | v1alpha1 | v1alpha1 |
-| 6（草案） | v1alpha3 | v1alpha1 | v1alpha2 | なし | v1alpha2 | v1alpha1 |
+| 5（草案） | v1alpha3 | v1alpha1 | v1alpha2 | なし | v1alpha1 | v1alpha2 |
+| 6（草案） | v1alpha3 | v1alpha1 | v1alpha2 | なし | v1alpha2 | v1alpha2 |
 
 - `loj-rebuild`列の「なし」は、その組に再構築報告の版が一つも含まれないことを示す。[REB-01](loj-rebuild/v1alpha1/01-rebuild.md#reb-01-対象と新しい版で書くこと)が旧リポジトリからの再構築で指定する版パッケージは`loj/v1alpha2`である。このため、再構築には組1・2・4を使える。新しく登録するRecordにはREB-01が適用されず、組3・5・6も使える。
   - 再構築報告は正本のファイルであり（[REBR-01](loj-rebuild/v1alpha1/02-report.md#rebr-01-置き場所と形式)）、再構築を終えた後に取り除く規則はない。
   - このため、再構築報告を持つ法令リポジトリは、再構築の後に版を加えても、組3・5・6のいずれにも当たらない。組3・5・6で読もうとすれば、対応表にない組み合わせとして処理不能となる（[CORE-05](common/v1alpha1/01-overview.md)、[VAL-04](common/v1alpha1/03-validation.md)）。
   - これは対応表とREBR-01から導かれることで、新しい規則ではない。
 - 版を上げるときは、行を加える。行を加えることは、既にある版の意味を変えることではない。
+- 共通の型のv1alpha2は、L2を定める`loj/v1alpha3`とだけ組み合わせる。L2を定めない`loj/v1alpha2`の組（組1・2・4）は、共通の型のv1alpha1を使い、L2の合格を正式に宣言できない（[VAL-01](common/v1alpha1/03-validation.md)）。
 - `loj/v1alpha1`の版パッケージは、どの組にも含まない。
 
 ## 版の状態

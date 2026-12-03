@@ -1,21 +1,21 @@
 # loj/v1alpha3 — 版パッケージ
 
-本ディレクトリは、版パッケージ（`law.yaml`と、そこに列挙したMarkdown）の要件を定める。本ディレクトリの要件、[Manifest Schema](../../schemas/v1alpha3/manifest.schema.json)、[AST Schema](../../schemas/v1alpha3/ast.schema.json)、[見出しの文法](../../grammar/v1alpha3/headings.ebnf)、[マーカーの文法](../../grammar/v1alpha3/directives.ebnf)を規範とする。種類にまたがる要件（文字、適合レベル、適合データ）は[共通の要件](../common/v1alpha1/01-overview.md)による。規範の範囲と要求レベルは[規範仕様の入口](../README.md)による。
+本ディレクトリは、版パッケージ（`law.yaml`と、そこに列挙したMarkdown）の要件を定める。本ディレクトリの要件、[Manifest Schema](../../schemas/v1alpha3/manifest.schema.json)、[AST Schema](../../schemas/v1alpha3/ast.schema.json)、[見出しの文法](../../grammar/v1alpha3/headings.ebnf)、[マーカーの文法](../../grammar/v1alpha3/directives.ebnf)、[参照の文法](../../grammar/v1alpha3/references.ebnf)を規範とする。種類にまたがる要件（文字、適合レベル、適合データ）は[共通の要件](../common/v1alpha2/01-overview.md)による。規範の範囲と要求レベルは[規範仕様の入口](../README.md)による。
 
 ## BASIC-01 入力とschemaVersion
 
 - 入力は、一つの法令の一つの版の`law.yaml`と、そこに列挙したMarkdownのファイルでなければならない（MUST）。
-- `schemaVersion`は厳密に`loj/v1alpha3`でなければならない（MUST）。ほかの値（知らない版を含む）のファイルは、処理不能として未完了とし、不合格にしない（[VAL-04](../common/v1alpha1/03-validation.md)）。
+- `schemaVersion`は厳密に`loj/v1alpha3`でなければならない（MUST）。ほかの値（知らない版を含む）のファイルは、処理不能として未完了とし、不合格にしない（[VAL-04](../common/v1alpha2/03-validation.md)）。
 - 本版は`loj/v1alpha2`の後継であり、互換を保証しない。v1alpha2で合格するパッケージが本版で合格すること、同じ意味ASTになることを保証しない。
 - 法令本文はCommonMark 0.31.2を基礎とし、本ディレクトリの制約を加える。GFM全体への適合を求めない。
-- 版パッケージの正式な適合レベルはL0とL1である（[VAL-01](../common/v1alpha1/03-validation.md)）。L2は将来の版で定める。
+- 版パッケージの正式な適合レベルはL0・L1・L2である（[VAL-01](../common/v1alpha2/03-validation.md)）。L2の規則は[REF-02〜REF-07](08-references.md)で定める。
 
 ## BASIC-02 入力のバイト
 
 - すべての入力は、BOMのない厳密なUTF-8で、NULを含んではならない（MUST）。
 - 行末はLFまたはCRLFとし、単独のCRを使ってはならない（MUST NOT）。混在は許す。
 - 空のファイルを使ってはならない（MUST NOT）。最終行の改行を推奨する（SHOULD）。
-- 本文に、Unicode正規化、旧字体の変換、空白の除去を施してはならない（MUST NOT）。文字の保持は[CHAR-01〜05](../common/v1alpha1/02-characters.md)による。
+- 本文に、Unicode正規化、旧字体の変換、空白の除去を施してはならない（MUST NOT）。文字の保持は[CHAR-01〜05](../common/v1alpha2/02-characters.md)による。
 - 意味ASTと診断の位置は、元のファイルのUTF-8のバイト数で数える（[SRC-01](06-semantic-model.md#src-01-ソースの位置)）。元の入力の保持は、ファイルを損失なく書き出す機能を提供する実装への要件である（[SRC-02](06-semantic-model.md#src-02-元の入力の保持)）。
 - L0・L1の規則は、正規化されていない文字列、旧字体、CJK互換漢字、異体字セレクタの存在そのものを違反としてはならない（MUST NOT）。CJK互換漢字と異体字セレクタ付きの字に字体注記を求める規則は、字体注記の要件（L3根拠）に属する。
 

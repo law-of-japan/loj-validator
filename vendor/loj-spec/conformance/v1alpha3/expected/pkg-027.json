@@ -1,0 +1,25 @@
+{
+  "results": [
+    {
+      "check": "L2",
+      "result": "fail"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "DIR-02",
+      "schemaVersion": "loj/v1alpha3",
+      "class": "error"
+    },
+    {
+      "rule": "REF-02",
+      "schemaVersion": "loj/v1alpha3",
+      "class": "error"
+    },
+    {
+      "rule": "REF-07",
+      "schemaVersion": "loj/v1alpha3",
+      "class": "undetermined"
+    }
+  ]
+}

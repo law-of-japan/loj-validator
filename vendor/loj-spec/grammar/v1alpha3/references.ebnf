@@ -1,0 +1,35 @@
+(* ISO-style EBNF for the destination of an L2 reference mark of loj/v1alpha3 (REF-02).
+   The input is the link destination as CommonMark parses it (escapes and character references resolved).
+   A node_ref is a node ID of ID-01 without its leading "{law.id}/". The grammar fixes the form only:
+   whether the node exists, may be a target, and how the two ends of a range relate are REF-04 to REF-06. *)
+destination = "lojref:", target ;
+target = node_ref, [ "..", node_ref ] ;   (* REF-02: ".." joins the two ends of a range; no ID contains ".." *)
+node_ref = "main", steps
+         | "supplement/", key, steps
+         | "appendix/", key
+         | "enact-statement" | "toc" | "preamble" ;
+steps = { "/", step } ;
+step = group, "/", number
+     | "article/", (number | number, ":", number)   (* "66:68": a range-deleted article (HEAD-04) *)
+     | "paragraph/", number
+     | "item/", number
+     | "subitem/", level, "/", number
+     | "list/", number
+     | "table/", number
+     | "row/", row_key
+     | "cell/", position
+     | "amendment/", number
+     | "content" ;
+group = "part" | "chapter" | "section" | "subsection" | "division" ;
+key = lower, { lower | digit | "-" } ;   (* MAN-01: the key of supplements and appendices *)
+number = component, { "-", component } ;   (* NUM-01: branch numbers joined by "-" *)
+component = nonzero, [digit, [digit, [digit]]] ;
+level = nonzero | "10" ;
+position = nonzero, { digit } ;
+row_key = crockford, crockford, crockford, crockford ;   (* TABLE-02 *)
+nonzero = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
+digit = "0" | nonzero ;
+lower = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m"
+      | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z" ;
+crockford = digit | "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "j" | "k" | "m" | "n"
+          | "p" | "q" | "r" | "s" | "t" | "v" | "w" | "x" | "y" | "z" ;

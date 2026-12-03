@@ -1,0 +1,325 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha2/report.schema.json",
+  "$comment": "Canonical identifier only; publication at this URI is not required.",
+  "title": "LoJ check report",
+  "type": "object",
+  "properties": {
+    "target": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository",
+        "commit"
+      ],
+      "additionalProperties": false,
+      "$comment": "VAL-03: a result must identify the record version it was judged on."
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "enum": [
+              "L0",
+              "L1",
+              "L2",
+              "L3",
+              "L4",
+              "registry",
+              "rebuild",
+              "change",
+              "reference"
+            ]
+          },
+          "category": {
+            "enum": [
+              "historyStructure",
+              "evidence",
+              "sourceMatch",
+              "relationResolution",
+              "relationConsistency",
+              "timeConsistency",
+              "displayConsistency",
+              "clauseReference"
+            ]
+          },
+          "result": {
+            "enum": [
+              "pass",
+              "fail",
+              "notApplicable",
+              "incomplete"
+            ]
+          }
+        },
+        "required": [
+          "check",
+          "result"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "check": {
+                  "enum": [
+                    "L3",
+                    "L4"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "category"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "category"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string",
+            "pattern": "^[A-Z]+-[0-9]{2}$"
+          },
+          "schemaVersion": {
+            "type": "string",
+            "pattern": "^(loj|loj-history|loj-glyphs|loj-registry|loj-rebuild|common)/v[0-9]+(alpha|beta)?[0-9]*$"
+          },
+          "class": {
+            "enum": [
+              "error",
+              "warning",
+              "undetermined",
+              "pending"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string"
+          },
+          "location": {
+            "description": "UTF-8 byte offsets in the file named by path, half-open [start, end), 0-based (SRC-01). A line includes its line break (CRLF is 2 bytes).",
+            "$comment": "SRC-01 of loj/v1alpha3: {path, start, end} in UTF-8 bytes, half-open [start, end). Line and column are optional extras and do not replace the byte offsets. CONF-01 compares path, start and end.",
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "start": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "end": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "dependentRequired": {
+              "path": [
+                "start",
+                "end"
+              ],
+              "start": [
+                "path",
+                "end"
+              ],
+              "end": [
+                "path",
+                "start"
+              ]
+            }
+          }
+        },
+        "required": [
+          "rule",
+          "schemaVersion",
+          "class"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result": {
+            "enum": [
+              "resolved",
+              "notFetched",
+              "nonexistentConfirmed",
+              "candidates"
+            ]
+          },
+          "candidates": {
+            "$comment": "XREF-01: the Records listed in replacedBy of a split Record, in the string notation of FIXREF-02.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "target",
+          "result"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "result": {
+                  "const": "candidates"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "candidates"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "candidates"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "nodeReferences": {
+      "$comment": "CONF-01: the per-reference results of L2 (REF-07 of loj/v1alpha3), apart from references (FIXREF-06), whose target is the loj: notation.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "description": "Where the mark is: the node ID and the code point offset and length of its display text in the node's own text with the marks removed (REF-07 of loj/v1alpha3; counted as in GLYPH-04).",
+            "type": "object",
+            "properties": {
+              "node": {
+                "type": "string",
+                "minLength": 1,
+                "$comment": "The full node ID (ID-01) whose own text holds the display text of the mark."
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "length": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "node",
+              "offset",
+              "length"
+            ],
+            "additionalProperties": false,
+            "$comment": "REF-07 of loj/v1alpha3: given when the semantic AST of L1 is available."
+          },
+          "target": {
+            "$comment": "REF-02 of loj/v1alpha3: the destination after lojref:, as written (a relative node ID, or two joined by ..). Not patterned: a mark with a malformed destination is still reported.",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "resolved",
+              "error",
+              "undetermined"
+            ]
+          }
+        },
+        "required": [
+          "target",
+          "result"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "resolution": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "enum": [
+            "resolved",
+            "notFetched",
+            "error"
+          ]
+        },
+        "record": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "path": {
+          "type": "string"
+        },
+        "node": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "target",
+    "results",
+    "diagnostics"
+  ],
+  "additionalProperties": false
+}
