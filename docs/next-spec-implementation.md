@@ -258,6 +258,9 @@ points in each node's own text. An empty label (pkg-025) has no reportable
 `from` because the schema requires a positive length. REF-02 gives its byte span.
 L2 checks syntax even when L1 fails. Only a complete L1 tree supplies the
 package-wide ID index, amendment ancestry and sibling order for REF-03..06.
+To bound memory, a package may have at most 20,000 CommonMark links with
+the lojref scheme and 16 MiB of destinations after reference expansion.
+Exceeding either limit makes L1 and L2 incomplete (VAL-04).
 Packages default to L0 and L1. Selecting L2 on `loj/v1alpha2` is incomplete.
 
 Each Record is checked under the registry version it declares, and its diagnostics

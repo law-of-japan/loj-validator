@@ -106,6 +106,7 @@ L3の区分は `historyStructure`・`evidence`、L4は `relationResolution`・`r
 通常のリンク、固定参照（`loj:`）、印のない他法令の語句は対象外です。インラインの印はL1の意味ASTでは表示語句だけになります。
 報告はこの版では`common/v1alpha2`、従来の版では`common/v1alpha1`に従います。
 `nodeReferences`に印ごとの`target`と`result`を出し、L1合格時には表示語句の`from`（ノードIDとコードポイント単位の開始位置・長さ）も出します。
+版全体で`lojref:`リンクが2万件、または展開後のリンク先の合計が16 MiBを超えると、L1・L2は未完了になります。
 空の表示語句は位置を診断に示します。印がない場合は`notApplicable`、`loj/v1alpha2`でのL2は`incomplete`です。
 
 `sourceMatch`・`clauseReference`は予約済みで、指定すると引数エラーになります。

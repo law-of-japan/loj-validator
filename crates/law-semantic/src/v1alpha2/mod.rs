@@ -232,8 +232,11 @@ pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
                     end,
                 );
             }
-            let tree = syntax::build(&manifest, &documents, &mut ctx);
-            if !ctx.version.ast_validator().is_valid(&tree) {
+            ast = syntax::build(&manifest, &documents, &mut ctx);
+            if ast
+                .as_ref()
+                .is_some_and(|tree| !ctx.version.ast_validator().is_valid(tree))
+            {
                 ctx.diag(
                     "AST-01",
                     "Constructed tree fails AST schema",
@@ -242,7 +245,6 @@ pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
                     0,
                 );
             }
-            ast = Some(tree);
         }
     }
     let failed = |level: Check| {
@@ -268,7 +270,7 @@ pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
                 ResultValue::Pass
             }
         } else if level == Check::L1 {
-            if !manifest_ok || ctx.missing || ctx.incomplete {
+            if ast.is_none() || ctx.incomplete {
                 ResultValue::Incomplete
             } else if failed(Check::L1) {
                 ResultValue::Fail
@@ -283,7 +285,11 @@ pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
     let l1_pass = ast.is_some() && !ctx.incomplete && !failed(Check::L1);
     report.diagnostics = ctx.diagnostics.into_iter().map(|(_, d)| d).collect();
     if levels.contains(&Check::L2) {
-        if !manifest_ok || ctx.missing || ctx.incomplete {
+        if !manifest_ok
+            || ctx.missing
+            || ctx.incomplete
+            || (ctx.version == Version::V1alpha3 && ast.is_none())
+        {
             report.set(Check::L2, ResultValue::Incomplete);
         } else if ctx.version != Version::V1alpha3 {
             report.set(Check::L2, ResultValue::Incomplete);

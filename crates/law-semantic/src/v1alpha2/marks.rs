@@ -21,7 +21,15 @@ pub(super) struct Mark {
     pub target: String,
 }
 
-pub(super) fn scan(source: &str) -> Vec<Link> {
+// Bound both the number of report entries and the total destination
+// bytes after CommonMark expands repeated reference links.
+#[derive(Default)]
+pub(super) struct Budget {
+    count: usize,
+    bytes: usize,
+}
+
+pub(super) fn scan(source: &str, budget: &mut Budget) -> Result<Vec<Link>, Range<usize>> {
     let mut links = Vec::new();
     let mut events = Parser::new(source).into_offset_iter();
     while let Some((event, span)) = events.next() {
@@ -42,6 +50,11 @@ pub(super) fn scan(source: &str) -> Vec<Link> {
             .is_some_and(|s| s.eq_ignore_ascii_case("lojref:"))
         {
             continue;
+        }
+        budget.count += 1;
+        budget.bytes += dest_url.len();
+        if budget.count > 20_000 || budget.bytes > 16 * 1024 * 1024 {
+            return Err(span);
         }
         let inline = link_type == LinkType::Inline;
         let start = span.start + 1;
@@ -81,7 +94,7 @@ pub(super) fn scan(source: &str) -> Vec<Link> {
             target: dest_url[7..].to_owned(),
         });
     }
-    links
+    Ok(links)
 }
 
 impl Link {
@@ -109,5 +122,21 @@ impl Link {
             });
         }
         span.start.max(kept.start)..span.end.min(kept.end)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expanded_destinations_share_one_package_budget() {
+        let mut budget = Budget {
+            count: 0,
+            bytes: 16 * 1024 * 1024 - 2 * "lojref:main".len(),
+        };
+        let source = "[a] [a]\n\n[a]: lojref:main";
+        assert_eq!(scan(source, &mut budget).unwrap().len(), 2);
+        assert_eq!(scan(source, &mut budget).err(), Some(0..3));
     }
 }

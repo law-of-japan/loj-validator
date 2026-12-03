@@ -874,6 +874,25 @@ fn l2_body(body: &str) -> String {
 }
 
 #[test]
+fn l2_mark_limit_never_publishes_partial_results() {
+    let dir = Scratch::new();
+    package_version(&dir, "loj/v1alpha3", &l2_body("本文"));
+    dir.write("main.md", l2_body(&"[a](lojref:main)".repeat(20_001)));
+    let checked = law_semantic::v1alpha2::check(&dir.0, &[Check::L0, Check::L1, Check::L2]);
+    assert_eq!(checked.report.result(Check::L0), Some(ResultValue::Pass));
+    assert_eq!(
+        checked.report.result(Check::L1),
+        Some(ResultValue::Incomplete)
+    );
+    assert_eq!(
+        checked.report.result(Check::L2),
+        Some(ResultValue::Incomplete)
+    );
+    assert!(checked.ast.is_none() && checked.report.node_references.is_empty());
+    assert_eq!(checked.report.diagnostics[0].rule, "VAL-04");
+}
+
+#[test]
 fn l2_uses_raw_label_text_and_original_source_bytes() {
     let dir = Scratch::new();
     let label = "**日**\\]&amp;\r\n次";

@@ -705,9 +705,6 @@ impl<'a> Builder<'a> {
             frames: Vec::new(),
             cursor: 0,
         };
-        if ctx.version == super::Version::V1alpha3 {
-            ctx.links = super::marks::scan(source);
-        }
         let tokens = tokens(source);
         let continued = documents
             .get(index + 1)
@@ -1387,16 +1384,36 @@ pub(super) fn build(
     manifest: &Value,
     documents: &[(String, String, String)],
     ctx: &mut Context,
-) -> Value {
+) -> Option<Value> {
+    let mut budget = super::marks::Budget::default();
     let mut builder = Builder::new(manifest, ctx);
     for index in 0..documents.len() {
         if crate::cancellation::checkpoint() {
             ctx.incomplete = true;
             break;
         }
+        if ctx.version == super::Version::V1alpha3 {
+            let (path, source, _) = &documents[index];
+            match super::marks::scan(source, &mut budget) {
+                Ok(links) => ctx.links = links,
+                Err(span) => {
+                    ctx.diagnostics.push((
+                    crate::common::Check::L1,
+                    crate::common::Diagnostic::error(
+                        "VAL-04",
+                        crate::common::COMMON,
+                        "Package exceeds 20000 reference marks or 16 MiB of expanded destinations",
+                    )
+                    .with_class(crate::common::Class::Undetermined)
+                    .at(path, Some((span.start, span.end))),
+                ));
+                    return None;
+                }
+            }
+        }
         builder.read(documents, index, ctx);
     }
-    builder.finish(manifest, documents, ctx)
+    Some(builder.finish(manifest, documents, ctx))
 }
 
 fn outside(
@@ -1550,7 +1567,7 @@ mod tests {
         );
         let documents = [("main.md".into(), source.into(), "main".into())];
         let mut ctx = Context::default();
-        build(&manifest, &documents, &mut ctx);
+        build(&manifest, &documents, &mut ctx).unwrap();
         for (rule, start, end) in [("DIR-02", 0, 17), ("TOC-01", 24, 60)] {
             let locations: Vec<_> = ctx
                 .diagnostics
@@ -1581,7 +1598,7 @@ mod tests {
                 "main".into(),
             )];
             let mut ctx = Context::default();
-            build(&manifest, &documents, &mut ctx);
+            build(&manifest, &documents, &mut ctx).unwrap();
             assert!(
                 ctx.diagnostics.iter().any(|(_, d)| d.rule == "HEAD-01"),
                 "{label}"
