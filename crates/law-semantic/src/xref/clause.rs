@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 const SV: &str = "common/v1alpha3";
 pub(super) type Packages = BTreeMap<(String, String), Result<(Value, Vec<Value>), &'static str>>;
 pub(super) fn load(manifests: &BTreeMap<String, (String, Value)>, packages: &mut Packages) {
+    use crate::v1alpha2::{check_with_budget, Version, MAX_FILE_BYTES, MAX_TOTAL_BYTES};
+    let mut budget = crate::common::budget::ReadBudget::new(MAX_TOTAL_BYTES, MAX_FILE_BYTES);
     for (record, (dir, h)) in manifests {
         let Ok(mut paths) = DocumentPaths::new(&Path::new(dir).join("history.yaml")) else {
             continue;
@@ -24,7 +26,7 @@ pub(super) fn load(manifests: &BTreeMap<String, (String, Value)>, packages: &mut
             let Ok(path) = paths.resolve_yaml(&package_path(rev)) else {
                 continue;
             };
-            let pkg = crate::v1alpha2::check(&path, &[Check::L1]);
+            let pkg = check_with_budget(&path, &[Check::L1], Version::V1alpha4, &mut budget);
             let outcome = match pkg.ast {
                 Some(ast) => Ok((ast, pkg.clauses)),
                 None if pkg.report.result(Check::L1) == Some(ResultValue::Fail) => {
@@ -285,6 +287,7 @@ impl Subject<'_> {
             }
         }
         if results.len() != 1 {
+            out.warnings.clear();
             return ("candidates", "XREF-08");
         }
         let result = results.into_iter().next().unwrap_or("unavailable");
@@ -314,5 +317,53 @@ impl Subject<'_> {
             }
         }
         (result, "XREF-09")
+    }
+}
+
+#[test]
+fn split_outcomes_do_not_warn_and_unknown_upper_bounds_stop_later_checks() {
+    let day = |year| json!({"state":"date","precision":"day","value":format!("{year}-01-01")});
+    let src = json!({"id":"s","effective":day(1950)});
+    let h = json!({"revisions":[src,{"id":"t","status":"active","basedOn":"s","effective":{"state":"unknown"}}]});
+    let mut reg = registry::Registry::default();
+    reg.records
+        .insert("R".into(), json!({"id":"R","status":"active"}));
+    let mut packages = Packages::new();
+    for (id, content) in [
+        (
+            "a",
+            json!([{"id":"R/main","kind":"Main","status":"deleted"}]),
+        ),
+        ("b", json!([])),
+    ] {
+        packages.insert(
+            ("R".into(), id.into()),
+            Ok((
+                json!({"law":{"id":"R"},"root":{"id":"R","kind":"Law","content":content}}),
+                vec![],
+            )),
+        );
+    }
+    for (year, expected) in [(1940, "candidates"), (1955, "resolved")] {
+        let mut other = json!({"revisions":[{"id":"a","status":"active","effective":day(1930)},{"id":"b","status":"active","effective":day(year)}]});
+        if year == 1955 {
+            other["revisions"][1]["basedOn"] = json!("a");
+        }
+        let manifests = BTreeMap::from([("R".to_string(), (String::new(), other))]);
+        let subject = Subject {
+            reg: &reg,
+            manifests: &manifests,
+            this: "S",
+            file: String::new(),
+            h: &h,
+        };
+        let mut out = Outcome::default();
+        assert_eq!(
+            subject
+                .resolve_clause(&src, "R#main", &packages, &mut out)
+                .0,
+            expected
+        );
+        assert_eq!(out.warnings.len(), usize::from(year == 1955));
     }
 }

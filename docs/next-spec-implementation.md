@@ -25,6 +25,7 @@ share CommonMark projection and code-point offsets with L2. XREF-04/07..09
 resolve each mark through the registry, explicit revision or maximal active
 ancestors at the source date, then the target L1 tree. Later losses before
 the next source revision only warn. Directory inputs have no known snapshots.
+All packages in this check share one 128 MiB read budget.
 Bare L4 keeps its published categories. L3/sourceMatch remains reserved.
 
 ### Dependencies across checks

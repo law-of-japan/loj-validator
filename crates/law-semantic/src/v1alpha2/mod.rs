@@ -220,6 +220,16 @@ pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
 /// version. A readable, supported declaration always takes precedence.
 #[must_use]
 pub fn check_with_fallback(input: &Path, levels: &[Check], fallback: Version) -> PackageCheck {
+    let mut budget = crate::common::budget::ReadBudget::new(MAX_TOTAL_BYTES, MAX_FILE_BYTES);
+    check_with_budget(input, levels, fallback, &mut budget)
+}
+
+pub(crate) fn check_with_budget(
+    input: &Path,
+    levels: &[Check],
+    fallback: Version,
+    budget: &mut crate::common::budget::ReadBudget,
+) -> PackageCheck {
     let mut ctx = Context {
         version: fallback,
         ..Context::default()
@@ -229,7 +239,7 @@ pub fn check_with_fallback(input: &Path, levels: &[Check], fallback: Version) ->
     } else {
         input.to_owned()
     };
-    let loaded = manifest::load(&path, &mut ctx);
+    let loaded = manifest::load(&path, &mut ctx, budget);
     let mut ast = None;
     let manifest_ok = loaded.is_some();
     if let Some((manifest, documents)) = loaded {
@@ -503,4 +513,23 @@ mod tests {
             Some(ResultValue::Incomplete)
         );
     }
+}
+
+#[test]
+fn two_packages_share_one_read_limit() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../vendor/loj-spec/conformance/v1alpha4/valid/pkg-001");
+    let mut budget = crate::common::budget::ReadBudget::new(MAX_TOTAL_BYTES, MAX_FILE_BYTES);
+    let run = |budget: &mut crate::common::budget::ReadBudget| {
+        check_with_budget(&path, &[Check::L1], Version::V1alpha4, budget)
+            .report
+            .result(Check::L1)
+    };
+    assert_eq!(run(&mut budget), Some(ResultValue::Pass));
+    let mut budget = crate::common::budget::ReadBudget::new(
+        MAX_TOTAL_BYTES - budget.remaining(),
+        MAX_FILE_BYTES,
+    );
+    assert_eq!(run(&mut budget), Some(ResultValue::Pass));
+    assert_eq!(run(&mut budget), Some(ResultValue::Incomplete));
 }

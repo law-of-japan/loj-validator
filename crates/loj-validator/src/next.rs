@@ -28,10 +28,10 @@ pub const USAGE: &str =
   --registration-space SPACE supplies the registry space ([a-z][a-z0-9-]*);
   no default is inferred from space.yaml. --record ID selects a repository/records report.
   --ast is package-only; --registration-space requires a registry input.
-  Checks: L0, L1, L2 (loj/v1alpha3 package), L3[/category], L4[/category], registry, rebuild, change, reference.
+  Checks: L0, L1, L2 (loj/v1alpha3 or loj/v1alpha4 package), L3[/category], L4[/category], registry, rebuild, change, reference.
   Select --check L4/clauseReference explicitly for loj/v1alpha4 (clauseReferences).
   L3/sourceMatch remains reserved.
-  Without a selection, every check that applies to the input runs.
+  Defaults exclude L2 and clauseReference.
   Unix CLI: SIGINT/SIGTERM stop git groups and clean temporary directories, then
   exit 3; JSON reports error.kind=incomplete. Other checks stop at per-file,
   revision, record, commit and Markdown token checkpoints; a single parse,

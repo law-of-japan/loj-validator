@@ -324,3 +324,15 @@ fn clause_grammar() {
         assert!(!clause_syntax(bad));
     }
 }
+
+#[test]
+fn clause_ranges_and_gaps() {
+    let tree = json!({"law":{"id":"L"},"root":{"id":"L","kind":"Law","content":[
+        {"id":"L/a","kind":"Article"},{"id":"L/b","kind":"Article"},{"id":"L/c","kind":"Article"},{"id":"L/d","kind":"Paragraph"}]}});
+    for target in ["c..a", "a..a", "a..d"] {
+        assert_eq!(clause_node(&tree, target, &[]).0, "invalidTarget");
+    }
+    for gap in [json!({"text":"unknown"}), json!({"nodes":["L/b"]})] {
+        assert_eq!(clause_node(&tree, "a..c", &[gap]).0, "noText");
+    }
+}

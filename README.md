@@ -102,7 +102,7 @@ L3の区分は `historyStructure`・`evidence`、L4は `relationResolution`・`r
 `displayConsistency`は採用中の番号主張と表示の不一致を警告します。
 適合レベルとは別に `registry`・`rebuild`・`change`・`reference`を選べます。
 版パッケージの既定はL0・L1です。`loj-validator check DIR --level L2 --format json`で
-`loj/v1alpha3`の版内参照を検査します。たとえば`[第二条](lojref:main/article/2)`は、同じ版の別ファイルにある第二条も指せます。
+`loj/v1alpha3`と`loj/v1alpha4`の版内参照を検査します。たとえば`[第二条](lojref:main/article/2)`は、同じ版の別ファイルにある第二条も指せます。
 通常のリンク、固定参照（`loj:`）、印のない他法令の語句は対象外です。インラインの印はL1の意味ASTでは表示語句だけになります。
 報告はこの版では`common/v1alpha2`、従来の版では`common/v1alpha1`に従います。
 `nodeReferences`に印ごとの`target`と`result`を出し、L1合格時には表示語句の`from`（ノードIDとコードポイント単位の開始位置・長さ）も出します。
