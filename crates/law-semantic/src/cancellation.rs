@@ -99,6 +99,7 @@ fn cancel(report: &mut Report, checks: &[Check]) {
             // (common/v1alpha1), like every other common diagnostic code.
             .with_code("common/v1alpha1/cancelled"),
     ];
+    report.source_match = None;
     report.clause_references.clear();
     report.node_references.clear();
     report.references.clear();

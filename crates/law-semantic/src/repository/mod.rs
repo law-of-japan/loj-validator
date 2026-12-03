@@ -1,8 +1,12 @@
 //! One law repository: L0/L1 of every version package, L3 historyStructure
 //! and evidence (VAL-05). Each result is judged independently (VAL-02).
+mod collation;
 pub(crate) mod glyphs;
 pub(crate) mod history;
 mod k0_only;
+const SM: Check = Check::SOURCE_MATCH;
+const HISTORY_V2: &str = "loj-history/v1alpha2";
+const GLYPHS_V3: &str = "loj-glyphs/v1alpha3";
 
 use crate::common::findings::Findings;
 use crate::common::{load_yaml, Check, Class, Loaded, Report, ResultValue};
@@ -32,6 +36,9 @@ pub(crate) fn versions(
     let mut v = crate::common::combination::Versions::default();
     if h["schemaVersion"] == HISTORY {
         v.history.insert(HISTORY);
+    }
+    if h["schemaVersion"] == HISTORY_V2 {
+        v.history.insert(HISTORY_V2);
     }
     let mut paths = crate::common::documents::DocumentPaths::new(&repo.join("history.yaml"))
         .map_err(|e| format!("repository paths cannot be resolved: {e}"))?;
@@ -88,7 +95,7 @@ fn unprocessable_combination(repo: &Path, h: &Value, checks: &[Check], f: &mut F
     // explain why an input was unprocessable stay.
     f.items
         .retain(|(c, d)| !matches!(*c, HS | EVIDENCE | Check::REBUILD) || !Findings::violation(d));
-    for c in [HS, EVIDENCE, Check::REBUILD] {
+    for c in [HS, EVIDENCE, Check::REBUILD, SM] {
         if checks.contains(&c) {
             f.applicable.insert(c);
             f.incomplete.insert(c);
@@ -128,7 +135,7 @@ pub(crate) fn load_history(repo: &Path, f: &mut Findings) -> Option<Value> {
             f.incomplete.insert(EVIDENCE);
             None
         }
-        Loaded::Ok(v, _) if v["schemaVersion"] != HISTORY => {
+        Loaded::Ok(v, _) if v["schemaVersion"] != HISTORY && v["schemaVersion"] != HISTORY_V2 => {
             // VAL-04: unknown versions are unprocessable (incomplete), not read as this one.
             f.push(
                 HS,
@@ -145,7 +152,11 @@ pub(crate) fn load_history(repo: &Path, f: &mut Findings) -> Option<Value> {
 }
 
 /// Run the selected checks over a repository directory.
-pub fn check(repo: &Path, checks: &[Check]) -> Report {
+pub(crate) fn check_with_fetch(
+    repo: &Path,
+    checks: &[Check],
+    fetch: Option<crate::checks::Fetch<'_>>,
+) -> Report {
     let mut f = Findings::default();
     let mut report = Report::default();
     report
@@ -155,6 +166,10 @@ pub fn check(repo: &Path, checks: &[Check]) -> Report {
     let l3 = wants(HS) || wants(EVIDENCE);
     let h = load_history(repo, &mut f);
     // L0/L1 of each version package with text, and the ASTs for evidence.
+    let mut budget = crate::common::budget::ReadBudget::new(
+        crate::v1alpha2::MAX_TOTAL_BYTES,
+        crate::common::MAX_FILE_BYTES,
+    );
     let mut asts: HashMap<String, Option<Value>> = HashMap::new();
     let mut package_results: Vec<(Check, ResultValue)> = Vec::new();
     let empty = Vec::new();
@@ -208,7 +223,16 @@ pub fn check(repo: &Path, checks: &[Check]) -> Report {
             }
         }
         let levels = [Check::L0, Check::L1];
-        let pkg = crate::v1alpha2::check(&full, &levels);
+        let pkg = if wants(SM) {
+            crate::v1alpha2::check_with_budget(
+                &full,
+                &levels,
+                crate::v1alpha2::Version::V1alpha4,
+                &mut budget,
+            )
+        } else {
+            crate::v1alpha2::check(&full, &levels)
+        };
         for c in levels {
             if let Some(v) = pkg.report.result(c) {
                 package_results.push((c, v));
@@ -238,10 +262,13 @@ pub fn check(repo: &Path, checks: &[Check]) -> Report {
         report.set(c, r);
     }
     // CORE-05: L3 and the rebuild check read the repository as a whole.
-    let unprocessable = (l3 || wants(Check::REBUILD))
+    let unprocessable = (l3 || wants(SM) || wants(Check::REBUILD))
         && h.as_ref()
             .is_some_and(|h| unprocessable_combination(repo, h, checks, &mut f));
     if let Some(h) = h.as_ref().filter(|_| !unprocessable) {
+        if wants(SM) {
+            report.source_match = Some(collation::check(repo, h, &asts, fetch, budget, &mut f));
+        }
         if l3 {
             history::check(h, repo, &mut f);
             let sources = glyphs::source_kinds(&h["sources"]);
@@ -261,6 +288,7 @@ pub fn check(repo: &Path, checks: &[Check]) -> Report {
                     repo.join(&notes).is_file().then_some(notes.as_str()),
                     ast.as_ref(),
                     &sources,
+                    h,
                     &mut f,
                 );
             }
@@ -268,11 +296,34 @@ pub fn check(repo: &Path, checks: &[Check]) -> Report {
             row_key_reuse(h, &asts, &mut f);
         }
     }
+    if wants(SM) && h.is_none() {
+        f.incomplete.insert(SM);
+    }
+    if wants(SM) {
+        f.items.retain(|(c, _)| wants(*c) || h.is_none());
+    }
     if wants(Check::REBUILD) && !unprocessable {
         crate::rebuild::check(repo, h.as_ref(), &asts, &mut f);
     }
+    if h.as_ref()
+        .is_some_and(|doc| doc["schemaVersion"] == HISTORY_V2)
+    {
+        // History v2 retains the earlier rules but refers to common/v1alpha3.
+        for (c, d) in &mut f.items {
+            if !matches!(*c, HS | EVIDENCE) {
+                continue;
+            }
+            let version = match d.schema_version.as_str() {
+                HISTORY => HISTORY_V2,
+                crate::common::COMMON => collation::COMMON,
+                _ => continue,
+            };
+            d.code = d.code.replacen(&d.schema_version, version, 1);
+            d.schema_version = version.into();
+        }
+    }
     let mut out = Report::default();
-    for c in [HS, EVIDENCE, Check::REBUILD] {
+    for c in [HS, EVIDENCE, Check::REBUILD, SM] {
         out.set(c, f.result(c));
     }
     for (c, r) in out.results {

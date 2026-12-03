@@ -21,6 +21,7 @@ impl Check {
     pub const RELATION_RESOLUTION: Check = Check::l4("relationResolution");
     pub const RELATION_CONSISTENCY: Check = Check::l4("relationConsistency");
     pub const TIME_CONSISTENCY: Check = Check::l4("timeConsistency");
+    pub const SOURCE_MATCH: Check = Check::l3("sourceMatch");
     pub const CLAUSE_REFERENCE: Check = Check::l4("clauseReference");
     pub const DISPLAY_CONSISTENCY: Check = Check::l4("displayConsistency");
 
@@ -49,9 +50,11 @@ impl Check {
     ///
     /// # Errors
     ///
-    /// The name is not a check, or names a check that is reserved and not
-    /// implemented (`L3/sourceMatch`).
+    /// The name is not a supported check.
     pub fn parse(s: &str) -> Result<Vec<Check>, String> {
+        if s == "L3/sourceMatch" {
+            return Ok(vec![Check::SOURCE_MATCH]);
+        }
         if s == "L4/clauseReference" {
             return Ok(vec![Check::CLAUSE_REFERENCE]);
         }
@@ -80,12 +83,7 @@ impl Check {
             .filter(|c| c.check == check && category.is_none_or(|k| c.category == Some(k)))
             .collect();
         if found.is_empty() {
-            return Err(match (check, category) {
-                ("L3", Some("sourceMatch")) => {
-                    format!("{s} is reserved and not implemented")
-                }
-                _ => format!("unknown check: {s}"),
-            });
+            return Err(format!("unknown check: {s}"));
         }
         Ok(found)
     }
@@ -176,6 +174,7 @@ pub struct Diagnostic {
     pub code: String,
     pub message: String,
     pub location: Option<Value>,
+    pub difference: Option<Value>,
 }
 
 impl Diagnostic {
@@ -187,6 +186,7 @@ impl Diagnostic {
             code: format!("{schema_version}/{}", rule.to_ascii_lowercase()),
             message: message.into(),
             location: None,
+            difference: None,
         }
     }
     #[must_use]
@@ -231,6 +231,9 @@ impl Diagnostic {
             "code": self.code,
             "message": self.message,
         });
+        if let Some(d) = &self.difference {
+            v["difference"] = d.clone();
+        }
         if let Some(l) = &self.location {
             v["location"] = l.clone();
         }
@@ -244,6 +247,7 @@ pub struct Report {
     pub target: Map<String, Value>,
     pub results: Vec<(Check, ResultValue)>,
     pub diagnostics: Vec<Diagnostic>,
+    pub source_match: Option<Value>,
     pub clause_references: Vec<Value>,
     pub node_references: Vec<Value>,
     pub references: Vec<Value>,
@@ -277,6 +281,9 @@ impl Report {
             self.set(c, r);
         }
         self.diagnostics.extend(other.diagnostics);
+        if other.source_match.is_some() {
+            self.source_match = other.source_match;
+        }
         self.clause_references.extend(other.clause_references);
         self.node_references.extend(other.node_references);
         self.references.extend(other.references);
@@ -303,6 +310,9 @@ impl Report {
             }).collect::<Vec<_>>(),
             "diagnostics": self.diagnostics.iter().map(Diagnostic::to_json).collect::<Vec<_>>(),
         });
+        if let Some(m) = &self.source_match {
+            v["sourceMatch"] = m.clone();
+        }
         if !self.clause_references.is_empty() {
             v["clauseReferences"] = json!(self.clause_references);
         }
@@ -352,7 +362,10 @@ mod tests {
         assert!(v.is_valid(&r.to_json()), "{}", r.to_json());
         assert_eq!(r.exit_code(), 3);
         assert_eq!(Check::parse("L2").unwrap(), [Check::L2]);
-        assert!(Check::parse("L3/sourceMatch").is_err());
+        assert_eq!(
+            Check::parse("L3/sourceMatch").unwrap(),
+            [Check::SOURCE_MATCH]
+        );
         assert_eq!(Check::parse("L3").unwrap().len(), 2);
     }
 

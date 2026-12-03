@@ -103,9 +103,22 @@ pub fn run(input: &Input, checks: &[Check]) -> Report {
 /// Run checks with the explicit registration-space identifier (VAL-03).
 #[must_use]
 pub fn run_with_space(input: &Input, checks: &[Check], space: Option<&str>) -> Report {
+    run_with_fetch(input, checks, space, None)
+}
+
+/// Optional source of missing artifacts. Receives only a SHA-256 hex digest and the remaining byte limit.
+pub type Fetch<'a> = &'a mut dyn FnMut(&str, u64) -> Option<Vec<u8>>;
+
+#[must_use]
+pub fn run_with_fetch(
+    input: &Input,
+    checks: &[Check],
+    space: Option<&str>,
+    fetch: Option<Fetch<'_>>,
+) -> Report {
     let mut report = match input {
         Input::Package(p) => return run_package(p, checks).report,
-        Input::Repository(p) => crate::repository::check(p, checks),
+        Input::Repository(p) => crate::repository::check_with_fetch(p, checks, fetch),
         Input::Registry(p) => crate::registry::check_with_space(p, space),
         Input::Records {
             registry,

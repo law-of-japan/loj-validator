@@ -98,7 +98,7 @@ fn failures_incomplete_and_reserved_checks() {
     ]);
     assert_eq!(code, 3);
     assert_eq!(r["results"][0]["result"], "incomplete");
-    for reserved in ["--check=L3/sourceMatch", "--category=unknown"] {
+    for reserved in ["--check=L3/unknown", "--category=unknown"] {
         let (code, _) = run(&["check", PKG, reserved]);
         assert_eq!(code, 2, "{reserved}");
     }
@@ -389,4 +389,37 @@ fn an_unlisted_version_combination_is_incomplete() {
         .unwrap()
         .iter()
         .all(|d| d["rule"] == "CORE-05" && d["class"] == "undetermined"));
+}
+
+#[test]
+fn explicit_source_match_offline_and_invalid_origins() {
+    let repo = "vendor/loj-spec/conformance/loj-collation/v1alpha1/valid/coll-018/repo";
+    let (code, r) = json(&[
+        "check",
+        repo,
+        "--category=sourceMatch",
+        "--record=8ab2m4d9cd",
+        "--artifact-base=https://example.invalid/store",
+    ]);
+    assert_eq!(code, 0, "{r}");
+    assert_eq!(r["sourceMatch"]["networkUsed"], false);
+    assert_eq!(r["sourceMatch"]["matched"], 3);
+    for base in [
+        "http://example.invalid",
+        "https://",
+        "https://user@example.invalid",
+        "https://example.invalid/?a",
+    ] {
+        assert_eq!(
+            json(&[
+                "check",
+                repo,
+                "--check=L3/sourceMatch",
+                "--artifact-base",
+                base
+            ])
+            .0,
+            2
+        );
+    }
 }

@@ -70,16 +70,16 @@ v1alpha1の正式適合データはライセンス・commit・SHA-256一覧と�
 
 ## 次期仕様の使い方
 
-固定仕様は `08be65d3149579dc759adcec4cdea94bf5794782`、対応済みの版の規範適合ケースは809件です。
+固定仕様は `08be65d3149579dc759adcec4cdea94bf5794782`、対応済みの版の規範適合ケースは830件です。
 版パッケージは`loj/v1alpha2`・`loj/v1alpha3`と草案の`loj/v1alpha4`を読みます。`loj/v1alpha3`は、号の表示番号に
 「第一」のような順位表示（「第」と漢数字一成分）を認めます（DISP-01）。本文と別表で`role=header`を持つ行を扱い、別表の表と行をL2で参照できます。リンク先の`lojxref:`は予約され、L1の違反になります（REF-08）。
 登録台帳のRecordは`loj-registry/v1alpha1`と`loj-registry/v1alpha2`を読み、Recordごとに宣言した版で検査します。
 `loj-registry/v1alpha2`では、名称（`names`）をREG-06で検査し、名称を参照の解決に使いません。
-字体注記は`loj-glyphs/v1alpha1`と`loj-glyphs/v1alpha2`を読み、ファイルごとに宣言した版で検査します。
+字体注記は`loj-glyphs/v1alpha1`・`loj-glyphs/v1alpha2`と草案の`loj-glyphs/v1alpha3`を読み、ファイルごとに宣言した版で検査します。
 `loj-glyphs/v1alpha2`では、Unicode 15.1のUnihanでIRG出典がK0だけの互換漢字を`selected`とした注記を、
 L3根拠のGLYPH-06の違反にします。
 
-一緒に読むファイルの版は、仕様の対応表（CORE-05、組1〜6）の組に当たらなければなりません。
+一緒に読むファイルの版は、仕様の対応表（CORE-05、組1〜6、草案の組11・13）の組に当たらなければなりません。
 当たらないときは、その検査を不合格にせず未完了（終了コード3）にし、CORE-05の診断を一つ出します。
 法令リポジトリのL3と再構築報告の検査は、履歴・版パッケージ・字体注記・再構築報告の版で判断します。
 たとえば、再構築報告を持つリポジトリで`loj/v1alpha3`の版パッケージを読むと未完了になります。
@@ -114,7 +114,21 @@ L3の区分は `historyStructure`・`evidence`、L4は `relationResolution`・`r
 `--category clauseReference` でも選べます。既定と `--level L4` だけの区分は従来どおりです。
 `clauseReferences` に印ごとの位置、リンク先、結果、Record、候補版を返します。ディレクトリ入力では記録版を特定できないため `snapshots` は空です。
 版を省略した場合は施行日と基礎状態から候補を求めます。期間中の消失や削除条は警告、未取得や候補の結果の分岐は未完了です。
-`sourceMatch` は予約済みです。
+
+### 原典照合（草案の組13）
+
+`loj-validator check REPO --check L3/sourceMatch --format json` で明示的に選びます。`--category sourceMatch` も使えます。
+`loj-history/v1alpha2` の各版について、`loj/v1alpha4` の本文と `versions/<revision_id>/collation.yaml`（`loj-collation/v1alpha1`）を照合します。
+字体注記は `loj-glyphs/v1alpha3` を使います。本文があるのに照合記録がない場合は未完了です。
+
+資料は既定でリポジトリ内の `artifacts/<SHA-256の小文字16進64桁>.bin` だけを読みます。
+`--artifact-base https://example.org/store` を付けた場合に限り、手元にない資料を `curl` で指定先の `<小文字16進64桁>.bin` から取得します。
+入力中のURL、リダイレクト、curl設定ファイル、環境変数によるプロキシ設定は使いません。HTTPの2xx以外は取得失敗とします。1ファイル16 MiB、版パッケージ・照合記録・字体注記・資料の合計128 MiBまでです。
+取得失敗やハッシュ不一致は未完了（終了コード3）です。ハッシュの一致は資料の真正性を証明しません。
+
+`sourceMatch.nodes` は版とノードごとの結果、`matched` は翻字と一致した数、`confirmed` は人の確認だけの数、`networkUsed` は外部取得の有無です。
+比較はCRLFだけをLFと同じとみなします。確定した不一致は違反（終了コード1）で、診断の `difference` に位置、両側の文字列、差の種類、出典を返します。
+
 
 `--registration-space`は登録台帳の登録空間を明示する任意の入力で、書式は `[a-z][a-z0-9-]*`、既定値はありません。
 `space.yaml`から推定しません。未入力でもspaceを省略したRecordRefは同じ台帳で解決しますが、

@@ -16,7 +16,6 @@ impl ReadBudget {
     }
 
     /// Bytes of the total that are still unread.
-    #[cfg(test)]
     pub(crate) fn remaining(&self) -> usize {
         self.remaining
     }

@@ -26,7 +26,19 @@ resolve each mark through the registry, explicit revision or maximal active
 ancestors at the source date, then the target L1 tree. Later losses before
 the next source revision only warn. Directory inputs have no known snapshots.
 All packages in this check share one 128 MiB read budget.
-Bare L4 keeps its published categories. L3/sourceMatch remains reserved.
+Bare L4 keeps its published categories. Bare L3 also keeps its published categories.
+
+Explicit L3/sourceMatch (row 13) checks COLL-01 and SRCM-01. Node text comes
+from the L1 tree and excludes children. Only CRLF folds to LF. Differences
+strip the longest common prefix and then suffix in code points. Reports
+group nodes by revision and count matches and human confirmations separately.
+TYPE-03 binds each digest to its own Source before any read. The local store
+is artifacts/<hex>.bin. Only --artifact-base enables an HTTPS fallback via
+curl with a caller-supplied directory, no redirects, no metadata URLs, and a
+20 second timeout per request. Only HTTP 2xx bodies are accepted. The curl
+process inherits only PATH and SystemRoot. Packages, notes, collation and artifact bytes
+share 128 MiB with 16 MiB per file. Registry and history loading retain their
+separate limits. The check never claims authenticity or transcription independence.
 
 ### Dependencies across checks
 
@@ -246,6 +258,8 @@ or nothing passed.
 | loj-history/v1alpha1 | 68 | 68 | 0 |
 | loj-glyphs/v1alpha1 | 34 | 34 | 0 |
 | loj-glyphs/v1alpha2 | 5 | 5 | 0 |
+| loj-glyphs/v1alpha3 | 3 | 3 | 0 |
+| loj-collation/v1alpha1 | 18 | 18 | 0 |
 | loj-registry/v1alpha1 | 16 | 16 | 0 |
 | loj-registry/v1alpha2 | 30 | 30 | 0 |
 | loj-rebuild/v1alpha1 | 7 | 7 | 0 |
@@ -311,7 +325,7 @@ version, regenerate it from that version's Unihan archive and update the recorde
 
 ### Version combinations (CORE-05)
 
-`common/combination.rs` holds the six rows of the table in `spec/README.md`. A check
+`common/combination.rs` supports rows 1–6, 11 and 13 of the table in `spec/README.md`. A check
 is run only when the versions of the files it reads fit one row; otherwise it is
 unprocessable (VAL-04): `incomplete`, with one `CORE-05` diagnostic of class
 `undetermined` (rule of `common/v1alpha1`), and no other finding of that check. A
@@ -320,7 +334,7 @@ kind with no file fits any row, and a `loj-rebuild` version fits only rows 1, 2 
 are left out; their own checks report them as unprocessable.
 
 - A law repository's versions are those of `history.yaml`, every version package
-  with text, every `glyphs.yaml` and `rebuild.yaml`. L3 (both categories) and the
+  with text, every `glyphs.yaml` and `rebuild.yaml`. L3 and the
   rebuild check read the repository as a whole and follow its combination; findings
   made while loading the packages (HIST-02) are dropped with them. L0 and L1 read
   one package each and are always run. So a repository with a rebuild report and
@@ -339,7 +353,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 809 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 830 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are

@@ -1678,3 +1678,121 @@ fn clause_offsets_use_projected_characters_and_diagnostics_use_original_bytes() 
     assert_eq!(pkg.report.node_references[0]["from"]["offset"], 3);
     assert!(pkg.report.clause_references.is_empty());
 }
+
+#[test]
+fn source_match_fetches_only_missing_artifacts_and_never_fails_on_bad_bytes() {
+    let base = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../vendor/loj-spec/conformance/loj-collation/v1alpha1/valid");
+    let input = Input::Repository(base.join("coll-006/repo"));
+    let checks = [Check::SOURCE_MATCH];
+    let offline = run_with_space(&input, &checks, None);
+    assert_eq!(offline.exit_code(), 3);
+    assert_eq!(offline.to_json()["sourceMatch"]["networkUsed"], false);
+    for expected in ["unavailable", "digestMismatch", "match"] {
+        let mut calls = 0;
+        let mut fetch = |hex: &str, limit: u64| {
+            calls += 1;
+            assert_eq!(limit, 16 * 1024 * 1024);
+            assert_eq!(
+                hex,
+                "b17a459e5a7d076b7ebe3a2c383737e4bf5c9b53fe7de6b756a8c1025b0d3929"
+            );
+            match expected {
+                "match" => Some(
+                    std::fs::read(base.join(format!("coll-018/repo/artifacts/{hex}.bin"))).unwrap(),
+                ),
+                "digestMismatch" => Some(vec![0]),
+                _ => None,
+            }
+        };
+        let r = law_semantic::checks::run_with_fetch(&input, &checks, None, Some(&mut fetch));
+        assert_eq!(calls, 1);
+        let m = &r.to_json()["sourceMatch"];
+        assert_eq!(m["networkUsed"], true);
+        assert_eq!(
+            r.exit_code(),
+            if expected == "match" { 0 } else { 3 },
+            "{m}"
+        );
+        assert!(!r.diagnostics.iter().any(|d| d.class == Class::Error));
+        if expected != "match" {
+            assert_eq!(m["nodes"][2]["reason"], expected);
+        }
+    }
+}
+
+#[test]
+fn collation_structure_and_unknown_versions_are_distinct() {
+    let dir = Scratch::new();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../vendor/loj-spec/conformance/loj-collation/v1alpha1/valid/coll-018/repo");
+    let file = "versions/6w3k9q2p/collation.yaml";
+    for name in [
+        "history.yaml",
+        "versions/6w3k9q2p/law.yaml",
+        "versions/6w3k9q2p/main.md",
+    ] {
+        dir.write(name, std::fs::read(root.join(name)).unwrap());
+    }
+    let original: Value = serde_json::from_slice(&std::fs::read(root.join(file)).unwrap()).unwrap();
+    let check = |doc: Value| {
+        dir.write(file, doc.to_string());
+        run_with_space(
+            &Input::Repository(dir.0.clone()),
+            &[Check::SOURCE_MATCH],
+            None,
+        )
+    };
+    for bad in ["missing", "duplicate", "shape", "source"] {
+        let mut doc = original.clone();
+        match bad {
+            "missing" => doc["entries"][0]["nodes"][0] = json!("nonexistent"),
+            "duplicate" => doc["entries"][1]["nodes"] = doc["entries"][0]["nodes"].clone(),
+            "shape" => doc["entries"][0]["nodes"] = json!([]),
+            _ => doc["entries"][0]["evidence"][0]["source"] = json!("second"),
+        }
+        assert_eq!(check(doc).exit_code(), 1, "{bad}");
+    }
+    assert_eq!(
+        check(json!({"schemaVersion":"loj-collation/v999"})).exit_code(),
+        3
+    );
+}
+
+#[test]
+fn unsupported_glyph_alone_is_uncertain_but_a_separate_difference_fails() {
+    let dir = Scratch::new();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../vendor/loj-spec/conformance/loj-collation/v1alpha1/valid/coll-014/repo");
+    let file = "versions/6w3k9q2p/collation.yaml";
+    for name in [
+        "history.yaml",
+        "versions/6w3k9q2p/law.yaml",
+        "versions/6w3k9q2p/main.md",
+        "artifacts/96e689146a7c03975181cf1adf4097d1d2e6e68d154ffd498c0193a32097218d.bin",
+    ] {
+        dir.write(name, std::fs::read(root.join(name)).unwrap());
+    }
+    let mut doc: Value = serde_json::from_slice(&std::fs::read(root.join(file)).unwrap()).unwrap();
+    for (text, code) in [("字\n", 3), ("字甲\n", 1)] {
+        doc["entries"][2]["transcription"]["text"] = json!(text);
+        dir.write(file, doc.to_string());
+        let r = run_with_space(
+            &Input::Repository(dir.0.clone()),
+            &[Check::SOURCE_MATCH],
+            None,
+        );
+        assert_eq!(r.exit_code(), code, "{:?}", r.diagnostics);
+        if code == 3 {
+            assert_eq!(
+                r.to_json()["sourceMatch"]["nodes"][2]["reason"],
+                "unsupportedGlyph"
+            );
+        } else {
+            assert_eq!(
+                r.diagnostics[0].to_json()["difference"]["transcription"],
+                "甲"
+            );
+        }
+    }
+}

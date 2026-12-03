@@ -87,6 +87,14 @@ impl DocumentPaths {
         self.resolve_checked(name, safe)
     }
 
+    pub(crate) fn artifact(&mut self, hex: &str) -> Result<PathBuf, Refused> {
+        let safe = hex.len() == 64
+            && hex
+                .bytes()
+                .all(|b| b.is_ascii_digit() || b"abcdef".contains(&b));
+        self.resolve_checked(&format!("artifacts/{hex}.bin"), safe)
+    }
+
     fn resolve_checked(&mut self, name: &str, safe: bool) -> Result<PathBuf, Refused> {
         if !safe || !self.seen.insert(name.to_ascii_lowercase()) {
             return Err(refused("Forbidden or duplicate path"));

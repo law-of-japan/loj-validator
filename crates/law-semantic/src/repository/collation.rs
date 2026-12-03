@@ -1,0 +1,575 @@
+//! COLL-01 and SRCM-01. Compare only the text of the current node.
+use super::{
+    glyphs,
+    history::{self, list},
+    json, Check, Class, Findings, HashMap, HashSet, Loaded, Path, Value, EVIDENCE, HISTORY_V2, SM,
+};
+use crate::common::{documents::DocumentPaths, Diagnostic, MAX_FILE_BYTES};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+
+pub(super) const COMMON: &str = "common/v1alpha3";
+const COLL: &str = "loj-collation/v1alpha1";
+
+fn bound(h: &Value, e: &Value) -> bool {
+    list(&h["sources"]).iter().any(|s| {
+        s["id"] == e["source"]
+            && list(&e["artifacts"])
+                .iter()
+                .all(|digest| list(&s["artifacts"]).iter().any(|a| a["digest"] == *digest))
+    })
+}
+
+pub(super) fn bindings(h: &Value, evidence: &Value, c: Check, file: &str, f: &mut Findings) {
+    for e in list(evidence) {
+        if !bound(h, e) {
+            f.error(
+                c,
+                "TYPE-03",
+                COMMON,
+                "Evidence must reference artifacts of its own Source",
+                file,
+                "",
+            );
+        }
+    }
+}
+
+pub(super) fn validate_sources(h: &Value, f: &mut Findings) {
+    for s in list(&h["sources"]) {
+        let mut seen = HashSet::new();
+        for a in list(&s["artifacts"]) {
+            if !seen.insert(&a["digest"]) {
+                f.error(
+                    EVIDENCE,
+                    "TYPE-02",
+                    COMMON,
+                    "Duplicate digest within Source",
+                    "history.yaml",
+                    "/sources",
+                );
+            }
+        }
+    }
+    let mut refs = Vec::new();
+    history::evidence_refs(h, String::new(), &mut refs);
+    for (p, _) in refs {
+        if let Some(e) = h.pointer(&p) {
+            if e.get("artifacts").is_some() && !bound(h, e) {
+                f.error(
+                    EVIDENCE,
+                    "TYPE-03",
+                    COMMON,
+                    "Unknown Source artifact",
+                    "history.yaml",
+                    &p,
+                );
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Reason {
+    Unfixed,
+    DigestMismatch,
+    Unavailable,
+    Variance,
+    UnsupportedGlyph,
+    Unverified,
+    Ready,
+}
+impl Reason {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Unfixed => "unfixed",
+            Self::DigestMismatch => "digestMismatch",
+            Self::Unavailable => "unavailable",
+            Self::Variance => "variance",
+            Self::UnsupportedGlyph => "unsupportedGlyph",
+            Self::Unverified => "unverified",
+            Self::Ready => "",
+        }
+    }
+}
+
+struct Store<'a> {
+    paths: DocumentPaths,
+    cache: HashMap<String, Reason>,
+    budget: crate::common::budget::ReadBudget,
+    fetch: Option<crate::checks::Fetch<'a>>,
+    used: bool,
+}
+impl Store<'_> {
+    fn verify(&mut self, digest: &str) -> Reason {
+        if let Some(r) = self.cache.get(digest) {
+            return *r;
+        }
+        let Some(hex) = digest.strip_prefix("sha256:").filter(|s| {
+            s.len() == 64
+                && s.bytes()
+                    .all(|b| b.is_ascii_digit() || b"abcdef".contains(&b))
+        }) else {
+            return Reason::Unfixed;
+        };
+        let limit = (self.budget.remaining() as u64).min(MAX_FILE_BYTES);
+        let bytes = match self.paths.artifact(hex) {
+            Ok(path) => self.budget.read_file(&path).ok().flatten(),
+            Err(e) if e.io && limit > 0 => self.fetch.as_mut().and_then(|fetch| {
+                self.used = true;
+                let bytes = fetch(hex, limit)?;
+                let (data, exceeded) = self.budget.read(bytes.as_slice()).ok()?;
+                (!exceeded).then_some(data)
+            }),
+            _ => None,
+        };
+        let result = match bytes {
+            Some(bytes) if bytes.len() as u64 <= limit => {
+                if format!("{:x}", Sha256::digest(&bytes)) == hex {
+                    Reason::Ready
+                } else {
+                    Reason::DigestMismatch
+                }
+            }
+            _ => Reason::Unavailable,
+        };
+        self.cache.insert(digest.into(), result);
+        result
+    }
+    fn evidence(&mut self, h: &Value, values: &Value) -> Reason {
+        let mut reason = Reason::Ready;
+        if list(values).is_empty() {
+            return Reason::Unfixed;
+        }
+        for e in list(values) {
+            if crate::cancellation::checkpoint() {
+                return Reason::Unavailable;
+            }
+            if list(&e["artifacts"]).is_empty() || !bound(h, e) {
+                return Reason::Unfixed;
+            }
+            for d in list(&e["artifacts"]) {
+                if crate::cancellation::checkpoint() {
+                    return Reason::Unavailable;
+                }
+                reason = reason.min(self.verify(d.as_str().unwrap_or_default()));
+            }
+        }
+        reason
+    }
+}
+
+fn difference(a: &[char], b: &[char]) -> Option<Value> {
+    let start = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    if start == a.len() && start == b.len() {
+        return None;
+    }
+    let tail = a[start..]
+        .iter()
+        .rev()
+        .zip(b[start..].iter().rev())
+        .take_while(|(x, y)| x == y)
+        .count();
+    let left = &a[start..a.len() - tail];
+    let right = &b[start..b.len() - tail];
+    let both = || left.iter().chain(right).copied();
+    let kind = if both().any(glyphs::selector) {
+        "variationSelector"
+    } else if both().any(glyphs::compat) {
+        "compatibility"
+    } else if left.is_empty() {
+        "insertion"
+    } else if right.is_empty() {
+        "deletion"
+    } else {
+        "replacement"
+    };
+    Some(
+        json!({"offset":start,"length":left.len(),"recorded":left.iter().collect::<String>(),"transcription":right.iter().collect::<String>(),"kind":kind}),
+    )
+}
+
+struct Comparison<'a> {
+    history: &'a Value,
+    rev: &'a Value,
+    notes: &'a [Value],
+    kinds: &'a glyphs::SourceKinds,
+    file: &'a str,
+}
+impl Comparison<'_> {
+    fn compare(
+        &self,
+        id: &str,
+        own: &str,
+        display: &str,
+        entry: &Value,
+        store: &mut Store,
+        f: &mut Findings,
+    ) -> (&'static str, &'static str) {
+        let mut reason = store.evidence(self.history, &entry["evidence"]);
+        for v in list(&self.rev["text"]["variances"]) {
+            if v.get("resolvedBy").is_none()
+                && v["scope"]["nodes"]
+                    .as_array()
+                    .is_none_or(|nodes| nodes.iter().any(|n| n == id))
+            {
+                reason = reason.min(Reason::Variance);
+            }
+        }
+        if reason != Reason::Ready {
+            return ("undetermined", reason.name());
+        }
+        let mut mismatch = false;
+        let transcription = entry.get("transcription");
+        for (field, raw) in [("display", display), ("text", own)] {
+            let a: Vec<_> = raw.replace("\r\n", "\n").chars().collect();
+            let mut b: Vec<_> = transcription
+                .and_then(|t| t[field].as_str())
+                .unwrap_or_default()
+                .replace("\r\n", "\n")
+                .chars()
+                .collect();
+            // GLYPH-04 addresses original code points, before CRLF folding.
+            let mut offset = 0;
+            let mut chars = raw.chars().enumerate().peekable();
+            while let Some((original, ch)) = chars.next() {
+                if ch == '\r' && chars.peek().is_some_and(|(_, c)| *c == '\n') {
+                    chars.next();
+                }
+                if ch == '〓' || b.get(offset) == Some(&'〓') {
+                    let note = self.notes.iter().find(|n| {
+                        n["node"] == id
+                            && (n["field"] == "display") == (field == "display")
+                            && n["offset"] == original
+                            && n["recorded"] == ch.to_string()
+                    });
+                    if ch == '〓' && note.is_none() {
+                        reason = reason.min(Reason::UnsupportedGlyph);
+                        // The placeholder itself cannot establish a mismatch.
+                        // Keep comparing the rest of this field and the other field.
+                        if let Some(other) = b.get_mut(offset) {
+                            *other = ch;
+                        }
+                    }
+                    if let Some(n) = note.filter(|n| {
+                        ch != '〓' && n["kind"] == "illegible" && n["basis"] == "otherSource"
+                    }) {
+                        let support = if glyphs::other_source_evidence(n, self.kinds) {
+                            store.evidence(self.history, &n["evidence"])
+                        } else {
+                            Reason::Unfixed
+                        };
+                        reason = reason.min(support);
+                        b[offset] = ch;
+                    }
+                }
+                offset += 1;
+            }
+            if transcription.is_some() {
+                if let Some(mut diff) = difference(&a, &b) {
+                    mismatch = true;
+                    diff["node"] = json!(id);
+                    diff["field"] = json!(field);
+                    diff["revision"] = self.rev["id"].clone();
+                    diff["evidence"] = entry["evidence"].clone();
+                    let mut d = Diagnostic::error(
+                        "SRCM-01",
+                        COMMON,
+                        format!("Transcription differs at {id} {field}"),
+                    )
+                    .at(self.file, None);
+                    d.difference = Some(diff);
+                    f.push(SM, d);
+                }
+            }
+        }
+        if mismatch {
+            return ("mismatch", "");
+        }
+        if transcription.is_none() && entry["verification"]["state"] != "confirmed" {
+            reason = reason.min(Reason::Unverified);
+        }
+        if reason != Reason::Ready {
+            ("undetermined", reason.name())
+        } else if transcription.is_none() {
+            ("confirmed", "")
+        } else {
+            ("match", "")
+        }
+    }
+}
+
+// A missing optional file has different semantics from a refused or unreadable one.
+fn optional(repo: &Path, store: &mut Store, file: &str, f: &mut Findings) -> Option<Value> {
+    let path = match store.paths.resolve_yaml(file) {
+        Ok(p) => p,
+        Err(e) if e.io && matches!(repo.join(file).try_exists(), Ok(false)) => return None,
+        Err(e) => {
+            f.note(
+                SM,
+                Class::Undetermined,
+                "SRCM-01",
+                COMMON,
+                e.message,
+                file,
+                "",
+            );
+            return None;
+        }
+    };
+    let Ok(Some(bytes)) = store.budget.read_file(&path) else {
+        f.note(
+            SM,
+            Class::Undetermined,
+            "SRCM-01",
+            COMMON,
+            "Cannot read input within budget",
+            file,
+            "",
+        );
+        return None;
+    };
+    match crate::common::parse_yaml_bytes(bytes) {
+        Loaded::Ok(v, _) => Some(v),
+        Loaded::Invalid(msg) if file.ends_with("/collation.yaml") => {
+            f.error(SM, "COLL-01", COLL, msg, file, "");
+            None
+        }
+        _ => {
+            f.note(
+                SM,
+                Class::Undetermined,
+                "SRCM-01",
+                COMMON,
+                "Cannot read input",
+                file,
+                "",
+            );
+            None
+        }
+    }
+}
+
+fn entries<'a>(
+    doc: &'a Value,
+    h: &Value,
+    texts: Option<&glyphs::Texts>,
+    file: &str,
+    f: &mut Findings,
+) -> HashMap<&'a str, &'a Value> {
+    let mut entries = HashMap::new();
+    if doc["schemaVersion"] != COLL {
+        f.note(
+            SM,
+            Class::Undetermined,
+            "VAL-04",
+            COMMON,
+            "Unknown collation version",
+            file,
+            "/schemaVersion",
+        );
+        return entries;
+    }
+    static V: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+    let schema = V.get_or_init(|| {
+        crate::common::validator(
+            include_str!(
+                "../../../../vendor/loj-spec/schemas/loj-collation/v1alpha1/collation.schema.json"
+            ),
+            &[history::TYPES_V3],
+        )
+    });
+    f.schema(schema, doc, file, |p, i| {
+        if i.contains("/evidence/") {
+            (SM, "TYPE-03", COMMON)
+        } else if let Some((_, rule)) = crate::common::findings::common_type_rule(p) {
+            (SM, rule, COMMON)
+        } else {
+            (SM, "COLL-01", COLL)
+        }
+    });
+    if !schema.is_valid(doc) {
+        return entries;
+    }
+    for (i, entry) in list(&doc["entries"]).iter().enumerate() {
+        bindings(h, &entry["evidence"], SM, file, f);
+        for id in list(&entry["nodes"]).iter().filter_map(Value::as_str) {
+            if entries.insert(id, entry).is_some() || texts.is_some_and(|t| !t.contains(id)) {
+                f.error(
+                    SM,
+                    "COLL-01",
+                    COLL,
+                    format!("Repeated or unknown node {id}"),
+                    file,
+                    &format!("/entries/{i}/nodes"),
+                );
+            }
+        }
+    }
+    entries
+}
+
+pub(super) fn check(
+    repo: &Path,
+    h: &Value,
+    asts: &HashMap<String, Option<Value>>,
+    fetch: Option<crate::checks::Fetch<'_>>,
+    budget: crate::common::budget::ReadBudget,
+    f: &mut Findings,
+) -> Value {
+    let mut nodes = Vec::new();
+    let mut matched = 0;
+    let mut confirmed = 0;
+    let Ok(paths) = DocumentPaths::new(&repo.join("history.yaml")) else {
+        f.incomplete.insert(SM);
+        return json!({"nodes":[],"matched":0,"confirmed":0,"networkUsed":false});
+    };
+    let mut store = Store {
+        paths,
+        cache: HashMap::new(),
+        budget,
+        fetch,
+        used: false,
+    };
+    let kinds = glyphs::source_kinds(&h["sources"]);
+    let mut seen = HashSet::new();
+    if !h["revisions"].is_array() {
+        f.incomplete.insert(SM);
+    }
+    for rev in list(&h["revisions"]) {
+        if crate::cancellation::checkpoint() {
+            break;
+        }
+        if rev["text"]["status"] == "absent" {
+            continue;
+        }
+        let Some(id) = rev["id"]
+            .as_str()
+            .filter(|s| history::valid_revision_id(s) && seen.insert(*s))
+        else {
+            f.incomplete.insert(SM);
+            continue;
+        };
+        let file = format!("versions/{id}/collation.yaml");
+        let notes_path = format!("versions/{id}/glyphs.yaml");
+        let texts = asts
+            .get(id)
+            .and_then(Option::as_ref)
+            .map(glyphs::Texts::from_ast);
+        let doc = optional(repo, &mut store, &file, f);
+        let mut entries = HashMap::new();
+        if let Some(d) = &doc {
+            if h["schemaVersion"] != HISTORY_V2 {
+                f.note(
+                    SM,
+                    Class::Undetermined,
+                    "CORE-05",
+                    COMMON,
+                    "Collation requires combination 13",
+                    &file,
+                    "",
+                );
+            } else {
+                entries = self::entries(d, h, texts.as_ref(), &file, f);
+            }
+        }
+        let Some(texts) = texts else {
+            f.note(
+                SM,
+                Class::Undetermined,
+                "SRCM-01",
+                COMMON,
+                format!("No L1 tree for revision {id}"),
+                &file,
+                "",
+            );
+            continue;
+        };
+        let before = f.items.len();
+        let glyphs = optional(repo, &mut store, &notes_path, f);
+        let notes = match glyphs.as_ref() {
+            None if f.items.len() == before => &[][..],
+            None => continue,
+            Some(d)
+                if d["revision"] == id
+                    && glyphs::version(d)
+                        .and_then(glyphs::validator)
+                        .is_some_and(|v| v.is_valid(d)) =>
+            {
+                list(&d["notes"])
+            }
+            Some(_) => {
+                f.note(
+                    SM,
+                    Class::Undetermined,
+                    "SRCM-01",
+                    COMMON,
+                    "Unusable glyph notes",
+                    &notes_path,
+                    "",
+                );
+                continue;
+            }
+        };
+        let comparison = Comparison {
+            history: h,
+            rev,
+            notes,
+            kinds: &kinds,
+            file: &file,
+        };
+        for (node, (text, display, _)) in texts.nodes.into_iter().collect::<BTreeMap<_, _>>() {
+            if crate::cancellation::checkpoint() {
+                break;
+            }
+            if text.is_empty() && display.is_empty() {
+                continue;
+            }
+            f.applicable.insert(SM);
+            let (result, reason) = match entries.get(node.as_str()) {
+                Some(e) => comparison.compare(&node, &text, &display, e, &mut store, f),
+                None => ("undetermined", "missingEntry"),
+            };
+            let mut item = json!({"revision":id,"node":node,"result":result});
+            match result {
+                "match" => matched += 1,
+                "confirmed" => confirmed += 1,
+                "undetermined" => {
+                    item["reason"] = json!(reason);
+                    f.note(
+                        SM,
+                        Class::Undetermined,
+                        "SRCM-01",
+                        COMMON,
+                        format!("{id} {node}: {reason}"),
+                        &file,
+                        "",
+                    );
+                }
+                _ => {}
+            }
+            nodes.push(item);
+        }
+    }
+    json!({"nodes":nodes,"matched":matched,"confirmed":confirmed,"networkUsed":store.used})
+}
+
+#[test]
+fn differences_use_code_points_and_preserve_lone_cr() {
+    let diff = |a: &str, b: &str| {
+        difference(
+            &a.chars().collect::<Vec<_>>(),
+            &b.chars().collect::<Vec<_>>(),
+        )
+    };
+    assert_eq!(
+        diff("😀\r字", "😀字"),
+        Some(json!({"kind":"deletion","offset":1,"length":1,"recorded":"\r","transcription":""}))
+    );
+    assert_eq!(diff("aa", "aaa").unwrap()["kind"], "insertion");
+    assert_eq!(
+        diff("神", "神\u{e0100}").unwrap()["kind"],
+        "variationSelector"
+    );
+    assert!(diff("合", "合").is_none());
+}
