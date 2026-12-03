@@ -64,13 +64,22 @@ struct Actual {
     positions: Vec<Value>,
 }
 
-fn run(case: &Value, checks: &[Check]) -> Actual {
+fn run(case: &Value, checks: &[Check], suite: &str) -> Actual {
     let root = root();
     let input = &case["input"];
     match input["kind"].as_str().unwrap() {
         "package" => {
-            let r =
-                law_semantic::v1alpha2::check(&root.join(input["path"].as_str().unwrap()), checks);
+            use law_semantic::v1alpha2::{check_with_fallback, Version};
+            let fallback = match suite {
+                "loj/v1alpha3" => Version::V1alpha3,
+                "loj/v1alpha2" => Version::V1alpha2,
+                _ => panic!("unsupported package suite: {suite}"),
+            };
+            let r = check_with_fallback(
+                &root.join(input["path"].as_str().unwrap()),
+                checks,
+                fallback,
+            );
             Actual {
                 report: r.report,
                 ast: r.ast,
@@ -496,7 +505,7 @@ fn suite_kinds(name: &str, kinds: &[&str]) {
         }
         let expected = read_json(&root.join(case["expected"].as_str().unwrap()));
         let checks = selected(case, &expected);
-        let actual = run(case, &checks);
+        let actual = run(case, &checks, index["suite"].as_str().unwrap());
         let mut problems = problems(case, &expected, &actual);
         if !report_schema.is_valid(&actual.report.to_json()) {
             problems.push("report does not match report.schema.json".into());

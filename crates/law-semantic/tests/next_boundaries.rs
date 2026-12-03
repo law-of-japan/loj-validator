@@ -874,6 +874,109 @@ fn l2_body(body: &str) -> String {
 }
 
 #[test]
+fn reserved_links_are_l1_only_and_do_not_change_v2() {
+    let dir = Scratch::new();
+    let body = l2_body("[x](LoJxReF:abc) and [y](lojxref:) and [z](loj:abc)");
+    let old = package(&dir, &body);
+    assert_eq!(old.report.result(Check::L1), Some(ResultValue::Pass));
+    let current = package_version(&dir, "loj/v1alpha3", &body);
+    assert_eq!(rules(&current), ["REF-08", "REF-08"]);
+    let l2 = law_semantic::v1alpha2::check(&dir.0, &[Check::L2]);
+    assert_eq!(
+        l2.report.result(Check::L2),
+        Some(ResultValue::NotApplicable)
+    );
+    assert!(l2.ast.is_none());
+    let examples = l2_body("![a](lojxref:img) and `[b](lojxref:code)` and [c](lojxref2:x)");
+    assert!(rules(&package_version(&dir, "loj/v1alpha3", &examples)).is_empty());
+}
+
+#[test]
+fn scope_labels_require_more_than_existing_nodes() {
+    let dir = fixture("conformance/v1alpha3/invalid/pkg-284/repo");
+    let source = std::fs::read_to_string(dir.0.join("history.yaml")).unwrap();
+    for (text, nodes, expected) in [
+        ("第三条第二項", "1", Class::Error),
+        ("成人の日の項", "1", Class::Undetermined),
+        (
+            "第一条及び第二条",
+            "1\", \"20990101-act-1/main/article/2:3",
+            Class::Undetermined,
+        ),
+    ] {
+        dir.write(
+            "history.yaml",
+            source
+                .replace("第二條及ヒ第三條", text)
+                .replace("main/article/1\"", &format!("main/article/{nodes}\"")),
+        );
+        let report = repository(&dir);
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.rule == "TYPE-07" && d.class == expected),
+            "{:?}",
+            report.diagnostics
+        );
+    }
+}
+
+#[test]
+fn appendix_marker_names_apply_even_when_attributes_are_invalid() {
+    use law_semantic::v1alpha2::{check_with_fallback, Version};
+    let dir = fixture("conformance/v1alpha3/invalid/pkg-279");
+    let first = "# 別表第一\r\n\r\n| 雲 |\r\n| --- |\r\n| 雨雲 |\r\n";
+    dir.write("title.md", first);
+    let check = || check_with_fallback(&dir.0, &[Check::L1], Version::V1alpha2);
+    dir.write("second.md", "<!-- loj:table -->\n");
+    let current = check();
+    assert!(rules(&current).iter().any(|r| r == "DIR-01"));
+    let gfm = current
+        .report
+        .diagnostics
+        .iter()
+        .find(|d| d.rule == "TABLE-01")
+        .unwrap();
+    assert_eq!(gfm.schema_version, "loj/v1alpha3");
+    assert_eq!(gfm.location.as_ref().unwrap()["path"], "title.md");
+    assert_eq!(gfm.location.as_ref().unwrap()["end"], first.len());
+    for marker in ["<!-- loj:foo -->", "<!-- loj:paragraph number=x -->"] {
+        dir.write("second.md", marker);
+        let current = check();
+        assert!(rules(&current).iter().any(|r| r == "HEAD-03"));
+        assert!(!rules(&current).iter().any(|r| r == "TABLE-01"));
+    }
+    dir.write(
+        "second.md",
+        "\x60\x60\x60\n<!-- loj:table -->\n\x60\x60\x60\n",
+    );
+    assert!(rules(&check()).is_empty());
+    dir.write("title.md", format!("\u{feff}{first}"));
+    assert!(rules(&check()).iter().any(|r| r == "BASIC-02"));
+}
+
+#[test]
+fn row_roles_are_versioned_and_checked_per_table() {
+    let dir = Scratch::new();
+    let table = "<!-- loj:table number=1 -->\n<!-- loj:row key=k3v9 role=header -->\n<!-- loj:cell -->\n見出し\n<!-- loj:end-cell -->\n<!-- loj:end-row -->\n<!-- loj:end-table -->";
+    let body = l2_body(&format!(
+        "本文\n{table}\n{}",
+        table.replace("number=1", "number=2")
+    ));
+    assert!(rules(&package(&dir, &body)).iter().any(|r| r == "DIR-01"));
+    let result = package_version(&dir, "loj/v1alpha3", &body);
+    assert!(rules(&result).is_empty());
+    assert!(rules(&package_version(
+        &dir,
+        "loj/v1alpha3",
+        &body.replace("role=header", "role=header role=header")
+    ))
+    .iter()
+    .any(|r| r == "DIR-01"));
+}
+
+#[test]
 fn l2_mark_limit_never_publishes_partial_results() {
     let dir = Scratch::new();
     package_version(&dir, "loj/v1alpha3", &l2_body("本文"));

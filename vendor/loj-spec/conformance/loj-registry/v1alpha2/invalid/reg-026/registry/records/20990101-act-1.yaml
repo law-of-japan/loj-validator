@@ -1,0 +1,28 @@
+schemaVersion: loj-registry/v1alpha2
+id: 20990101-act-1
+label: 架空法律第一号（実在しないサンプル）
+status: active
+identity:
+  evidence: [{source: src-fiction, locator: 本文}]
+  verification: {state: confirmed}
+collection: {state: notCollected}
+sources:
+  - {id: src-fiction, kind: other, title: 架空の原典}
+numbers: []
+externalIds: []
+names:
+  - id: m1
+    kind: commonName
+    value: 祝雲法
+    evidence: []
+    verification: {state: confirmed}
+  - id: m2
+    kind: commonName
+    value: 祝雲法
+    evidence: [{source: src-fiction, locator: 見出し2}]
+    verification: {state: confirmed}
+  - id: m3
+    kind: commonName
+    value: 祝󠄀雲法
+    evidence: [{source: src-fiction, locator: 見出し3}]
+    verification: {state: confirmed}

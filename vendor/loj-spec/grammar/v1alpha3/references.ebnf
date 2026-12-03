@@ -6,7 +6,7 @@ destination = "lojref:", target ;
 target = node_ref, [ "..", node_ref ] ;   (* REF-02: ".." joins the two ends of a range; no ID contains ".." *)
 node_ref = "main", steps
          | "supplement/", key, steps
-         | "appendix/", key
+         | "appendix/", key, [ "/table/", number, [ "/row/", row_key, [ "/cell/", position ] ] ]
          | "enact-statement" | "toc" | "preamble" ;
 steps = { "/", step } ;
 step = group, "/", number

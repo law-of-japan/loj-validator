@@ -1,0 +1,35 @@
+schemaVersion: loj-history/v1alpha1
+record: {id: 20990101-act-1, label: 架空雲保管法}
+sources:
+  - {id: src-fiction, kind: other, title: 架空の資料}
+relations:
+  - id: rel-amend
+    type: amends
+    from: {id: 20990301-act-2, label: 架空の改正法}
+    evidence: [{source: src-fiction, locator: 本則}]
+    verification: {state: unverified, reason: 架空の資料}
+    status: active
+    items:
+      - id: i1
+        scope: {text: 第二條及ヒ第三條, nodes: ["20990101-act-1/main/article/2:3"]}
+        effective: {state: unknown, reason: 架空の資料}
+        evidence: [{source: src-fiction, locator: 本則}]
+        verification: {state: unverified, reason: 架空の資料}
+revisions:
+  - id: c4f7h2k9
+    origin: enactment
+    effective: {state: unknown, reason: 架空の資料}
+    applicability: {state: unsurveyed}
+    text: {status: absent}
+    status: active
+  - id: d5g8j3m6
+    basedOn: c4f7h2k9
+    basis: [{relation: rel-amend, items: [i1]}]
+    effective: {state: unknown, reason: 架空の資料}
+    applicability: {state: unsurveyed}
+    text:
+      status: complete
+      sources: [{source: src-fiction, locator: 本則}]
+      glyphCheck: unverified
+    status: active
+coverage: {state: unconfirmed}

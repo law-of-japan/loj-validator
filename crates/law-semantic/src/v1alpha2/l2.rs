@@ -4,6 +4,26 @@ use crate::common::{Check, Class, Diagnostic, Report, ResultValue};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
+#[test]
+fn appendix_paths_require_complete_steps() {
+    for tail in [
+        "",
+        "/table/1",
+        "/table/1/row/k3v9",
+        "/table/1/row/k3v9/cell/2",
+    ] {
+        assert!(node_ref(&format!("appendix/a{tail}")));
+    }
+    for tail in [
+        "/table",
+        "/row/k3v9",
+        "/table/1/row",
+        "/table/1/row/k3v9/cell/2/extra",
+    ] {
+        assert!(!node_ref(&format!("appendix/a{tail}")));
+    }
+}
+
 fn position(s: &str) -> bool {
     !s.is_empty() && !s.starts_with('0') && s.bytes().all(|b| b.is_ascii_digit())
 }
@@ -18,12 +38,36 @@ fn key(s: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
+fn row_key(arg: &str) -> bool {
+    arg.len() == 4
+        && arg
+            .bytes()
+            .all(|b| b"0123456789abcdefghjkmnpqrstvwxyz".contains(&b))
+}
+
 // grammar/v1alpha3/references.ebnf. Structure is deliberately left to REF-04.
 fn node_ref(s: &str) -> bool {
     let mut parts = s.split('/');
     match parts.next() {
         Some("toc" | "preamble" | "enact-statement") => return parts.next().is_none(),
-        Some("appendix") => return parts.next().is_some_and(key) && parts.next().is_none(),
+        Some("appendix") => {
+            if !parts.next().is_some_and(key) {
+                return false;
+            }
+            for (step, valid) in [
+                ("table", number as fn(&str) -> bool),
+                ("row", row_key),
+                ("cell", position),
+            ] {
+                let Some(actual) = parts.next() else {
+                    return true;
+                };
+                if actual != step || !parts.next().is_some_and(valid) {
+                    return false;
+                }
+            }
+            return parts.next().is_none();
+        }
         Some("supplement") if parts.next().is_some_and(key) => (),
         Some("main") => (),
         _ => return false,
@@ -46,12 +90,7 @@ fn node_ref(s: &str) -> bool {
                     && parts.next().is_some_and(number)
             }
             "cell" => position(arg),
-            "row" => {
-                arg.len() == 4
-                    && arg
-                        .bytes()
-                        .all(|b| b"0123456789abcdefghjkmnpqrstvwxyz".contains(&b))
-            }
+            "row" => row_key(arg),
             _ => false,
         };
         if !valid {

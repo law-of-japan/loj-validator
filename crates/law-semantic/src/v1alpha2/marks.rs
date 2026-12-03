@@ -29,7 +29,11 @@ pub(super) struct Budget {
     bytes: usize,
 }
 
-pub(super) fn scan(source: &str, budget: &mut Budget) -> Result<Vec<Link>, Range<usize>> {
+pub(super) fn scan(
+    source: &str,
+    budget: &mut Budget,
+    mut reserved: impl FnMut(Range<usize>),
+) -> Result<Vec<Link>, Range<usize>> {
     let mut links = Vec::new();
     let mut events = Parser::new(source).into_offset_iter();
     while let Some((event, span)) = events.next() {
@@ -45,9 +49,13 @@ pub(super) fn scan(source: &str, budget: &mut Budget) -> Result<Vec<Link>, Range
         else {
             continue;
         };
-        if !dest_url
-            .get(..7)
-            .is_some_and(|s| s.eq_ignore_ascii_case("lojref:"))
+        let is_reserved = dest_url
+            .get(..8)
+            .is_some_and(|s| s.eq_ignore_ascii_case("lojxref:"));
+        if !is_reserved
+            && !dest_url
+                .get(..7)
+                .is_some_and(|s| s.eq_ignore_ascii_case("lojref:"))
         {
             continue;
         }
@@ -55,6 +63,10 @@ pub(super) fn scan(source: &str, budget: &mut Budget) -> Result<Vec<Link>, Range
         budget.bytes += dest_url.len();
         if budget.count > 20_000 || budget.bytes > 16 * 1024 * 1024 {
             return Err(span);
+        }
+        if is_reserved {
+            reserved(span);
+            continue;
         }
         let inline = link_type == LinkType::Inline;
         let start = span.start + 1;
@@ -136,7 +148,7 @@ mod tests {
             bytes: 16 * 1024 * 1024 - 2 * "lojref:main".len(),
         };
         let source = "[a] [a]\n\n[a]: lojref:main";
-        assert_eq!(scan(source, &mut budget).unwrap().len(), 2);
-        assert_eq!(scan(source, &mut budget).err(), Some(0..3));
+        assert_eq!(scan(source, &mut budget, |_| {}).unwrap().len(), 2);
+        assert_eq!(scan(source, &mut budget, |_| {}).err(), Some(0..3));
     }
 }

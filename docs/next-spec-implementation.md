@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `7edd628199f1ed7ac83245a3b5b9a514daf7dc07`, vendored as
+Target: loj-spec commit `2c47c8d543e8bf254425f187da698677259c7d50`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -11,7 +11,7 @@ Target: loj-spec commit `7edd628199f1ed7ac83245a3b5b9a514daf7dc07`, vendored as
 |---|---|---|
 | `common` | strict bytes, CORE-03 YAML, report, TimePoint arithmetic, schema-error mapping, version combinations | CORE-03, CORE-05, VAL-04, VAL-07, TIME-02/03 |
 | `v1alpha2` | L0, L1 of one `loj/v1alpha2` or `loj/v1alpha3` version package (built on the v1alpha1 pipeline) | BASIC, MAN, MD, HEAD, NUM, DIR, DISP, AST, SRC, ID, REF, PARA, TABLE, PRE, TOC, AMEND |
-| `v1alpha2/{marks,l2}` | Opt-in L2 for one `loj/v1alpha3` package | AST-01, REF-02..07 |
+| `v1alpha2/{marks,l2}` | L1 reserved scheme and opt-in L2 for one `loj/v1alpha3` package | AST-01, REF-02..08 |
 | `repository` | L0/L1 of every version, L3 `historyStructure`, L3 `evidence` | HIST, REV, TIME, TYPE, GLYPH |
 | `registry` | registry check of `loj-registry/v1alpha1` and `v1alpha2` Records; Record resolution | REG, RID |
 | `xref` | L4 `relationResolution`, `relationConsistency`, `timeConsistency`, `displayConsistency` | XREF-01..03, XREF-05/06 |
@@ -234,13 +234,13 @@ or nothing passed.
 | Suite | Normative | Passed | Informative (not counted) |
 |---|---|---|---|
 | loj/v1alpha2 | 232 | 232 | 1 (pkg-026, L2) |
-| loj/v1alpha3 | 27 | 27 | 0 |
+| loj/v1alpha3 | 284 | 284 | 0 |
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
 | loj-glyphs/v1alpha1 | 34 | 34 | 0 |
 | loj-glyphs/v1alpha2 | 5 | 5 | 0 |
 | loj-registry/v1alpha1 | 16 | 16 | 0 |
-| loj-registry/v1alpha2 | 7 | 7 | 0 |
+| loj-registry/v1alpha2 | 30 | 30 | 0 |
 | loj-rebuild/v1alpha1 | 7 | 7 | 0 |
 
 `loj/v1alpha3` shares the `loj/v1alpha2` pipeline. The manifest's `schemaVersion`
@@ -251,6 +251,24 @@ without `第`, and the display and text keep it. Paragraphs and subitems never t
 this form, and each item is checked on its own, so ranked and plain items may be
 mixed. XREF-05 reads the law number of either version.
 
+For unreadable or unsupported declarations, `check_with_fallback` takes the
+diagnostic version from the selected suite. Auto-detection in `check` retains
+the v1alpha2 default. A recognized declaration always overrides the fallback.
+
+In v1alpha3, a table marker makes the entire appendix structured. The builder
+checks each source file for GFM tables after all files in the scope have been
+read. Table and row IDs extend the appendix ID. Rows marked `role=header`
+must form a prefix of each table. Cells have their own text for GLYPH-04 and
+cannot be L2 targets. Appendix offsets concatenate only its own text.
+TYPE-07 checks a single article, range or paragraph label (including 第三条第二項)
+against one node path in v1alpha3. A member of a deleted range, content
+descriptions, unrecognized labels and scopes with multiple IDs are undetermined.
+Each supplied ID is still checked for existence. Scope node diagnostics use
+common/v1alpha2 for a v1alpha3 AST and common/v1alpha1 for a v1alpha2 AST.
+
+REF-08 rejects CommonMark links with a case-insensitive `lojxref:` prefix at
+L1, including references and autolinks. They are never counted as L2 marks.
+
 For `loj/v1alpha3`, CommonMark link events identify marks. Inline marks
 contribute only raw label Markdown to L1 text, including for CHG-02 and
 GLYPH-04. Source fragments retain original byte ranges. L2 counts code
@@ -259,7 +277,7 @@ points in each node's own text. An empty label (pkg-025) has no reportable
 L2 checks syntax even when L1 fails. Only a complete L1 tree supplies the
 package-wide ID index, amendment ancestry and sibling order for REF-03..06.
 To bound memory, a package may have at most 20,000 CommonMark links with
-the lojref scheme and 16 MiB of destinations after reference expansion.
+either the lojref or lojxref scheme and 16 MiB of destinations after reference expansion.
 Exceeding either limit makes L1 and L2 incomplete (VAL-04).
 Packages default to L0 and L1. Selecting L2 on `loj/v1alpha2` is incomplete.
 
@@ -314,7 +332,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 502 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 782 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are

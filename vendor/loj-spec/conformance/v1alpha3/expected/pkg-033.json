@@ -1,0 +1,35 @@
+{
+  "results": [
+    {
+      "check": "L2",
+      "result": "fail"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "REF-05",
+      "schemaVersion": "loj/v1alpha3",
+      "class": "error"
+    }
+  ],
+  "nodeReferences": [
+    {
+      "from": {
+        "node": "20990101-act-1/main/article/1/paragraph/1",
+        "offset": 0,
+        "length": 2
+      },
+      "target": "appendix/table-1/table/1",
+      "result": "resolved"
+    },
+    {
+      "from": {
+        "node": "20990101-act-1/main/article/1/paragraph/1",
+        "offset": 3,
+        "length": 2
+      },
+      "target": "appendix/table-1/table/1/row/m4d9/cell/1",
+      "result": "error"
+    }
+  ]
+}

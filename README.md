@@ -70,9 +70,9 @@ v1alpha1の正式適合データはライセンス・commit・SHA-256一覧と�
 
 ## 次期仕様の使い方
 
-固定仕様は `7edd628199f1ed7ac83245a3b5b9a514daf7dc07`、対応済みの版の規範適合ケースは502件です。
+固定仕様は `2c47c8d543e8bf254425f187da698677259c7d50`、対応済みの版の規範適合ケースは782件です。
 版パッケージは`loj/v1alpha2`と草案の`loj/v1alpha3`を読みます。`loj/v1alpha3`は、号の表示番号に
-「第一」のような順位表示（「第」と漢数字一成分）を認めます（DISP-01）。
+「第一」のような順位表示（「第」と漢数字一成分）を認めます（DISP-01）。本文と別表で`role=header`を持つ行を扱い、別表の表と行をL2で参照できます。リンク先の`lojxref:`は予約され、L1の違反になります（REF-08）。
 登録台帳のRecordは`loj-registry/v1alpha1`と草案の`loj-registry/v1alpha2`を読み、Recordごとに宣言した版で検査します。
 `loj-registry/v1alpha2`では、名称（`names`）をREG-06で検査し、名称を参照の解決に使いません。
 字体注記は`loj-glyphs/v1alpha1`と草案の`loj-glyphs/v1alpha2`を読み、ファイルごとに宣言した版で検査します。

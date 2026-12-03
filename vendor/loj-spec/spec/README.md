@@ -11,7 +11,7 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 | [common/v1alpha1](common/v1alpha1/01-overview.md) | 種類にまたがる要件（構成、文字、適合レベル、共通の型、時点値、変更の種類、固定参照、派生ビュー、Record間の検査） | なし（共通の型の版） | 公開 |
 | [common/v1alpha2](common/v1alpha2/01-overview.md) | 種類にまたがる要件。L2の正式な判定と、L2の参照の結果の報告と比べ方を加えた版 | なし（共通の型の版） | 草案 |
 | [v1alpha2](v1alpha2/01-overview.md) | 版パッケージ（`law.yaml`と本文のMarkdown） | `loj/v1alpha2` | 公開 |
-| [v1alpha3](v1alpha3/01-overview.md) | 版パッケージ。号の順位表示を加えた版 | `loj/v1alpha3` | 草案 |
+| [v1alpha3](v1alpha3/01-overview.md) | 版パッケージ。号の順位表示、L2の参照、別表の構造を加えた版 | `loj/v1alpha3` | 草案 |
 | [loj-history/v1alpha1](loj-history/v1alpha1/01-history.md) | 履歴マニフェスト（`history.yaml`） | `loj-history/v1alpha1` | 公開 |
 | [loj-glyphs/v1alpha1](loj-glyphs/v1alpha1/01-glyphs.md) | 字体注記（`glyphs.yaml`） | `loj-glyphs/v1alpha1` | 公開 |
 | [loj-glyphs/v1alpha2](loj-glyphs/v1alpha2/01-glyphs.md) | 字体注記。K0単独出典の互換漢字の選択基準を加えた版 | `loj-glyphs/v1alpha2` | 草案 |

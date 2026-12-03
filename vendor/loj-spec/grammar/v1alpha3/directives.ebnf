@@ -8,7 +8,8 @@ item = "item", space, number_attr ;
 list = "list", space, number_attr ;   (* LIST-01: the order among sibling lists; no display number *)
 subitem = "subitem", space, attrs(level_attr, number_attr) ;
 table = "table", space, number_attr ;
-row = "row", space, key_attr ;
+row = "row", space, attrs(key_attr, [role_attr]) ;
+role_attr = "role=header" ;
 cell = "cell", [space, (rowspan_attr | colspan_attr | attrs(rowspan_attr, colspan_attr))] ;
 amendment = "amendment", space, attrs(number_attr, [instruction_attr]) ;   (* AMEND-01; "amendment-content" has no attributes *)
 close = "<!-- loj:end-", ("paragraph" | "item" | "subitem" | "list" | "table" | "row" | "cell" | "amendment"

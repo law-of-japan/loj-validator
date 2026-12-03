@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "loj/v1alpha3",
+  "law": {
+    "id": "20990101-act-1",
+    "title": "架空雲保管法（実在しないサンプル）",
+    "type": "act",
+    "number": "架空法律第一号",
+    "promulgatedAt": "2099-01-01",
+    "language": "ja"
+  },
+  "unsupportedFeatures": ["斜線で分けた欄"],
+  "documents": [
+    {
+      "path": "main.md",
+      "parent": "main"
+    },
+    {
+      "path": "table.md",
+      "parent": "appendix/table-1"
+    }
+  ],
+  "appendices": [
+    {
+      "key": "table-1",
+      "title": "別表第一"
+    }
+  ]
+}

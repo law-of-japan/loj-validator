@@ -745,6 +745,22 @@ mod tests {
     }
 
     #[test]
+    fn appendix_text_excludes_cell_text_and_retains_the_text_after_the_table() {
+        let texts = Texts::from_ast(&json!({"root":{
+            "kind":"AppendedMaterial","id":"a","content":[{"text":"前𠮷"},
+            {"kind":"Table","id":"t","content":[{"kind":"Row","id":"r","content":[
+                {"kind":"Cell","id":"c","content":[{"text":"雲〓"}]}]}]}, {"text":"後"}]}}));
+        let notes = json!([
+            {"node":"a","offset":2,"recorded":"後"},
+            {"node":"c","offset":1,"recorded":"〓"},
+            {"node":"a","offset":2,"recorded":"雲"}
+        ]);
+        let mut f = Findings::default();
+        located(list(&notes), &texts, "glyphs.yaml", GLYPHS, &mut f);
+        assert_eq!(found(&f), [("GLYPH-04", "/notes/2/offset".to_owned())]);
+    }
+
+    #[test]
     fn notes_are_located_by_code_point_offset() {
         let notes = json!([
             {"node": "law/p", "offset": 0, "recorded": "〓"},

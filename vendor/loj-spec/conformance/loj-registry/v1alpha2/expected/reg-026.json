@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "check": "registry",
+      "result": "fail"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "REG-06",
+      "schemaVersion": "loj-registry/v1alpha2",
+      "class": "error"
+    },
+    {
+      "rule": "TYPE-05",
+      "schemaVersion": "common/v1alpha1",
+      "class": "error"
+    }
+  ]
+}

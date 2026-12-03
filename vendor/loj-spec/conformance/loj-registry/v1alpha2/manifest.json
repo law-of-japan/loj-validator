@@ -190,6 +190,710 @@
           ]
         }
       ]
+    },
+    {
+      "id": "reg-008",
+      "title": "登録台帳の六つのRecord",
+      "requirements": [
+        "REG-01",
+        "REG-02",
+        "REG-03",
+        "REG-05",
+        "RID-02"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/valid/reg-008/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-008.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/valid/reg-008/registry",
+          "from": "conformance/loj-registry/v1alpha1/valid/reg-001/registry",
+          "edits": [
+            {
+              "file": "records/19480720-law-178.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha1\n",
+              "new": "schemaVersion: loj-registry/v1alpha2\nnames: []\n"
+            },
+            {
+              "file": "records/19490516-law-70.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha1\n",
+              "new": "schemaVersion: loj-registry/v1alpha2\nnames: []\n"
+            },
+            {
+              "file": "records/19660625-act-86.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha1\n",
+              "new": "schemaVersion: loj-registry/v1alpha2\nnames: []\n"
+            },
+            {
+              "file": "records/20170616-law-63.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha1\n",
+              "new": "schemaVersion: loj-registry/v1alpha2\nnames: []\n"
+            },
+            {
+              "file": "records/qb952e5j3n.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha1\n",
+              "new": "schemaVersion: loj-registry/v1alpha2\nnames: []\n"
+            },
+            {
+              "file": "records/tfy1ccapzk.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha1\n",
+              "new": "schemaVersion: loj-registry/v1alpha2\nnames: []\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-009",
+      "title": "ファイル名とIDの不一致",
+      "requirements": [
+        "REG-01"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-009/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-009.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-009/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-008/registry",
+          "edits": [
+            {
+              "file": "records/19660625-act-86.yaml",
+              "old": "id: 19660625-act-86\n",
+              "new": "id: 19660625-act-87\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-010",
+      "title": "採用中の番号主張が二つ",
+      "requirements": [
+        "REG-03"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-010/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-010.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-010/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-008/registry",
+          "edits": [
+            {
+              "file": "records/19480720-law-178.yaml",
+              "old": "    decision: adopted\n",
+              "new": "    decision: adopted\n  - id: n2\n    state: exists\n    raw: 法律第百七十九号\n    evidence: [{source: src-egov, locator: 法令番号}]\n    verification: {state: unverified, reason: 索引の転記}\n    decision: adopted\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-011",
+      "title": "訂正前の主張が見つからない",
+      "requirements": [
+        "REG-04"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-011/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-011.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-011/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-008/registry",
+          "edits": [
+            {
+              "file": "records/19480720-law-178.yaml",
+              "old": "    decision: adopted\n",
+              "new": "    decision: adopted\n    supersedes: n9\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-012",
+      "title": "採番期間を西暦年だけにする",
+      "requirements": [
+        "REG-03"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-012/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-012.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-012/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-008/registry",
+          "edits": [
+            {
+              "file": "records/19480720-law-178.yaml",
+              "old": "gregorian: {from: \"1948-01-01\", to: \"1948-12-31\"}",
+              "new": "gregorian: 1948"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-013",
+      "title": "仮登録で同一性を確認済みにする",
+      "requirements": [
+        "REG-02"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-013/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-013.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-013/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-008/registry",
+          "edits": [
+            {
+              "file": "records/19660625-act-86.yaml",
+              "old": "status: active\n",
+              "new": "status: provisional\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-014",
+      "title": "本文がある法令にリポジトリがない",
+      "requirements": [
+        "REG-02"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-014/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-014.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-014/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-008/registry",
+          "edits": [
+            {
+              "file": "records/19480720-law-178.yaml",
+              "old": "repository:\n  location: github.com/law-of-japan/19480720-law-178\n  canonicalBranch: main\n",
+              "new": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-015",
+      "title": "別名と大小文字だけが違うRecord ID",
+      "requirements": [
+        "RID-01",
+        "RID-02"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-015/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-015.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-015/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-008/registry",
+          "edits": [
+            {
+              "file": "records/19480720-law-178.yaml",
+              "old": "status: active\n",
+              "new": "status: active\naliases:\n  - id: 19660625-ACT-86\n    evidence: [{source: src-egov, locator: 法令ID}]\n    verification: {state: unverified}\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-016",
+      "title": "統合したRecordを残した登録台帳",
+      "requirements": [
+        "REG-02",
+        "RID-04",
+        "RID-05"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/valid/reg-016/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-016.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/valid/reg-016/registry",
+          "from": "conformance/loj-registry/v1alpha1/valid/reg-009/registry",
+          "edits": [
+            {
+              "file": "records/19480720-law-178.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha1\n",
+              "new": "schemaVersion: loj-registry/v1alpha2\nnames: []\n"
+            },
+            {
+              "file": "records/19490516-law-70.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha1\n",
+              "new": "schemaVersion: loj-registry/v1alpha2\nnames: []\n"
+            },
+            {
+              "file": "records/19660625-act-86.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha1\n",
+              "new": "schemaVersion: loj-registry/v1alpha2\nnames: []\n"
+            },
+            {
+              "file": "records/20170616-law-63.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha1\n",
+              "new": "schemaVersion: loj-registry/v1alpha2\nnames: []\n"
+            },
+            {
+              "file": "records/k7m2p9qd3x.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha1\n",
+              "new": "schemaVersion: loj-registry/v1alpha2\nnames: []\n"
+            },
+            {
+              "file": "records/qb952e5j3n.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha1\n",
+              "new": "schemaVersion: loj-registry/v1alpha2\nnames: []\n"
+            },
+            {
+              "file": "records/tfy1ccapzk.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha1\n",
+              "new": "schemaVersion: loj-registry/v1alpha2\nnames: []\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-017",
+      "title": "大文字を含む登録空間の識別子",
+      "requirements": [
+        "RID-04"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-017/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-017.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-017/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-008/registry",
+          "edits": [
+            {
+              "file": "records/k7m2p9qd3x.yaml",
+              "content": "schemaVersion: loj-registry/v1alpha2\nnames: []\nid: k7m2p9qd3x\nlabel: 祝日法の重複した登録（架空）\nstatus: merged\nidentity:\n  evidence: [{source: src-fiction, locator: 登録の記録}]\n  verification: {state: confirmed}\ncollection: {state: notCollected}\nsources:\n  - {id: src-fiction, kind: other, title: 架空の登録の記録（適合ケース）}\nnumbers: []\nexternalIds: []\nreplacedBy:\n  - record: {id: 19480720-law-178, space: LoJ, label: 昭和二十三年法律第百七十八号}\n    evidence: [{source: src-fiction, locator: 統合の記録}]\n    verification: {state: confirmed}\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-018",
+      "title": "統合したRecordのIDを別のRecordの別名に再利用する（RID-01で重ねて報告しない）",
+      "requirements": [
+        "RID-05",
+        "RID-01"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-018/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-018.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-018/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-016/registry",
+          "edits": [
+            {
+              "file": "records/20170616-law-63.yaml",
+              "old": "status: active\n",
+              "new": "status: active\naliases:\n  - id: k7m2p9qd3x\n    evidence: [{source: src-egov-h29-63, locator: 法令名}]\n    verification: {state: unverified}\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-019",
+      "title": "他の登録空間を指す統合先",
+      "requirements": [
+        "REG-02",
+        "VAL-03"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-019/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-019.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-019/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-008/registry",
+          "edits": [
+            {
+              "file": "records/k7m2p9qd3x.yaml",
+              "content": "schemaVersion: loj-registry/v1alpha2\nnames: []\nid: k7m2p9qd3x\nlabel: 祝日法の重複した登録（架空）\nstatus: merged\nidentity:\n  evidence: [{source: src-fiction, locator: 登録の記録}]\n  verification: {state: confirmed}\ncollection: {state: notCollected}\nsources:\n  - {id: src-fiction, kind: other, title: 架空の登録の記録（適合ケース）}\nnumbers: []\nexternalIds: []\nreplacedBy:\n  - record: {id: 19480720-law-178, space: other-space, label: 昭和二十三年法律第百七十八号}\n    evidence: [{source: src-fiction, locator: 統合の記録}]\n    verification: {state: confirmed}\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-020",
+      "title": "有効なRecordの統合先",
+      "requirements": [
+        "REG-02"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-020/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-020.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-020/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-008/registry",
+          "edits": [
+            {
+              "file": "records/19660625-act-86.yaml",
+              "old": "status: active\n",
+              "new": "status: active\nreplacedBy:\n  - record: {id: 19480720-law-178, label: 昭和二十三年法律第百七十八号}\n    evidence: [{source: src-goshomei-s41-86, locator: 1・2画像}]\n    verification: {state: unverified, reason: 適合ケースのための架空の変更}\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-021",
+      "title": "同一性の確認が登録台帳にないSourceを指す",
+      "requirements": [
+        "TYPE-03",
+        "REG-02"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-021/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-021.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-021/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-008/registry",
+          "edits": [
+            {
+              "file": "records/19480720-law-178.yaml",
+              "old": "  evidence: [{source: src-kanpo-19480720, locator: 1コマ}]\n  verification: {state: confirmed}\n",
+              "new": "  evidence: [{source: src-kanpo-19480721, locator: 1コマ}]\n  verification: {state: confirmed}\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-022",
+      "title": "同一性の確認のVerificationの未知の状態",
+      "requirements": [
+        "TYPE-04",
+        "REG-02"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-022/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-022.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-022/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-008/registry",
+          "edits": [
+            {
+              "file": "records/19480720-law-178.yaml",
+              "old": "  evidence: [{source: src-kanpo-19480720, locator: 1コマ}]\n  verification: {state: confirmed}\n",
+              "new": "  evidence: [{source: src-kanpo-19480720, locator: 1コマ}]\n  verification: {state: checked}\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-023",
+      "title": "出典のない同一性の確認を確認済みにする",
+      "requirements": [
+        "TYPE-05",
+        "REG-02"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-023/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-023.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-023/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-008/registry",
+          "edits": [
+            {
+              "file": "records/19480720-law-178.yaml",
+              "old": "  evidence: [{source: src-kanpo-19480720, locator: 1コマ}]\n  verification: {state: confirmed}\n",
+              "new": "  evidence: []\n  verification: {state: confirmed}\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-024",
+      "title": "報道の見出しで確認した通称「退位特例法」",
+      "requirements": [
+        "REG-06",
+        "TYPE-05"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/valid/reg-024/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-024.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/valid/reg-024/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-001/registry",
+          "edits": [
+            {
+              "file": "records/20170616-law-63.yaml",
+              "old": "sources:\n",
+              "new": "sources:\n  - {id: src-asahi, kind: other, title: 朝日新聞社 朝日Teachers’ メール 総合, uri: https://nie.asahi.com/sougou-topics.html}\n"
+            },
+            {
+              "file": "records/20170616-law-63.yaml",
+              "old": "names: []\n",
+              "new": "names:\n  - id: m1\n    kind: commonName\n    value: 退位特例法\n    evidence: [{source: src-asahi, locator: 2017年6月9日東京夕刊の見出し「退位特例法成立　天皇陛下「上皇」に」}]\n    verification: {state: confirmed}\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-025",
+      "title": "互換漢字だけ、異体字セレクタだけが異なる通称を区別する（架空）",
+      "requirements": [
+        "REG-06"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/valid/reg-025/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-025.json",
+      "success": true
+    },
+    {
+      "id": "reg-026",
+      "title": "確認済みの名称に根拠がない",
+      "requirements": [
+        "REG-06",
+        "TYPE-05"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha2/invalid/reg-026/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-026.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-026/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-025/registry",
+          "edits": [
+            {
+              "file": "records/20990101-act-1.yaml",
+              "old": "evidence: [{source: src-fiction, locator: 見出し1}]",
+              "new": "evidence: []"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-027",
+      "title": "名称を持つ登録台帳で特例法の施行の日と祝日法の改正の時点（T-04）",
+      "requirements": [
+        "XREF-01",
+        "XREF-03",
+        "VAL-06"
+      ],
+      "check": "L4",
+      "category": "timeConsistency",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/loj-registry/v1alpha2/valid/reg-001/registry",
+        "repositories": [
+          "conformance/loj-history/v1alpha1/valid/hist-003/repo",
+          "conformance/loj-history/v1alpha1/valid/hist-004/repo"
+        ]
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-027.json",
+      "success": true
+    },
+    {
+      "id": "reg-028",
+      "title": "名称を持つ登録台帳でsameAsの参照先と時点が食い違う",
+      "requirements": [
+        "XREF-03",
+        "TIME-07"
+      ],
+      "check": "L4",
+      "category": "timeConsistency",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/loj-registry/v1alpha2/valid/reg-001/registry",
+        "repositories": [
+          "conformance/loj-history/v1alpha1/valid/hist-003/repo",
+          "conformance/loj-registry/v1alpha2/invalid/reg-028/hist-004"
+        ]
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-028.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha2/invalid/reg-028/hist-004",
+          "from": "conformance/loj-history/v1alpha1/valid/hist-004/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "            value: \"2019-04-30\"\n",
+              "new": "            value: \"2019-04-29\"\n"
+            },
+            {
+              "file": "history.yaml",
+              "old": "        value: \"2019-04-30\"\n",
+              "new": "        value: \"2019-04-29\"\n"
+            },
+            {
+              "file": "history.yaml",
+              "old": "value: \"2019-05-01\"",
+              "new": "value: \"2019-04-30\""
+            },
+            {
+              "file": "history.yaml",
+              "old": "value: \"2019-05-01\"",
+              "new": "value: \"2019-04-30\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-029",
+      "title": "通称を持つ登録台帳の最初のcommitをmetadataとする",
+      "requirements": [
+        "CHG-03"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "repository": "registry",
+        "bundle": "conformance/loj-registry/v1alpha2/valid/reg-029/repo.bundle",
+        "head": "b2ef78735a98cd705ed47233b8ce01e04095f7a6"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-029.json",
+      "success": true
+    },
+    {
+      "id": "reg-030",
+      "title": "通称を持つ登録台帳の最初のcommitをrevisionAddとする",
+      "requirements": [
+        "CHG-03"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "repository": "registry",
+        "bundle": "conformance/loj-registry/v1alpha2/invalid/reg-030/repo.bundle",
+        "head": "3de67156cf1aa8c4ad3d41e28c2d35eef01d46fd"
+      },
+      "expected": "conformance/loj-registry/v1alpha2/expected/reg-030.json",
+      "success": false
     }
   ]
 }
