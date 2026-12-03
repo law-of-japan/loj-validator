@@ -24,6 +24,14 @@ fn json(args: &[&str]) -> (i32, Value) {
 }
 
 #[test]
+fn repository_l2_alone_is_not_a_pass() {
+    let repo = "vendor/loj-spec/conformance/loj-history/v1alpha1/valid/hist-001/repo";
+    let (code, r) = json(&["check", repo, "--level=L2"]);
+    assert_eq!(code, 3);
+    assert_eq!(r["results"][0]["result"], "notApplicable");
+}
+
+#[test]
 fn package_l2_reports_only_the_selected_level() {
     for (case, expected, status) in [
         ("valid/pkg-008", 0, "resolved"),
