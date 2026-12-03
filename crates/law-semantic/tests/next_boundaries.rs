@@ -867,6 +867,91 @@ fn registry_versions_are_checked_by_their_own_record() {
     assert_eq!(registry(&[v3]).0, Some(ResultValue::Incomplete));
 }
 
+fn l2_body(body: &str) -> String {
+    format!(
+        "# 第一条\r\n<!-- loj:paragraph number=1 -->\r\n{body}\r\n<!-- loj:end-paragraph -->\r\n"
+    )
+}
+
+#[test]
+fn l2_uses_raw_label_text_and_original_source_bytes() {
+    let dir = Scratch::new();
+    let label = "**日**\\]&amp;\r\n次";
+    let body = format!("雲😀[{label}](lojref:main)へ[本文](lojref:main&#47;article/1)。");
+    let source = l2_body(&body);
+    let plain = package_version(
+        &dir,
+        "loj/v1alpha3",
+        &l2_body(&format!("雲😀{label}へ本文。")),
+    );
+    let marked = package_version(&dir, "loj/v1alpha3", &source);
+    assert!(plain.ast.is_some(), "{:?}", plain.report.diagnostics);
+    assert_eq!(plain.ast, marked.ast);
+    assert!(marked.report.node_references.is_empty());
+    let checked = law_semantic::v1alpha2::check(&dir.0, &[Check::L2]);
+    let refs = &checked.report.node_references;
+    assert_eq!(checked.report.result(Check::L2), Some(ResultValue::Pass));
+    assert_eq!(refs.len(), 2);
+    assert_eq!(refs[0]["from"]["offset"], 2);
+    assert_eq!(refs[0]["from"]["length"], label.chars().count());
+    assert_eq!(refs[1]["from"]["offset"], 3 + label.chars().count());
+    for pos in &checked.positions {
+        if let Some(spans) = pos["spans"].as_array() {
+            let raw: String = spans
+                .iter()
+                .map(|s| {
+                    &source[usize::try_from(s["start"].as_u64().unwrap()).unwrap()
+                        ..usize::try_from(s["end"].as_u64().unwrap()).unwrap()]
+                })
+                .collect();
+            assert_eq!(pos["text"], raw);
+        }
+    }
+    dir.write("main.md", format!("\u{feff}{source}"));
+    let bom = law_semantic::v1alpha2::check(&dir.0, &[Check::L2]);
+    assert_eq!(bom.report.result(Check::L2), Some(ResultValue::Incomplete));
+    let old = package(&dir, &source);
+    assert!(old.ast.unwrap().to_string().contains("lojref:main"));
+}
+
+#[test]
+fn l2_distinguishes_link_forms_and_keeps_syntax_independent_of_l1() {
+    let dir = Scratch::new();
+    let check = |body: &str| {
+        package_version(&dir, "loj/v1alpha3", &l2_body(body));
+        law_semantic::v1alpha2::check(&dir.0, &[Check::L2]).report
+    };
+    let none = check("![画像](lojref:main) `[例](lojref:main)` [固定](loj:a/b/c) 他法第一条");
+    assert_eq!(none.result(Check::L2), Some(ResultValue::NotApplicable));
+    for body in [
+        "[例](LOJREF:main)",
+        "[例](lojref:main \"\")",
+        "[例](lojref:main/article/01)",
+        "[例](lojref:main..main..main)",
+        "[例][]\n\n[例]: lojref:main",
+        "[例]\n\n[例]: lojref:main",
+    ] {
+        let report = check(body);
+        assert_eq!(report.result(Check::L2), Some(ResultValue::Fail), "{body}");
+        assert_eq!(report.node_references.len(), 1);
+        assert_eq!(report.diagnostics.last().unwrap().rule, "REF-02");
+    }
+    let r = check("[例](lojref:main..main/article/1)");
+    assert_eq!(r.diagnostics.last().unwrap().rule, "REF-06");
+    let r = check("[例](lojref:main/article/9..main/article/1)");
+    assert_eq!(r.diagnostics.len(), 1);
+    assert_eq!(r.diagnostics[0].rule, "REF-04");
+    dir.write(
+        "main.md",
+        "# 第一条\n<!-- loj:paragraph number=1 -->\n本文\n",
+    );
+    let r = law_semantic::v1alpha2::check(&dir.0, &[Check::L1, Check::L2]).report;
+    assert_eq!(r.result(Check::L1), Some(ResultValue::Fail));
+    assert_eq!(r.result(Check::L2), Some(ResultValue::NotApplicable));
+    let r = law_semantic::v1alpha2::check(&dir.0.join("absent"), &[Check::L2]).report;
+    assert_eq!(r.result(Check::L2), Some(ResultValue::Incomplete));
+}
+
 /// An article with one paragraph whose items show `displays` and carry the
 /// marker numbers `numbers`.
 fn ranked_items(displays: &[&str], numbers: &[u32]) -> String {
