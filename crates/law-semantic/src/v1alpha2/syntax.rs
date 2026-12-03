@@ -109,6 +109,7 @@ struct Node {
     key: Option<String>,
     rowspan: Option<u64>,
     colspan: Option<u64>,
+    own_length: usize,
     content: Vec<Content>,
     path: String,
     span: Range<usize>,
@@ -136,6 +137,7 @@ impl Node {
             key: None,
             rowspan: None,
             colspan: None,
+            own_length: 0,
             content: Vec::new(),
             path: path.into(),
             span,
@@ -263,17 +265,46 @@ fn text(
         }
         return;
     }
+    let node = &mut nodes[index];
+    let mut cursor = span.start;
+    let first = ctx.links.partition_point(|link| link.span.end <= cursor);
+    for link in ctx.links[first..]
+        .iter()
+        .take_while(|link| link.span.start < span.end)
+    {
+        if crate::cancellation::checkpoint() {
+            return;
+        }
+        append(node, source, path, cursor..link.span.start);
+        let kept = link.project(
+            source,
+            span.clone(),
+            node.own_length,
+            &node.id,
+            path,
+            &mut ctx.marks,
+        );
+        append(node, source, path, kept);
+        cursor = link.span.end;
+    }
+    append(node, source, path, cursor..span.end);
+}
+
+fn append(node: &mut Node, source: &str, path: &str, span: Range<usize>) {
+    if span.is_empty() {
+        return;
+    }
+    node.own_length += source[span.clone()].chars().count();
     let position = Position {
         path: path.into(),
         start: span.start,
         end: span.end,
     };
-    if let Some(Content::Text(t, p)) = nodes[index].content.last_mut() {
+    if let Some(Content::Text(t, p)) = node.content.last_mut() {
         t.push_str(&source[span]);
         p.push(position);
     } else {
-        nodes[index]
-            .content
+        node.content
             .push(Content::Text(source[span].into(), Fragments::new(position)));
     }
 }
@@ -1353,16 +1384,36 @@ pub(super) fn build(
     manifest: &Value,
     documents: &[(String, String, String)],
     ctx: &mut Context,
-) -> Value {
+) -> Option<Value> {
+    let mut budget = super::marks::Budget::default();
     let mut builder = Builder::new(manifest, ctx);
     for index in 0..documents.len() {
         if crate::cancellation::checkpoint() {
             ctx.incomplete = true;
             break;
         }
+        if ctx.version == super::Version::V1alpha3 {
+            let (path, source, _) = &documents[index];
+            match super::marks::scan(source, &mut budget) {
+                Ok(links) => ctx.links = links,
+                Err(span) => {
+                    ctx.diagnostics.push((
+                    crate::common::Check::L1,
+                    crate::common::Diagnostic::error(
+                        "VAL-04",
+                        crate::common::COMMON,
+                        "Package exceeds 20000 reference marks or 16 MiB of expanded destinations",
+                    )
+                    .with_class(crate::common::Class::Undetermined)
+                    .at(path, Some((span.start, span.end))),
+                ));
+                    return None;
+                }
+            }
+        }
         builder.read(documents, index, ctx);
     }
-    builder.finish(manifest, documents, ctx)
+    Some(builder.finish(manifest, documents, ctx))
 }
 
 fn outside(
@@ -1516,7 +1567,7 @@ mod tests {
         );
         let documents = [("main.md".into(), source.into(), "main".into())];
         let mut ctx = Context::default();
-        build(&manifest, &documents, &mut ctx);
+        build(&manifest, &documents, &mut ctx).unwrap();
         for (rule, start, end) in [("DIR-02", 0, 17), ("TOC-01", 24, 60)] {
             let locations: Vec<_> = ctx
                 .diagnostics
@@ -1547,7 +1598,7 @@ mod tests {
                 "main".into(),
             )];
             let mut ctx = Context::default();
-            build(&manifest, &documents, &mut ctx);
+            build(&manifest, &documents, &mut ctx).unwrap();
             assert!(
                 ctx.diagnostics.iter().any(|(_, d)| d.rule == "HEAD-01"),
                 "{label}"

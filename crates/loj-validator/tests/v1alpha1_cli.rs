@@ -66,7 +66,13 @@ fn repository_and_manifest_selection_and_levels() {
 #[test]
 fn configuration_errors_remain_json_and_legacy_is_compatible() {
     for args in [
-        vec!["check", ".", "--level=L2", "--format=json"],
+        vec![
+            "check",
+            ".",
+            "--profile=v1alpha1",
+            "--level=L2",
+            "--format=json",
+        ],
         vec!["check", ".", "--law-id=override", "--format=json"],
         vec![
             "check",

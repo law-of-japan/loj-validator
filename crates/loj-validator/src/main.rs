@@ -16,7 +16,9 @@ v1alpha1: loj-validator check DIR|law.yaml --profile v1alpha1 [--level L0|L1]
           [--format json|text] [--strict]
 Legacy default profile may also be selected with --profile legacy.
 Without --profile, --structure-schema or a .md input, check uses the next
-specification (loj/v1alpha2, loj/v1alpha3); see below. Registry inputs accept --registration-space SPACE;
+specification (loj/v1alpha2, loj/v1alpha3).
+Select --level L2 to check references within one loj/v1alpha3 package.
+Registry inputs accept --registration-space SPACE.
 Bundle change checks accept --repository-kind law|registry (default law).
 L4 includes displayConsistency. Use --record ID for one input Record's report.
 exit codes: 0 passed, 1 validation failure, 2 tool/configuration error, 3 incomplete

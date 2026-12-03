@@ -23,6 +23,40 @@ fn json(args: &[&str]) -> (i32, Value) {
     (code, serde_json::from_str(&out).unwrap())
 }
 
+#[test]
+fn repository_l2_alone_is_not_a_pass() {
+    let repo = "vendor/loj-spec/conformance/loj-history/v1alpha1/valid/hist-001/repo";
+    let (code, r) = json(&["check", repo, "--level=L2"]);
+    assert_eq!(code, 3);
+    assert_eq!(r["results"][0]["result"], "notApplicable");
+}
+
+#[test]
+fn package_l2_reports_only_the_selected_level() {
+    for (case, expected, status) in [
+        ("valid/pkg-008", 0, "resolved"),
+        ("invalid/pkg-025", 1, "error"),
+        ("invalid/pkg-026", 3, "undetermined"),
+    ] {
+        let path = format!("vendor/loj-spec/conformance/v1alpha3/{case}");
+        let (code, r) = json(&["check", &path, "--level=L2"]);
+        assert_eq!(code, expected, "{r}");
+        assert_eq!(r["results"].as_array().unwrap().len(), 1);
+        assert_eq!(r["results"][0]["check"], "L2");
+        let first = &r["nodeReferences"][0];
+        assert_eq!(first["result"], status);
+        assert_eq!(first.get("from").is_some(), expected == 0);
+    }
+    let (code, r) = json(&[
+        "check",
+        "vendor/loj-spec/conformance/v1alpha2/invalid/pkg-026",
+        "--level=L2",
+    ]);
+    assert_eq!(code, 3);
+    assert_eq!(r["results"][0]["result"], "incomplete");
+    assert!(r.get("nodeReferences").is_none());
+}
+
 const PKG: &str = "vendor/loj-spec/conformance/v1alpha2/valid/pkg-110";
 
 #[test]
@@ -64,11 +98,7 @@ fn failures_incomplete_and_reserved_checks() {
     ]);
     assert_eq!(code, 3);
     assert_eq!(r["results"][0]["result"], "incomplete");
-    for reserved in [
-        "--level=L2",
-        "--check=L3/sourceMatch",
-        "--category=clauseReference",
-    ] {
+    for reserved in ["--check=L3/sourceMatch", "--category=clauseReference"] {
         let (code, _) = run(&["check", PKG, reserved]);
         assert_eq!(code, 2, "{reserved}");
     }

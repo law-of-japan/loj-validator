@@ -1,0 +1,234 @@
+{
+  "ast": {
+    "schemaVersion": "loj/v1alpha3",
+    "law": {
+      "id": "20990101-act-1",
+      "title": "架空雲保管法（実在しないサンプル）",
+      "type": "act",
+      "number": "架空法律第一号",
+      "promulgatedAt": "2099-01-01",
+      "language": "ja"
+    },
+    "root": {
+      "kind": "Law",
+      "id": "20990101-act-1",
+      "number": null,
+      "display": "架空雲保管法（実在しないサンプル）",
+      "content": [
+        {
+          "kind": "MainProvision",
+          "id": "20990101-act-1/main",
+          "number": null,
+          "display": "",
+          "content": [
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/1",
+              "number": "1",
+              "display": "第一条",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/1/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "この法律は、雲の保管について定める。保管の方法は、第七条による。\n"
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            },
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/2",
+              "number": "2",
+              "display": "第二条",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/2/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "保管所は、次に掲げる雲を保管する。\n"
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/2/paragraph/1/item/1",
+                      "number": "1",
+                      "display": "一",
+                      "content": [
+                        {
+                          "text": "一　積雲\n"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/2/paragraph/1/item/2",
+                      "number": "2",
+                      "display": "二",
+                      "content": [
+                        {
+                          "text": "二　層雲\n"
+                        }
+                      ]
+                    }
+                  ],
+                  "numbering": "explicit"
+                },
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/2/paragraph/2",
+                  "number": "2",
+                  "display": "２",
+                  "content": [
+                    {
+                      "text": "２　前項第一号の雲の記録は、[架空の資料](https://example.com/clouds)及び[架空の記録](loj:loj/20990101-act-1/abcdefgh)を参考にする。[第一条](#article-1)も同じとする。\n"
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            },
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/3:5",
+              "number": "3:5",
+              "display": "第三条から第五条まで",
+              "content": [],
+              "status": "deleted"
+            },
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/6",
+              "number": "6",
+              "display": "第六条",
+              "content": [],
+              "status": "deleted"
+            },
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/7",
+              "number": "7",
+              "display": "第七条",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/7/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "第二条から第六条までの規定により保管した雲は、第一条及び第二条第二項の定めにかかわらず、第一条から第五条までの例による。\n"
+                    }
+                  ],
+                  "numbering": "explicit"
+                },
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/7/paragraph/2",
+                  "number": "2",
+                  "display": "２",
+                  "content": [
+                    {
+                      "text": "２　第三条から第五条まで及び第六条は、削除されている。\n"
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "results": [
+    {
+      "check": "L2",
+      "result": "pass"
+    }
+  ],
+  "nodeReferences": [
+    {
+      "from": {
+        "node": "20990101-act-1/main/article/1/paragraph/1",
+        "offset": 25,
+        "length": 3
+      },
+      "target": "main/article/7",
+      "result": "resolved"
+    },
+    {
+      "from": {
+        "node": "20990101-act-1/main/article/2/paragraph/2",
+        "offset": 2,
+        "length": 5
+      },
+      "target": "main/article/2/paragraph/1/item/1",
+      "result": "resolved"
+    },
+    {
+      "from": {
+        "node": "20990101-act-1/main/article/7/paragraph/1",
+        "offset": 0,
+        "length": 10
+      },
+      "target": "main/article/2..main/article/6",
+      "result": "resolved"
+    },
+    {
+      "from": {
+        "node": "20990101-act-1/main/article/7/paragraph/1",
+        "offset": 23,
+        "length": 3
+      },
+      "target": "main/article/1",
+      "result": "resolved"
+    },
+    {
+      "from": {
+        "node": "20990101-act-1/main/article/7/paragraph/1",
+        "offset": 28,
+        "length": 6
+      },
+      "target": "main/article/2/paragraph/2",
+      "result": "resolved"
+    },
+    {
+      "from": {
+        "node": "20990101-act-1/main/article/7/paragraph/1",
+        "offset": 44,
+        "length": 10
+      },
+      "target": "main/article/1..main/article/3:5",
+      "result": "resolved"
+    },
+    {
+      "from": {
+        "node": "20990101-act-1/main/article/7/paragraph/2",
+        "offset": 2,
+        "length": 10
+      },
+      "target": "main/article/3:5",
+      "result": "resolved"
+    },
+    {
+      "from": {
+        "node": "20990101-act-1/main/article/7/paragraph/2",
+        "offset": 14,
+        "length": 3
+      },
+      "target": "main/article/6",
+      "result": "resolved"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
-//! `loj/v1alpha2` and `loj/v1alpha3` version packages: L0 and L1
+//! `loj/v1alpha2` and `loj/v1alpha3` version packages: L0, L1 and L2
 //! (spec/v1alpha2, spec/v1alpha3).
 //!
-//! The two versions differ only in DISP-01: `loj/v1alpha3` also accepts a
+//! In addition to L2 marks (AST-01, REF-02), `loj/v1alpha3` also accepts a
 //! ranked item display (`第一`). Everything else is shared, and every
 //! diagnostic and the AST carry the version the manifest declares.
 //!
@@ -11,7 +11,9 @@
 //! the 條/ノ heading forms and the spaced supplement heading.
 mod directives;
 mod kind;
+mod l2;
 mod manifest;
+mod marks;
 mod syntax;
 
 use crate::common::{validator, Check, Diagnostic, Report, ResultValue};
@@ -101,6 +103,8 @@ pub(super) struct Context {
     /// Output records of [`PackageCheck::positions`].
     positions: Vec<Value>,
     source_map: Map<String, Value>,
+    links: Vec<marks::Link>,
+    marks: Vec<marks::Mark>,
     level: Check,
     /// The declared version; loj/v1alpha2 until the manifest has been read.
     version: Version,
@@ -117,6 +121,8 @@ impl Default for Context {
             sources: Vec::new(),
             positions: Vec::new(),
             source_map: Map::new(),
+            links: Vec::new(),
+            marks: Vec::new(),
             level: Check::L0,
             version: Version::V1alpha2,
             incomplete: false,
@@ -182,7 +188,7 @@ pub struct PackageCheck {
     pub sources: Vec<Value>,
 }
 
-/// Validate a `law.yaml` path or its directory at L0 and/or L1.
+/// Validate a `law.yaml` path or its directory at the requested levels (L0, L1, L2).
 #[must_use]
 pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
     let mut ctx = Context::default();
@@ -203,7 +209,11 @@ pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
             // L0: each file is parsed as CommonMark (never fails, MD-03).
             for _ in pulldown_cmark::Parser::new(source) {}
         }
-        if levels.contains(&Check::L1) && !ctx.missing && !ctx.incomplete {
+        if (levels.contains(&Check::L1)
+            || (levels.contains(&Check::L2) && ctx.version == Version::V1alpha3))
+            && !ctx.missing
+            && !ctx.incomplete
+        {
             ctx.level = Check::L1;
             if manifest["unsupportedFeatures"]
                 .as_array()
@@ -222,8 +232,11 @@ pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
                     end,
                 );
             }
-            let tree = syntax::build(&manifest, &documents, &mut ctx);
-            if !ctx.version.ast_validator().is_valid(&tree) {
+            ast = syntax::build(&manifest, &documents, &mut ctx);
+            if ast
+                .as_ref()
+                .is_some_and(|tree| !ctx.version.ast_validator().is_valid(tree))
+            {
                 ctx.diag(
                     "AST-01",
                     "Constructed tree fails AST schema",
@@ -232,7 +245,6 @@ pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
                     0,
                 );
             }
-            ast = Some(tree);
         }
     }
     let failed = |level: Check| {
@@ -258,7 +270,7 @@ pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
                 ResultValue::Pass
             }
         } else if level == Check::L1 {
-            if !manifest_ok || ctx.missing || ctx.incomplete {
+            if ast.is_none() || ctx.incomplete {
                 ResultValue::Incomplete
             } else if failed(Check::L1) {
                 ResultValue::Fail
@@ -270,8 +282,29 @@ pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
         };
         report.set(level, result);
     }
-    let l1_pass = report.result(Check::L1) == Some(ResultValue::Pass);
+    let l1_pass = ast.is_some() && !ctx.incomplete && !failed(Check::L1);
     report.diagnostics = ctx.diagnostics.into_iter().map(|(_, d)| d).collect();
+    if levels.contains(&Check::L2) {
+        if !manifest_ok
+            || ctx.missing
+            || ctx.incomplete
+            || (ctx.version == Version::V1alpha3 && ast.is_none())
+        {
+            report.set(Check::L2, ResultValue::Incomplete);
+        } else if ctx.version != Version::V1alpha3 {
+            report.set(Check::L2, ResultValue::Incomplete);
+            report.diagnostics.push(
+                Diagnostic::error(
+                    "VAL-01",
+                    "common/v1alpha1",
+                    "L2 is reserved for loj/v1alpha2",
+                )
+                .with_class(crate::common::Class::Undetermined),
+            );
+        } else {
+            l2::check(&ctx.marks, ast.as_ref().filter(|_| l1_pass), &mut report);
+        }
+    }
     // A cancelled package check holds a partial tree only (see `cancellation`).
     if crate::cancellation::finish(&mut report, levels) {
         return PackageCheck {

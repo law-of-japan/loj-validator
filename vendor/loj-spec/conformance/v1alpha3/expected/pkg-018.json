@@ -1,0 +1,15 @@
+{
+  "results": [
+    {
+      "check": "L2",
+      "result": "fail"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "REF-05",
+      "schemaVersion": "loj/v1alpha3",
+      "class": "error"
+    }
+  ]
+}

@@ -134,6 +134,7 @@
                 "type": "object",
                 "properties": {
                   "text": {
+                    "$comment": "AST-01: the original Markdown, with each inline-link L2 reference mark (REF-02) replaced by its link text.",
                     "type": "string",
                     "minLength": 1
                   }

@@ -204,6 +204,7 @@ fn diagnostic_belongs_to(d: &Value, own: &[Check]) -> bool {
             "BASIC-04" | "MAN-03" if path.ends_with(".md") => Check::L1,
             _ => Check::L0,
         },
+        "REF" if rule != "REF-01" => Check::L2,
         "MD" | "HEAD" | "NUM" | "DIR" | "DISP" | "AST" | "SRC" | "ID" | "REF" | "PARA"
         | "TABLE" | "PRE" | "TOC" => Check::L1,
         "HIST" | "REV" => Check::HISTORY_STRUCTURE,
@@ -414,6 +415,20 @@ fn problems(case: &Value, expected: &Value, actual: &Actual) -> Vec<String> {
             }
         }
     }
+    if let Some(want) = expected["nodeReferences"].as_array() {
+        for w in want {
+            if !report.node_references.iter().any(|g| {
+                g["target"] == w["target"]
+                    && g["result"] == w["result"]
+                    && w.get("from").is_none_or(|from| g.get("from") == Some(from))
+            }) {
+                problems.push(format!(
+                    "missing node reference {w}, got {:?}",
+                    report.node_references
+                ));
+            }
+        }
+    }
     // References: every expected entry is reported (its given fields match).
     // CONF-01: listed references must be reported; extra ones are allowed.
     if let Some(want) = expected["references"].as_array() {
@@ -460,7 +475,11 @@ fn suite_kinds(name: &str, kinds: &[&str]) {
     let root = root();
     let index = read_json(&root.join(format!("conformance/{name}/manifest.json")));
     let report_schema = law_semantic::common::validator(
-        include_str!("../../../vendor/loj-spec/schemas/common/v1alpha1/report.schema.json"),
+        if name == "v1alpha3" {
+            include_str!("../../../vendor/loj-spec/schemas/common/v1alpha2/report.schema.json")
+        } else {
+            include_str!("../../../vendor/loj-spec/schemas/common/v1alpha1/report.schema.json")
+        },
         &[],
     );
     let mut results = Vec::new();

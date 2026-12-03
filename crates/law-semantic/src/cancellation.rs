@@ -99,6 +99,7 @@ fn cancel(report: &mut Report, checks: &[Check]) {
             // (common/v1alpha1), like every other common diagnostic code.
             .with_code("common/v1alpha1/cancelled"),
     ];
+    report.node_references.clear();
     report.references.clear();
     report.resolution = None;
     for (_, record) in &mut report.records {
@@ -355,6 +356,7 @@ mod tests {
             .diagnostics
             .push(Diagnostic::error("BASIC-01", "x", "partial"));
         report.references.push(serde_json::json!({}));
+        report.node_references.push(serde_json::json!({}));
         report.resolution = Some(serde_json::json!({"result": "resolved"}));
         report.records.push(("r".into(), record));
         let cancelled = with_flag(Arc::new(AtomicBool::new(true)), || {
@@ -364,6 +366,7 @@ mod tests {
         assert_eq!(report.result(Check::L1), Some(ResultValue::Incomplete));
         assert_eq!(report.result(Check::REBUILD), Some(ResultValue::Incomplete));
         assert_eq!(report.exit_code(), 3);
+        assert!(report.node_references.is_empty());
         assert!(report.references.is_empty() && report.resolution.is_none());
         for r in [&report, &report.records[0].1] {
             assert!(r.results.iter().all(|(_, v)| *v == ResultValue::Incomplete));

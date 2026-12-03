@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `45c3704cf37d10c8d8959dc8fbbb25b05d28bf75`, vendored as
+Target: loj-spec commit `7edd628199f1ed7ac83245a3b5b9a514daf7dc07`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -11,6 +11,7 @@ Target: loj-spec commit `45c3704cf37d10c8d8959dc8fbbb25b05d28bf75`, vendored as
 |---|---|---|
 | `common` | strict bytes, CORE-03 YAML, report, TimePoint arithmetic, schema-error mapping, version combinations | CORE-03, CORE-05, VAL-04, VAL-07, TIME-02/03 |
 | `v1alpha2` | L0, L1 of one `loj/v1alpha2` or `loj/v1alpha3` version package (built on the v1alpha1 pipeline) | BASIC, MAN, MD, HEAD, NUM, DIR, DISP, AST, SRC, ID, REF, PARA, TABLE, PRE, TOC, AMEND |
+| `v1alpha2/{marks,l2}` | Opt-in L2 for one `loj/v1alpha3` package | AST-01, REF-02..07 |
 | `repository` | L0/L1 of every version, L3 `historyStructure`, L3 `evidence` | HIST, REV, TIME, TYPE, GLYPH |
 | `registry` | registry check of `loj-registry/v1alpha1` and `v1alpha2` Records; Record resolution | REG, RID |
 | `xref` | L4 `relationResolution`, `relationConsistency`, `timeConsistency`, `displayConsistency` | XREF-01..03, XREF-05/06 |
@@ -19,7 +20,7 @@ Target: loj-spec commit `45c3704cf37d10c8d8959dc8fbbb25b05d28bf75`, vendored as
 | `fixref` | Record, fixed and Revision references; structured conversion | FIXREF-02..07 |
 | `checks` | input kinds and dispatch (`Input`, `run`, `run_with_space`) | |
 
-Reserved checks (L2, L3 `sourceMatch`, L4 `clauseReference`) are not implemented and
+Reserved checks (L3 `sourceMatch`, L4 `clauseReference`) are not implemented and
 cannot be selected.
 
 ### Dependencies across checks
@@ -201,7 +202,7 @@ so this migration introduces no further shared layer.
 ## CLI
 
 ```text
-loj-validator check PATH [--level L0|L1|L3|L4]... [--category NAME]... [--check NAME]...
+loj-validator check PATH [--level L0|L1|L2|L3|L4]... [--category NAME]... [--check NAME]...
                          [--format json|text] [--ast FILE] [--registration-space SPACE] [--record ID]
 loj-validator check --registry DIR --repository DIR... [--category NAME]...
 loj-validator check BUNDLE [--repository-kind law|registry] [--base COMMIT] --head COMMIT
@@ -209,7 +210,8 @@ loj-validator check BUNDLE [--repository-kind law|registry] [--base COMMIT] --he
 loj-validator check BUNDLE --registry DIR --reference REF
 ```
 
-The JSON output is a report of `schemas/common/v1alpha1/report.schema.json`.
+Package reports for `loj/v1alpha3` use `schemas/common/v1alpha2/report.schema.json`
+(CORE-05 rows 3, 5 and 6). Rows 1, 2 and 4 retain `common/v1alpha1`.
 `law.yaml` and directories now default to the next specification; v1alpha1 is selected
 with `--profile v1alpha1`. Exit codes: 0 pass, 1 fail, 2 usage/tool error, 3 incomplete
 or nothing passed.
@@ -226,12 +228,13 @@ or nothing passed.
 - Negative cases require all listed diagnostics; expected result values govern aggregation.
 - `references` (CONF-01): every expected entry is reported with the same `target` and
   `result`, comparing split Record candidates as a set; extra references are allowed.
+- `nodeReferences`: match each listed target and result, and from when specified.
 - `resolution`: exact.
 
 | Suite | Normative | Passed | Informative (not counted) |
 |---|---|---|---|
 | loj/v1alpha2 | 232 | 232 | 1 (pkg-026, L2) |
-| loj/v1alpha3 | 7 | 7 | 0 |
+| loj/v1alpha3 | 27 | 27 | 0 |
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
 | loj-glyphs/v1alpha1 | 34 | 34 | 0 |
@@ -241,12 +244,24 @@ or nothing passed.
 | loj-rebuild/v1alpha1 | 7 | 7 | 0 |
 
 `loj/v1alpha3` shares the `loj/v1alpha2` pipeline. The manifest's `schemaVersion`
-selects the schemas and is carried by every diagnostic and the AST. The only
-difference is DISP-01: an item display may be `第` and exactly one NUM-01 kanji
+selects the schemas and is carried by every diagnostic and the AST. One difference
+is DISP-01: an item display may be `第` and exactly one NUM-01 kanji
 component (`第十一`), never digits, a branch or an empty rank. The number is compared
 without `第`, and the display and text keep it. Paragraphs and subitems never take
 this form, and each item is checked on its own, so ranked and plain items may be
 mixed. XREF-05 reads the law number of either version.
+
+For `loj/v1alpha3`, CommonMark link events identify marks. Inline marks
+contribute only raw label Markdown to L1 text, including for CHG-02 and
+GLYPH-04. Source fragments retain original byte ranges. L2 counts code
+points in each node's own text. An empty label (pkg-025) has no reportable
+`from` because the schema requires a positive length. REF-02 gives its byte span.
+L2 checks syntax even when L1 fails. Only a complete L1 tree supplies the
+package-wide ID index, amendment ancestry and sibling order for REF-03..06.
+To bound memory, a package may have at most 20,000 CommonMark links with
+the lojref scheme and 16 MiB of destinations after reference expansion.
+Exceeding either limit makes L1 and L2 incomplete (VAL-04).
+Packages default to L0 and L1. Selecting L2 on `loj/v1alpha2` is incomplete.
 
 Each Record is checked under the registry version it declares, and its diagnostics
 carry that version. `loj-registry/v1alpha2` adds the required `names` list (REG-06):
@@ -299,7 +314,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 482 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 502 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are

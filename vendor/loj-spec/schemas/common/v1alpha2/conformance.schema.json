@@ -1,0 +1,374 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha2/conformance.schema.json",
+  "$comment": "Canonical identifier only; publication at this URI is not required.",
+  "title": "LoJ conformance case index",
+  "type": "object",
+  "properties": {
+    "suite": {
+      "type": "string",
+      "$comment": "A pattern, not a list of the versions of 2026-11-26: a list would reject the index of every later version, of every kind and of the common types (DDR-032). The pattern also admits versions that have no suite (e.g. the frozen loj/v1alpha1); which suites exist is the set of manifests, checked by verify.py.",
+      "pattern": "^(loj|loj-history|loj-glyphs|loj-registry|loj-rebuild|common)/v[0-9]+(alpha|beta)?[0-9]*$"
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(pkg|common|hist|glyph|reg|rebuild)-[0-9]{3}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z]+-[0-9]{2}$"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "check": {
+            "enum": [
+              "L0",
+              "L1",
+              "L2",
+              "L3",
+              "L4",
+              "registry",
+              "rebuild",
+              "change",
+              "reference"
+            ]
+          },
+          "category": {
+            "enum": [
+              "historyStructure",
+              "evidence",
+              "sourceMatch",
+              "relationResolution",
+              "relationConsistency",
+              "timeConsistency",
+              "displayConsistency",
+              "clauseReference"
+            ]
+          },
+          "normative": {
+            "type": "boolean"
+          },
+          "input": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "package"
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "repository"
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "registry"
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "records"
+                  },
+                  "registry": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+                  },
+                  "repositories": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+                    },
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "registry",
+                  "repositories"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "change"
+                  },
+                  "bundle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+                  },
+                  "base": {
+                    "description": "The commit to compare from: the commits after it up to head are checked in order. Omitted for a check from the first commit of the canonical branch: every commit from the first commit up to head is checked in order, the first one with no record before it (CHG-03). The first commit is the commit without a parent, or the child of legacyBoundary when it is given.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "head": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "legacyBoundary": {
+                    "description": "The legacy boundary of a law repository whose canonical branch starts on a commit of the legacy repository, given to the change check as input (CHG-03): the parent of the first commit of the canonical branch. It and the commits reached from it by parents are legacy commits, not checked. Omitted when the canonical branch starts with a commit without a parent.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "repository": {
+                    "description": "The kind of repository the bundle holds, given to the change check as input (CHG-03): a law repository (law) or the repository of the registry (registry). Omitted for a law repository.",
+                    "enum": [
+                      "law",
+                      "registry"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "bundle",
+                  "head"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "reference"
+                  },
+                  "bundle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+                  },
+                  "registry": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+                  },
+                  "reference": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "bundle",
+                  "registry",
+                  "reference"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "expected": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "rejectedBy": {
+            "description": "Material management information (CONF-01; rules in CONTRIBUTING): the negative case's input does not conform to the schema of its schemaVersion. Used by the self-consistency checks of the spec artefacts only; it does not change how a case is satisfied.",
+            "const": "schema"
+          },
+          "derivedFrom": {
+            "description": "Material management information (CONF-01; rules in CONTRIBUTING): inputs made as a copy of another checked-in input. Applying the edits in order to the copy of from gives path. Used by the self-consistency checks of the spec artefacts only; it does not change how a case is satisfied.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^(?!\\.\\.?(/|$))(?!.*/\\.\\.?(/|$))[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+                },
+                "from": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^(?!\\.\\.?(/|$))(?!.*/\\.\\.?(/|$))[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+                },
+                "edits": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "file": {
+                            "type": "string",
+                            "minLength": 1,
+                            "pattern": "^(?!\\.\\.?(/|$))(?!.*/\\.\\.?(/|$))[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+                          },
+                          "old": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "new": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "file",
+                          "old",
+                          "new"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "file": {
+                            "type": "string",
+                            "minLength": 1,
+                            "pattern": "^(?!\\.\\.?(/|$))(?!.*/\\.\\.?(/|$))[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+                          },
+                          "content": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "file",
+                          "content"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "path",
+                "from",
+                "edits"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "requirements",
+          "check",
+          "normative",
+          "input",
+          "expected",
+          "success"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "rejectedBy"
+              ]
+            },
+            "then": {
+              "properties": {
+                "success": {
+                  "const": false
+                },
+                "input": {
+                  "properties": {
+                    "kind": {
+                      "not": {
+                        "const": "package"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "check": {
+                  "enum": [
+                    "L3",
+                    "L4"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "category"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "category"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "suite",
+    "cases"
+  ],
+  "additionalProperties": false
+}

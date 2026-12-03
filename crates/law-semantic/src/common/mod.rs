@@ -1,7 +1,8 @@
-//! Shared infrastructure for the next specification (`loj/v1alpha2` and the
+//! Shared infrastructure for the next specification (`loj/v1alpha2`, `loj/v1alpha3` and the
 //! `loj-history`, `loj-glyphs`, `loj-registry`, `loj-rebuild` kinds):
 //! strict byte and YAML loading (CORE-03), and the check report
-//! (`schemas/common/v1alpha1/report.schema.json`).
+//! (`schemas/common/v1alpha2/report.schema.json` for loj/v1alpha3 packages,
+//! `schemas/common/v1alpha1/report.schema.json` otherwise).
 //!
 //! `budget`, `markdown`, `number` and the YAML reader are also used by
 //! the loj/v1alpha1 pipeline, which has the same rules for them.
@@ -19,7 +20,7 @@ pub mod yaml;
 pub use report::{Check, Class, Diagnostic, Report, ResultValue};
 
 /// loj-spec commit of the vendored next specification.
-pub const SPEC_COMMIT: &str = "45c3704cf37d10c8d8959dc8fbbb25b05d28bf75";
+pub const SPEC_COMMIT: &str = "7edd628199f1ed7ac83245a3b5b9a514daf7dc07";
 /// Rule namespace of the common requirements.
 pub const COMMON: &str = "common/v1alpha1";
 /// Per-file read limit; larger inputs are reported as incomplete.
