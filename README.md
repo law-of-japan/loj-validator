@@ -70,12 +70,12 @@ v1alpha1の正式適合データはライセンス・commit・SHA-256一覧と�
 
 ## 次期仕様の使い方
 
-固定仕様は `2c47c8d543e8bf254425f187da698677259c7d50`、対応済みの版の規範適合ケースは782件です。
-版パッケージは`loj/v1alpha2`と草案の`loj/v1alpha3`を読みます。`loj/v1alpha3`は、号の表示番号に
+固定仕様は `45a600dcecc02c25689287c7c7b1725495756759`、対応済みの版の規範適合ケースは782件です。
+版パッケージは`loj/v1alpha2`と`loj/v1alpha3`を読みます。`loj/v1alpha3`は、号の表示番号に
 「第一」のような順位表示（「第」と漢数字一成分）を認めます（DISP-01）。本文と別表で`role=header`を持つ行を扱い、別表の表と行をL2で参照できます。リンク先の`lojxref:`は予約され、L1の違反になります（REF-08）。
-登録台帳のRecordは`loj-registry/v1alpha1`と草案の`loj-registry/v1alpha2`を読み、Recordごとに宣言した版で検査します。
+登録台帳のRecordは`loj-registry/v1alpha1`と`loj-registry/v1alpha2`を読み、Recordごとに宣言した版で検査します。
 `loj-registry/v1alpha2`では、名称（`names`）をREG-06で検査し、名称を参照の解決に使いません。
-字体注記は`loj-glyphs/v1alpha1`と草案の`loj-glyphs/v1alpha2`を読み、ファイルごとに宣言した版で検査します。
+字体注記は`loj-glyphs/v1alpha1`と`loj-glyphs/v1alpha2`を読み、ファイルごとに宣言した版で検査します。
 `loj-glyphs/v1alpha2`では、Unicode 15.1のUnihanでIRG出典がK0だけの互換漢字を`selected`とした注記を、
 L3根拠のGLYPH-06の違反にします。
 
