@@ -10,6 +10,7 @@ pub struct Check {
 
 impl Check {
     pub const L0: Check = Check::plain("L0");
+    pub const L2: Check = Check::plain("L2");
     pub const L1: Check = Check::plain("L1");
     pub const REGISTRY: Check = Check::plain("registry");
     pub const REBUILD: Check = Check::plain("rebuild");
@@ -48,7 +49,7 @@ impl Check {
     /// # Errors
     ///
     /// The name is not a check, or names a check that is reserved and not
-    /// implemented (`L2`, `L3/sourceMatch`, `L4/clauseReference`).
+    /// implemented (`L3/sourceMatch`, `L4/clauseReference`).
     pub fn parse(s: &str) -> Result<Vec<Check>, String> {
         let (check, category) = match s.split_once('/') {
             Some((c, k)) => (c, Some(k)),
@@ -57,6 +58,7 @@ impl Check {
         let all: &[Check] = &[
             Check::L0,
             Check::L1,
+            Check::L2,
             Check::HISTORY_STRUCTURE,
             Check::EVIDENCE,
             Check::RELATION_RESOLUTION,
@@ -75,7 +77,7 @@ impl Check {
             .collect();
         if found.is_empty() {
             return Err(match (check, category) {
-                ("L2", _) | ("L3", Some("sourceMatch")) | ("L4", Some("clauseReference")) => {
+                ("L3", Some("sourceMatch")) | ("L4", Some("clauseReference")) => {
                     format!("{s} is reserved and not implemented")
                 }
                 _ => format!("unknown check: {s}"),
@@ -238,6 +240,7 @@ pub struct Report {
     pub target: Map<String, Value>,
     pub results: Vec<(Check, ResultValue)>,
     pub diagnostics: Vec<Diagnostic>,
+    pub node_references: Vec<Value>,
     pub references: Vec<Value>,
     /// L3/L4 results grouped by input Record (VAL-05/06).
     pub records: Vec<(String, Report)>,
@@ -269,6 +272,7 @@ impl Report {
             self.set(c, r);
         }
         self.diagnostics.extend(other.diagnostics);
+        self.node_references.extend(other.node_references);
         self.references.extend(other.references);
         self.records.extend(other.records);
         if other.resolution.is_some() {
@@ -293,6 +297,9 @@ impl Report {
             }).collect::<Vec<_>>(),
             "diagnostics": self.diagnostics.iter().map(Diagnostic::to_json).collect::<Vec<_>>(),
         });
+        if !self.node_references.is_empty() {
+            v["nodeReferences"] = json!(self.node_references);
+        }
         if !self.references.is_empty() {
             v["references"] = json!(self.references);
         }
@@ -335,7 +342,7 @@ mod tests {
         let v = super::super::validator(schema, &[]);
         assert!(v.is_valid(&r.to_json()), "{}", r.to_json());
         assert_eq!(r.exit_code(), 3);
-        assert!(Check::parse("L2").is_err());
+        assert_eq!(Check::parse("L2").unwrap(), [Check::L2]);
         assert!(Check::parse("L3/sourceMatch").is_err());
         assert_eq!(Check::parse("L3").unwrap().len(), 2);
     }

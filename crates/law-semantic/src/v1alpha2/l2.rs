@@ -1,0 +1,181 @@
+//! REF-02..07. Resolution uses the complete package tree in document order.
+use super::{marks::Mark, SCHEMA_VERSION_V3};
+use crate::common::{Check, Class, Diagnostic, Report, ResultValue};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+fn position(s: &str) -> bool {
+    !s.is_empty() && !s.starts_with('0') && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+fn number(s: &str) -> bool {
+    s.split('-').all(|part| part.len() <= 4 && position(part))
+}
+
+fn key(s: &str) -> bool {
+    s.starts_with(|c: char| c.is_ascii_lowercase())
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+// grammar/v1alpha3/references.ebnf. Structure is deliberately left to REF-04.
+fn node_ref(s: &str) -> bool {
+    let mut parts = s.split('/');
+    match parts.next() {
+        Some("toc" | "preamble" | "enact-statement") => return parts.next().is_none(),
+        Some("appendix") => return parts.next().is_some_and(key) && parts.next().is_none(),
+        Some("supplement") if parts.next().is_some_and(key) => (),
+        Some("main") => (),
+        _ => return false,
+    }
+    while let Some(step) = parts.next() {
+        if step == "content" {
+            continue;
+        }
+        let Some(arg) = parts.next() else {
+            return false;
+        };
+        let valid = match step {
+            "part" | "chapter" | "section" | "subsection" | "division" | "paragraph" | "item"
+            | "list" | "table" | "amendment" => number(arg),
+            "article" => arg
+                .split_once(':')
+                .map_or_else(|| number(arg), |(a, b)| number(a) && number(b)),
+            "subitem" => {
+                (arg == "10" || (arg.len() == 1 && position(arg)))
+                    && parts.next().is_some_and(number)
+            }
+            "cell" => position(arg),
+            "row" => {
+                arg.len() == 4
+                    && arg
+                        .bytes()
+                        .all(|b| b"0123456789abcdefghjkmnpqrstvwxyz".contains(&b))
+            }
+            _ => false,
+        };
+        if !valid {
+            return false;
+        }
+    }
+    true
+}
+
+struct Node<'a> {
+    parent: &'a str,
+    kind: &'a str,
+    order: usize,
+    amendment: bool,
+}
+
+type Index<'a> = HashMap<&'a str, Node<'a>>;
+
+fn index<'a>(node: &'a Value, parent: &'a str, inside: bool, nodes: &mut Index<'a>) {
+    if crate::cancellation::checkpoint() {
+        return;
+    }
+    let (Some(id), Some(kind)) = (node["id"].as_str(), node["kind"].as_str()) else {
+        return;
+    };
+    let amendment = inside || matches!(kind, "Amendment" | "AmendmentContent");
+    nodes.insert(
+        id,
+        Node {
+            parent,
+            kind,
+            order: nodes.len(),
+            amendment,
+        },
+    );
+    if let Some(content) = node["content"].as_array() {
+        for child in content {
+            index(child, id, amendment, nodes);
+        }
+    }
+}
+
+fn resolve(mark: &Mark, law: Option<&str>, nodes: &Index, report: &mut Report) -> ResultValue {
+    let mut result = ResultValue::Pass;
+    let mut issue = |rule, message: &str, class| {
+        result = result.worst(if class == Class::Error {
+            ResultValue::Fail
+        } else {
+            ResultValue::Incomplete
+        });
+        report.diagnostics.push(
+            Diagnostic::error(rule, SCHEMA_VERSION_V3, message)
+                .with_class(class)
+                .at(&mark.path, Some((mark.span.start, mark.span.end))),
+        );
+    };
+    let mut ends = mark.target.split("..");
+    let start = ends.next().unwrap_or_default();
+    let end = ends.next();
+    if !mark.form_ok
+        || !node_ref(start)
+        || end.is_some_and(|s| !node_ref(s))
+        || ends.next().is_some()
+    {
+        issue("REF-02", "Invalid reference mark syntax", Class::Error);
+    } else if let Some(law) = law {
+        if nodes.get(mark.node.as_str()).is_some_and(|n| n.amendment) {
+            issue("REF-03", "Reference inside an amendment", Class::Error);
+        }
+        let mut lookup = |target: &str| match nodes.get(format!("{law}/{target}").as_str()) {
+            None => {
+                issue("REF-04", "Reference target does not exist", Class::Error);
+                None
+            }
+            Some(n) if n.amendment || matches!(n.kind, "Law" | "Cell") => {
+                issue("REF-05", "Disallowed reference target", Class::Error);
+                None
+            }
+            found => found,
+        };
+        if let (Some(a), Some(b)) = (lookup(start), end.and_then(lookup)) {
+            if a.parent != b.parent || a.kind != b.kind || a.order >= b.order {
+                issue(
+                    "REF-06",
+                    "Range requires distinct siblings of the same kind in order",
+                    Class::Error,
+                );
+            }
+        }
+    } else {
+        issue(
+            "REF-07",
+            "Resolution requires a passing L1 check",
+            Class::Undetermined,
+        );
+    }
+    result
+}
+
+pub(super) fn check(marks: &[Mark], ast: Option<&Value>, report: &mut Report) {
+    let mut nodes = Index::new();
+    if let Some(tree) = ast.filter(|_| !marks.is_empty()) {
+        index(&tree["root"], "", false, &mut nodes);
+    }
+    let law = ast.and_then(|tree| tree["law"]["id"].as_str());
+    let mut overall = ResultValue::NotApplicable;
+    for mark in marks {
+        if crate::cancellation::checkpoint() {
+            return;
+        }
+        let result = resolve(mark, law, &nodes, report);
+        overall = overall.worst(result);
+        let status = match result {
+            ResultValue::Pass => "resolved",
+            ResultValue::Fail => "error",
+            _ => "undetermined",
+        };
+        let mut entry = json!({"target":mark.target, "result":status});
+        // pkg-025: no display text exists. The report schema requires
+        // length >= 1 when from is present. Keep the raw diagnostic span.
+        if law.is_some() && mark.length > 0 {
+            entry["from"] = json!({"node":mark.node, "offset":mark.offset, "length":mark.length});
+        }
+        report.node_references.push(entry);
+    }
+    report.set(Check::L2, overall);
+}
