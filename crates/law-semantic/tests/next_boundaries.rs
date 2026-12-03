@@ -892,6 +892,40 @@ fn reserved_links_are_l1_only_and_do_not_change_v2() {
 }
 
 #[test]
+fn appendix_marker_names_apply_even_when_attributes_are_invalid() {
+    use law_semantic::v1alpha2::{check_with_fallback, Version};
+    let dir = fixture("conformance/v1alpha3/invalid/pkg-279");
+    let first = "# 別表第一\r\n\r\n| 雲 |\r\n| --- |\r\n| 雨雲 |\r\n";
+    dir.write("title.md", first);
+    let check = || check_with_fallback(&dir.0, &[Check::L1], Version::V1alpha2);
+    dir.write("second.md", "<!-- loj:table -->\n");
+    let current = check();
+    assert!(rules(&current).iter().any(|r| r == "DIR-01"));
+    let gfm = current
+        .report
+        .diagnostics
+        .iter()
+        .find(|d| d.rule == "TABLE-01")
+        .unwrap();
+    assert_eq!(gfm.schema_version, "loj/v1alpha3");
+    assert_eq!(gfm.location.as_ref().unwrap()["path"], "title.md");
+    assert_eq!(gfm.location.as_ref().unwrap()["end"], first.len());
+    for marker in ["<!-- loj:foo -->", "<!-- loj:paragraph number=x -->"] {
+        dir.write("second.md", marker);
+        let current = check();
+        assert!(rules(&current).iter().any(|r| r == "HEAD-03"));
+        assert!(!rules(&current).iter().any(|r| r == "TABLE-01"));
+    }
+    dir.write(
+        "second.md",
+        "\x60\x60\x60\n<!-- loj:table -->\n\x60\x60\x60\n",
+    );
+    assert!(rules(&check()).is_empty());
+    dir.write("title.md", format!("\u{feff}{first}"));
+    assert!(rules(&check()).iter().any(|r| r == "BASIC-02"));
+}
+
+#[test]
 fn row_roles_are_versioned_and_checked_per_table() {
     let dir = Scratch::new();
     let table = "<!-- loj:table number=1 -->\n<!-- loj:row key=k3v9 role=header -->\n<!-- loj:cell -->\n見出し\n<!-- loj:end-cell -->\n<!-- loj:end-row -->\n<!-- loj:end-table -->";

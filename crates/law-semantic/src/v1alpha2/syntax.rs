@@ -623,6 +623,7 @@ struct Builder<'a> {
     /// Scope name of the previous document.
     previous: String,
     visited: HashSet<String>,
+    structured_appendices: HashSet<usize>,
     // PRE-01/02: only before the first structural heading of the main scope.
     main_heading_seen: bool,
     preamble_seen: bool,
@@ -706,6 +707,7 @@ impl<'a> Builder<'a> {
             groups: Vec::new(),
             previous: String::new(),
             visited: HashSet::new(),
+            structured_appendices: HashSet::new(),
             main_heading_seen: false,
             preamble_seen: false,
         }
@@ -1123,23 +1125,34 @@ impl<'a> Builder<'a> {
     /// A reserved marker line (DIR-01, DIR-02).
     fn reserved_marker(&mut self, doc: &mut Document, span: &Range<usize>, ctx: &mut Context) {
         let path = doc.path;
-        let parsed = parse_marker(bare(&doc.source[span.clone()]), ctx.version);
-        let table_marker = match &parsed {
-            Ok(Marker::Open(open)) => matches!(open.kind(), Kind::Table | Kind::Row | Kind::Cell),
-            Ok(Marker::Close(Kind::Table | Kind::Row | Kind::Cell)) | Err(_) => true,
-            _ => false,
-        };
-        if doc.appendix && (ctx.version != super::Version::V1alpha3 || !table_marker) {
-            ctx.diag(
-                "HEAD-03",
-                "Reserved marker in appendix",
-                path,
-                span.start,
-                span.end,
-            );
-            return;
+        let line = bare(&doc.source[span.clone()]);
+        if doc.appendix {
+            // MD-01 has already selected a reserved comment. Its name determines
+            // HEAD-03 and TABLE-01 even when DIR-01 rejects the attributes.
+            let name = line
+                .split_once(':')
+                .and_then(|(_, rest)| rest.trim_end_matches("-->").split_ascii_whitespace().next());
+            let v3 = ctx.version == super::Version::V1alpha3;
+            if v3 && name == Some("table") {
+                self.structured_appendices.insert(doc.scope);
+            }
+            if !v3
+                || !matches!(
+                    name,
+                    Some("table" | "row" | "cell" | "end-table" | "end-row" | "end-cell")
+                )
+            {
+                ctx.diag(
+                    "HEAD-03",
+                    "Reserved marker in appendix",
+                    path,
+                    span.start,
+                    span.end,
+                );
+                return;
+            }
         }
-        let m = match parsed {
+        let m = match parse_marker(line, ctx.version) {
             Ok(m) => m,
             Err(e) => {
                 ctx.diag(
@@ -1414,7 +1427,7 @@ impl<'a> Builder<'a> {
                     && self
                         .scopes
                         .get(scope)
-                        .is_some_and(|&i| nodes[i].children(nodes, Kind::Table).next().is_some())
+                        .is_some_and(|i| self.structured_appendices.contains(i))
                     && validation::has_gfm_table(source)
                 {
                     ctx.diag(
@@ -1547,6 +1560,20 @@ fn outside(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn article_labels_distinguish_ranges_and_branches() {
+        use crate::common::Class;
+        let range = "law/main/article/3:5";
+        assert_eq!(article_scope("第三条から第五条まで", range), None);
+        assert_eq!(article_scope("第四条", range), Some(Class::Undetermined));
+        assert_eq!(article_scope("第六条", range), Some(Class::Error));
+        assert_eq!(article_scope("第三条の二", "law/main/article/3-2"), None);
+        assert_eq!(
+            article_scope("第三条の二", "law/main/article/3"),
+            Some(Class::Error)
+        );
+    }
 
     #[test]
     fn whitespace_and_nested_captions_use_pinned_rules() {
