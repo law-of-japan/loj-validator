@@ -19,7 +19,7 @@ struct Combination {
     registry: &'static str,
 }
 
-const TABLE: [Combination; 7] = [
+const TABLE: [Combination; 8] = [
     row(
         1,
         "loj/v1alpha2",
@@ -69,6 +69,14 @@ const TABLE: [Combination; 7] = [
         None,
         "loj-registry/v1alpha2",
     ),
+    Combination {
+        number: 13,
+        loj: "loj/v1alpha4",
+        history: "loj-history/v1alpha2",
+        glyphs: "loj-glyphs/v1alpha3",
+        rebuild: None,
+        registry: "loj-registry/v1alpha2",
+    },
 ];
 const HISTORY: &str = "loj-history/v1alpha1";
 const REBUILD: &str = "loj-rebuild/v1alpha1";

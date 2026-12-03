@@ -127,6 +127,10 @@ pub fn load_yaml(path: &std::path::Path) -> Loaded {
         Ok(b) => b,
         Err(e) => return Loaded::Unreadable(e.to_string()),
     };
+    parse_yaml_bytes(bytes)
+}
+
+pub(crate) fn parse_yaml_bytes(bytes: Vec<u8>) -> Loaded {
     let text = match strict_text(bytes) {
         Ok(t) => t,
         Err(e) => return Loaded::Invalid(e.to_string()),

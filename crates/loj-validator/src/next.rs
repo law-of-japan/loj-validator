@@ -2,7 +2,7 @@
 //! loj-history, loj-glyphs, loj-registry, loj-rebuild kinds). Package reports for loj/v1alpha3
 //! follow `schemas/common/v1alpha2/report.schema.json`. Other reports follow
 //! `schemas/common/v1alpha1/report.schema.json`.
-use law_semantic::checks::{run_with_space, Input, RepositoryKind};
+use law_semantic::checks::{run_with_fetch, Input, RepositoryKind};
 use law_semantic::common::{Check, Report};
 use std::path::PathBuf;
 
@@ -30,8 +30,10 @@ pub const USAGE: &str =
   --ast is package-only; --registration-space requires a registry input.
   Checks: L0, L1, L2 (loj/v1alpha3 or loj/v1alpha4 package), L3[/category], L4[/category], registry, rebuild, change, reference.
   Select --check L4/clauseReference explicitly for loj/v1alpha4 (clauseReferences).
-  L3/sourceMatch remains reserved.
-  Defaults exclude L2 and clauseReference.
+  Select --check L3/sourceMatch for collation.yaml and artifacts/<sha256>.bin.
+  --artifact-base HTTPS_URL enables fetching missing artifacts with curl (default offline).
+  sourceMatch reports nodes, matched, confirmed and networkUsed. Differences appear in diagnostics.
+  Defaults exclude L2, sourceMatch and clauseReference.
   Unix CLI: SIGINT/SIGTERM stop git groups and clean temporary directories, then
   exit 3; JSON reports error.kind=incomplete. Other checks stop at per-file,
   revision, record, commit and Markdown token checkpoints; a single parse,
@@ -46,6 +48,7 @@ pub struct Args {
     pub ast: Option<PathBuf>,
     pub registration_space: Option<String>,
     pub record: Option<String>,
+    pub artifact_base: Option<String>,
 }
 
 /// Read the arguments of a next-specification check.
@@ -64,6 +67,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
     let mut repository_kind = None;
     let mut registration_space = None;
     let mut record = None;
+    let mut artifact_base = None;
     let mut repositories = Vec::new();
     let (mut base, mut head, mut reference) = (None, None, None);
     let mut legacy_boundary = None;
@@ -99,6 +103,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--level" => levels.extend(value.split(',').map(str::to_owned)),
             "--category" => categories.extend(value.split(',').map(str::to_owned)),
             "--check" => named.extend(value.split(',').map(str::to_owned)),
+            "--artifact-base" => once(&mut artifact_base, value)?,
             "--registry" => once(&mut registry, value)?,
             "--record" => once(&mut record, value)?,
             "--registration-space" => once(&mut registration_space, value)?,
@@ -214,7 +219,16 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
     if checks.is_empty() {
         checks = input.default_checks();
     }
+    if let Some(base) = &artifact_base {
+        if !matches!(input, Input::Repository(_))
+            || !checks.contains(&Check::SOURCE_MATCH)
+            || !valid_base(base)
+        {
+            return Err("--artifact-base requires an HTTPS directory URL and L3/sourceMatch on a repository".into());
+        }
+    }
     Ok(Args {
+        artifact_base,
         input,
         checks,
         json,
@@ -246,10 +260,17 @@ pub fn execute(args: &Args) -> (String, i32) {
         }
         r.report
     } else {
-        run_with_space(
+        let mut fetch =
+            |hex: &str, limit| fetch_artifact(args.artifact_base.as_deref()?, hex, limit);
+        run_with_fetch(
             &args.input,
             &args.checks,
             args.registration_space.as_deref(),
+            if args.artifact_base.is_some() {
+                Some(&mut fetch)
+            } else {
+                None
+            },
         )
     };
     let report = if let Some(id) = &args.record {
@@ -292,6 +313,15 @@ pub fn execute(args: &Args) -> (String, i32) {
             d.class, d.rule, d.schema_version, d.message
         ));
     }
+    if let Some(m) = &report.source_match {
+        s.push_str(&format!(
+            "sourceMatch matched={} confirmed={} networkUsed={}\n",
+            m["matched"], m["confirmed"], m["networkUsed"]
+        ));
+        for node in m["nodes"].as_array().into_iter().flatten() {
+            s.push_str(&format!("{node}\n"));
+        }
+    }
     for entry in &report.clause_references {
         s.push_str(&format!(
             "{} lojxref:{} from {}\n",
@@ -316,4 +346,53 @@ pub fn execute(args: &Args) -> (String, i32) {
         }
     }
     (s, code)
+}
+
+fn valid_base(base: &str) -> bool {
+    let Some(rest) = base.strip_prefix("https://") else {
+        return false;
+    };
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    !host.is_empty()
+        && host
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".-".contains(&b))
+        && path
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"/._~-".contains(&b))
+        && !path.split('/').any(|p| matches!(p, "." | ".."))
+}
+
+// The origin comes exclusively from the caller. Never follow metadata URIs,
+// redirects or curl configuration. Bound stdout independently of Content-Length.
+fn fetch_artifact(base: &str, hex: &str, limit: u64) -> Option<Vec<u8>> {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new("curl")
+        .args([
+            "-q",
+            "--proto",
+            "=https",
+            "--globoff",
+            "--fail",
+            "--silent",
+            "--max-time",
+            "20",
+            "--max-filesize",
+        ])
+        .arg(limit.to_string())
+        .arg(format!("{}/{hex}.bin", base.trim_end_matches('/')))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut bytes = Vec::new();
+    let read = child.stdout.take()?.take(limit + 1).read_to_end(&mut bytes);
+    if read.is_err() || bytes.len() as u64 > limit {
+        let _ = child.kill();
+        let _ = child.wait();
+        return None;
+    }
+    child.wait().ok()?.success().then_some(bytes)
 }

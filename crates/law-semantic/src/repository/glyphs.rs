@@ -5,7 +5,7 @@
 //! placed and the note is `ambiguous`. Each notes file is checked under the
 //! version it declares, and its diagnostics carry that version.
 use super::history::list;
-use super::{EVIDENCE as EV, GLYPHS, GLYPHS_V2};
+use super::{EVIDENCE as EV, GLYPHS, GLYPHS_V2, GLYPHS_V3};
 use crate::common::findings::{common_type_rule, Findings};
 use crate::common::{load_yaml, Check, Loaded, COMMON};
 use serde_json::Value;
@@ -80,6 +80,7 @@ pub const SCHEMA_V2: &str =
 pub(crate) fn version(doc: &Value) -> Option<&'static str> {
     match doc["schemaVersion"].as_str() {
         Some(GLYPHS) => Some(GLYPHS),
+        Some(GLYPHS_V3) => Some(GLYPHS_V3),
         Some(GLYPHS_V2) => Some(GLYPHS_V2),
         _ => None,
     }
@@ -87,12 +88,21 @@ pub(crate) fn version(doc: &Value) -> Option<&'static str> {
 
 /// The schema of a supported version; `None` for any other, so that a
 /// version added to [`version`] without a schema is never checked as another.
-fn validator(version: &str) -> Option<&'static jsonschema::Validator> {
+pub(super) fn validator(version: &str) -> Option<&'static jsonschema::Validator> {
     static V1: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
     static V2: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+    static V3: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
     let types = super::history::TYPES;
     match version {
         GLYPHS => Some(V1.get_or_init(|| crate::common::validator(SCHEMA, &[types]))),
+        GLYPHS_V3 => Some(V3.get_or_init(|| {
+            crate::common::validator(
+                include_str!(
+                    "../../../../vendor/loj-spec/schemas/loj-glyphs/v1alpha3/glyphs.schema.json"
+                ),
+                &[super::history::TYPES_V3],
+            )
+        })),
         GLYPHS_V2 => Some(V2.get_or_init(|| crate::common::validator(SCHEMA_V2, &[types]))),
         _ => None,
     }
@@ -103,6 +113,9 @@ fn classify(
     instance: &str,
     glyphs: &'static str,
 ) -> (Check, &'static str, &'static str) {
+    if glyphs == GLYPHS_V3 && instance.contains("/evidence/") {
+        return (EV, "TYPE-03", super::collation::COMMON);
+    }
     if let Some((check, rule)) = common_type_rule(schema_path) {
         if !schema_path.contains("/$defs/revisionId") {
             return (check, rule, COMMON);
@@ -126,7 +139,7 @@ fn classify(
 
 /// Text addressed by notes: per node ID, own text (children excluded) and display.
 pub(crate) struct Texts {
-    nodes: HashMap<String, (String, String, bool)>,
+    pub(super) nodes: HashMap<String, (String, String, bool)>,
 }
 
 impl Texts {
@@ -185,7 +198,7 @@ pub(super) fn compat(c: char) -> bool {
                 | 0xFA29
         )
 }
-fn selector(c: char) -> bool {
+pub(super) fn selector(c: char) -> bool {
     matches!(c as u32, 0xFE00..=0xFE0F | 0xE0100..=0xE01EF)
 }
 fn forbidden(c: char) -> bool {
@@ -200,6 +213,7 @@ pub(crate) fn check(
     notes: Option<&str>,
     ast: Option<&Value>,
     sources: &SourceKinds,
+    history: &Value,
     f: &mut Findings,
 ) {
     f.applicable.insert(EV);
@@ -227,6 +241,11 @@ pub(crate) fn check(
     let entries = doc.as_ref().map_or(&[][..], |d| list(&d["notes"]));
     if let Some(d) = &doc {
         document(d, entries, revision, file, sources, sv, f);
+        if sv == GLYPHS_V3 {
+            for note in entries {
+                super::collation::bindings(history, &note["evidence"], EV, file, f);
+            }
+        }
     }
     // GLYPH-11 / VAL-02: notes address L1 node IDs; without a valid AST they are not judged.
     let texts = Texts::from_ast(ast);
@@ -236,7 +255,22 @@ pub(crate) fn check(
 
 /// GLYPH-01: read the notes file `n`. `None` when it cannot be used.
 fn load(repo: &Path, n: &str, f: &mut Findings) -> Option<Value> {
-    match load_yaml(&repo.join(n)) {
+    let Some(path) = crate::common::documents::DocumentPaths::new(&repo.join("history.yaml"))
+        .ok()
+        .and_then(|mut paths| paths.resolve_yaml(n).ok())
+    else {
+        f.note(
+            EV,
+            crate::common::Class::Undetermined,
+            "GLYPH-01",
+            GLYPHS,
+            "Cannot resolve notes within repository",
+            n,
+            "",
+        );
+        return None;
+    };
+    match load_yaml(&path) {
         Loaded::Unreadable(_) => {
             // HIST-08 reports the missing file; the evidence cannot be judged.
             f.incomplete.insert(EV);
@@ -349,7 +383,7 @@ fn document(
             );
         }
         // GLYPH-06 (v1alpha2): a K0-only compatibility ideograph is not selected.
-        if sv == GLYPHS_V2
+        if sv != GLYPHS
             && n["kind"] == "selected"
             && n["recorded"]
                 .as_str()
@@ -586,14 +620,14 @@ mod tests {
     #[test]
     fn notes_are_validated_by_the_schema_of_their_version() {
         let doc = |sv: &str| json!({"schemaVersion": sv, "revision": "q7v3n2xc", "notes": []});
-        for sv in [GLYPHS, GLYPHS_V2] {
+        for sv in [GLYPHS, GLYPHS_V2, GLYPHS_V3] {
             assert_eq!(version(&doc(sv)), Some(sv));
             assert!(validator(sv).unwrap().is_valid(&doc(sv)), "{sv}");
         }
         assert!(!validator(GLYPHS).unwrap().is_valid(&doc(GLYPHS_V2)));
         assert!(!validator(GLYPHS_V2).unwrap().is_valid(&doc(GLYPHS)));
-        assert!(validator("loj-glyphs/v1alpha3").is_none());
-        assert_eq!(version(&doc("loj-glyphs/v1alpha3")), None);
+        assert!(validator("loj-glyphs/v1alpha4").is_none());
+        assert_eq!(version(&doc("loj-glyphs/v1alpha4")), None);
     }
 
     #[test]
@@ -635,6 +669,7 @@ mod tests {
             Some(&name),
             Some(&ast),
             &SourceKinds::new(),
+            &Value::Null,
             &mut f,
         );
         std::fs::remove_file(root.join(name)).unwrap();

@@ -173,22 +173,26 @@ fn result_value(s: &str) -> ResultValue {
 
 /// CONF-01 compares diagnostic identity and only explicitly expected positions.
 fn diagnostic_matches(expected: &Value, actual: &Value) -> bool {
-    ["rule", "schemaVersion", "class"].iter().all(|key| {
-        expected
-            .get(*key)
-            .is_some_and(|value| value.is_string() && actual.get(*key) == Some(value))
-    }) && expected.get("location").is_none_or(|location| {
-        ["path", "start", "end"].iter().all(|key| {
-            location.get(*key).is_some_and(|value| {
-                let valid = if *key == "path" {
-                    value.is_string()
-                } else {
-                    value.is_u64()
-                };
-                valid && actual["location"].get(*key) == Some(value)
+    expected
+        .get("difference")
+        .is_none_or(|d| actual.get("difference") == Some(d))
+        && ["rule", "schemaVersion", "class"].iter().all(|key| {
+            expected
+                .get(*key)
+                .is_some_and(|value| value.is_string() && actual.get(*key) == Some(value))
+        })
+        && expected.get("location").is_none_or(|location| {
+            ["path", "start", "end"].iter().all(|key| {
+                location.get(*key).is_some_and(|value| {
+                    let valid = if *key == "path" {
+                        value.is_string()
+                    } else {
+                        value.is_u64()
+                    };
+                    valid && actual["location"].get(*key) == Some(value)
+                })
             })
         })
-    })
 }
 
 /// VAL-07 assigns common types to their containing file's check. The report
@@ -207,6 +211,7 @@ fn diagnostic_belongs_to(d: &Value, own: &[Check]) -> bool {
             "XREF-02" => Check::RELATION_CONSISTENCY,
             "XREF-03" | "XREF-06" => Check::TIME_CONSISTENCY,
             "XREF-05" => Check::DISPLAY_CONSISTENCY,
+            "XREF-04" | "XREF-07" | "XREF-08" | "XREF-09" => Check::CLAUSE_REFERENCE,
             _ => panic!("unclassified cross-record diagnostic: {rule}"),
         },
         "BASIC" | "MAN" => match rule {
@@ -214,12 +219,22 @@ fn diagnostic_belongs_to(d: &Value, own: &[Check]) -> bool {
             "BASIC-04" | "MAN-03" if path.ends_with(".md") => Check::L1,
             _ => Check::L0,
         },
-        "REF" if rule != "REF-01" => Check::L2,
+        "REF"
+            if matches!(
+                rule,
+                "REF-02" | "REF-03" | "REF-04" | "REF-05" | "REF-06" | "REF-07"
+            ) =>
+        {
+            Check::L2
+        }
+        "SRCM" | "COLL" => Check::SOURCE_MATCH,
         "MD" | "HEAD" | "NUM" | "DIR" | "DISP" | "AST" | "SRC" | "ID" | "REF" | "PARA"
         | "TABLE" | "PRE" | "TOC" => Check::L1,
         "HIST" | "REV" => Check::HISTORY_STRUCTURE,
         "TYPE" | "TIME" | "GLYPH" | "FIXREF" | "RID" => {
-            if path.contains("records/") {
+            if path.ends_with("collation.yaml") {
+                Check::SOURCE_MATCH
+            } else if path.contains("records/") {
                 Check::REGISTRY
             } else if path.ends_with("rebuild.yaml") {
                 Check::REBUILD
@@ -425,6 +440,11 @@ fn problems(case: &Value, expected: &Value, actual: &Actual) -> Vec<String> {
             }
         }
     }
+    if let Some(want) = expected.get("sourceMatch") {
+        if want != &json["sourceMatch"] {
+            problems.push(format!("expected {want}, got {}", json["sourceMatch"]));
+        }
+    }
     if let Some(want) = expected["clauseReferences"].as_array() {
         let mut got = report.clause_references.clone();
         for w in want {
@@ -579,6 +599,11 @@ fn package_v1alpha2() {
     suite("v1alpha2");
 }
 
+#[test]
+fn draft_sources() {
+    suite("loj-glyphs/v1alpha3");
+    suite("loj-collation/v1alpha1");
+}
 #[test]
 fn draft_clauses() {
     suite("v1alpha4");

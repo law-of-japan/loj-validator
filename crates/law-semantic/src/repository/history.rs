@@ -10,6 +10,8 @@ use std::path::Path;
 
 pub const SCHEMA: &str =
     include_str!("../../../../vendor/loj-spec/schemas/loj-history/v1alpha1/history.schema.json");
+pub const TYPES_V3: &str =
+    include_str!("../../../../vendor/loj-spec/schemas/common/v1alpha3/types.schema.json");
 pub const TYPES: &str =
     include_str!("../../../../vendor/loj-spec/schemas/common/v1alpha1/types.schema.json");
 
@@ -223,7 +225,27 @@ type ById<'a> = HashMap<&'a str, &'a Value>;
 pub(crate) fn check(h: &Value, repo: &Path, f: &mut Findings) {
     f.applicable.insert(HS);
     f.applicable.insert(EV);
-    f.schema(validator(), h, FILE, classify);
+    if h["schemaVersion"] == super::HISTORY_V2 {
+        static V2: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+        let schema = V2.get_or_init(|| {
+            crate::common::validator(
+                include_str!(
+                    "../../../../vendor/loj-spec/schemas/loj-history/v1alpha2/history.schema.json"
+                ),
+                &[TYPES_V3],
+            )
+        });
+        f.schema(schema, h, FILE, |p, i| {
+            if i.starts_with("/sources/") && i.contains("/artifacts") {
+                (EV, "TYPE-02", super::collation::COMMON)
+            } else {
+                classify(p, i)
+            }
+        });
+        super::collation::validate_sources(h, f);
+    } else {
+        f.schema(validator(), h, FILE, classify);
+    }
     let sources = source_ids(h, f);
     evidence_sources(h, &sources, f);
     let relations = relation_ids(h, f);

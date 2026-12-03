@@ -20,6 +20,7 @@ specification (loj/v1alpha2, loj/v1alpha3).
 Select --level L2 to check references within one loj/v1alpha3 or loj/v1alpha4 package.
 Registry inputs accept --registration-space SPACE.
 Bundle change checks accept --repository-kind law|registry (default law).
+Select --check L3/sourceMatch for sourceMatch counts and differences (offline unless --artifact-base HTTPS_URL).
 Select --check L4/clauseReference for loj/v1alpha4 (clauseReferences).
 L4 includes displayConsistency. Use --record ID for one input Record's report.
 exit codes: 0 passed, 1 validation failure, 2 tool/configuration error, 3 incomplete

@@ -78,8 +78,10 @@ impl Findings {
             || self.items.iter().any(|(c, d)| {
                 *c == check
                     && d.class == Class::Undetermined
-                    && !(d.schema_version == "loj-history/v1alpha1"
-                        && matches!(d.rule.as_str(), "HIST-06" | "HIST-12"))
+                    && !(matches!(
+                        d.schema_version.as_str(),
+                        "loj-history/v1alpha1" | "loj-history/v1alpha2"
+                    ) && matches!(d.rule.as_str(), "HIST-06" | "HIST-12"))
             })
         {
             ResultValue::Incomplete
