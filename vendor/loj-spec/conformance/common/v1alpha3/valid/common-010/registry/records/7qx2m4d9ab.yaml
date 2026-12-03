@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "loj-registry/v1alpha2",
+  "id": "7qx2m4d9ab",
+  "status": "split",
+  "identity": {
+    "evidence": [
+      {
+        "source": "sample",
+        "locator": "一頁"
+      }
+    ],
+    "verification": {
+      "state": "confirmed"
+    }
+  },
+  "collection": {
+    "state": "collected"
+  },
+  "repository": {
+    "location": "https://example.org/7qx2m4d9ab",
+    "canonicalBranch": "main"
+  },
+  "sources": [
+    {
+      "id": "sample",
+      "kind": "other",
+      "title": "架空資料",
+      "glyphPreservation": "preserved"
+    }
+  ],
+  "numbers": [],
+  "externalIds": [],
+  "names": [],
+  "replacedBy": [
+    {
+      "record": {
+        "id": "k5wczjdb28"
+      },
+      "evidence": [
+        {
+          "source": "sample",
+          "locator": "一頁"
+        }
+      ],
+      "verification": {
+        "state": "confirmed"
+      }
+    },
+    {
+      "record": {
+        "id": "6p7zsd5qtg"
+      },
+      "evidence": [
+        {
+          "source": "sample",
+          "locator": "一頁"
+        }
+      ],
+      "verification": {
+        "state": "confirmed"
+      }
+    }
+  ]
+}

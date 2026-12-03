@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://law-of-japan.github.io/loj-spec/schemas/loj-glyphs/v1alpha3/glyphs.schema.json",
+  "$comment": "Canonical identifier only; publication at this URI is not required.",
+  "title": "LoJ glyph notes",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "loj-glyphs/v1alpha3"
+    },
+    "revision": {
+      "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/revisionId"
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/localId"
+          },
+          "field": {
+            "enum": [
+              "text",
+              "display"
+            ]
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "recorded": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ambiguous",
+              "illegible",
+              "unencodable",
+              "literal",
+              "spacing",
+              "variance",
+              "sourceEdit",
+              "selected"
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 2,
+            "uniqueItems": true
+          },
+          "basis": {
+            "enum": [
+              "unifiedDefault",
+              "otherSource",
+              "sameSource",
+              "provisional",
+              "undetermined"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ivd": {
+            "$comment": "GLYPH-05, GLYPH-06: required when recorded contains a variation selector, forbidden otherwise; sequence must match the code points of recorded. Both are checked by the validator.",
+            "type": "object",
+            "properties": {
+              "collection": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sequence": {
+                "type": "string",
+                "pattern": "^[0-9A-F]{4,6}( [0-9A-F]{4,6})+$"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "collection",
+              "sequence"
+            ]
+          },
+          "evidence": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList"
+          },
+          "verification": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Verification"
+          },
+          "node": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "node",
+          "offset",
+          "recorded",
+          "kind",
+          "evidence",
+          "verification"
+        ],
+        "allOf": [
+          {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/claimRule"
+          },
+          {
+            "properties": {
+              "evidence": {
+                "minItems": 1
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "ambiguous"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "candidates",
+                "basis"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "variance"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "candidates"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "unencodable",
+                    "sourceEdit"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "description"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "unencodable",
+                    "literal"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "recorded": {
+                  "const": "〓"
+                }
+              }
+            }
+          },
+          {
+            "$comment": "GLYPH-05: illegible takes basis otherSource or undetermined (omitted = undetermined). Without otherSource the recorded text is 〓. With otherSource it has no 〓 and two or more evidence entries; that they point to distinct Sources, one of kind promulgation or officialCorrection and another not of kind egov or index, is checked by the validator.",
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "illegible"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "basis": {
+                  "enum": [
+                    "otherSource",
+                    "undetermined"
+                  ]
+                }
+              },
+              "if": {
+                "properties": {
+                  "basis": {
+                    "const": "otherSource"
+                  }
+                },
+                "required": [
+                  "basis"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "recorded": {
+                    "pattern": "^[^〓]+$"
+                  },
+                  "evidence": {
+                    "minItems": 2
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "recorded": {
+                    "const": "〓"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "basis": {
+                  "const": "undetermined"
+                }
+              },
+              "required": [
+                "basis"
+              ]
+            },
+            "then": {
+              "properties": {
+                "recorded": {
+                  "const": "〓"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "spacing"
+                }
+              }
+            },
+            "then": {},
+            "else": {
+              "properties": {
+                "recorded": {
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "revision",
+    "notes"
+  ]
+}

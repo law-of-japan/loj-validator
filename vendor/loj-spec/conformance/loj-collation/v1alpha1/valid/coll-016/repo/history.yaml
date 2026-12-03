@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "loj-history/v1alpha2",
+  "record": {
+    "id": "8ab2m4d9cd"
+  },
+  "sources": [
+    {
+      "id": "primary",
+      "title": "架空資料primary",
+      "kind": "promulgation",
+      "glyphPreservation": "preserved",
+      "artifacts": [
+        {
+          "digest": "sha256:96e689146a7c03975181cf1adf4097d1d2e6e68d154ffd498c0193a32097218d",
+          "mediaType": "application/octet-stream",
+          "size": 18,
+          "part": "一頁"
+        }
+      ]
+    },
+    {
+      "id": "second",
+      "title": "架空資料second",
+      "kind": "other",
+      "glyphPreservation": "preserved",
+      "artifacts": [
+        {
+          "digest": "sha256:b17a459e5a7d076b7ebe3a2c383737e4bf5c9b53fe7de6b756a8c1025b0d3929",
+          "mediaType": "application/octet-stream",
+          "size": 21,
+          "part": "一頁"
+        }
+      ]
+    }
+  ],
+  "relations": [],
+  "revisions": [
+    {
+      "id": "6w3k9q2p",
+      "origin": "enactment",
+      "status": "active",
+      "effective": {
+        "state": "date",
+        "value": "1950-01-01",
+        "precision": "day",
+        "raw": "1950年一月一日",
+        "evidence": [
+          {
+            "source": "primary",
+            "locator": "一頁"
+          }
+        ],
+        "verification": {
+          "state": "confirmed"
+        }
+      },
+      "applicability": {
+        "state": "unsurveyed"
+      },
+      "text": {
+        "status": "complete",
+        "sources": [
+          {
+            "source": "primary",
+            "locator": "一頁"
+          }
+        ],
+        "glyphCheck": "unverified",
+        "variances": [
+          {
+            "scope": {
+              "text": "第一条第一項",
+              "nodes": [
+                "8ab2m4d9cd/main/article/1/paragraph/1"
+              ]
+            },
+            "readings": [
+              {
+                "source": "primary",
+                "locator": "一頁",
+                "raw": "施行"
+              },
+              {
+                "source": "second",
+                "locator": "一頁",
+                "raw": "公布"
+              }
+            ],
+            "verification": {
+              "state": "disputed",
+              "reason": "正誤を確認できない"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "coverage": {
+    "state": "unconfirmed",
+    "knownGaps": [
+      {
+        "text": "後の改正"
+      }
+    ]
+  }
+}

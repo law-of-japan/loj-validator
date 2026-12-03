@@ -1,0 +1,34 @@
+{
+  "results": [
+    {
+      "check": "L4",
+      "category": "clauseReference",
+      "result": "fail"
+    }
+  ],
+  "clauseReferences": [
+    {
+      "from": {
+        "space": "loj",
+        "record": "8ab2m4d9cd",
+        "revision": "6w3k9q2p",
+        "node": "8ab2m4d9cd/main/article/1/paragraph/1",
+        "offset": 0,
+        "length": 3
+      },
+      "target": "7qx2m4d9ab/zwgmz1rt#main/article/4",
+      "result": "withdrawn",
+      "records": [
+        "7qx2m4d9ab"
+      ],
+      "revisions": []
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "XREF-07",
+      "class": "error",
+      "schemaVersion": "common/v1alpha3"
+    }
+  ]
+}

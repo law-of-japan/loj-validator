@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "check": "L3",
+      "category": "sourceMatch",
+      "result": "pass"
+    }
+  ],
+  "sourceMatch": {
+    "nodes": [
+      {
+        "revision": "6w3k9q2p",
+        "node": "8ab2m4d9cd",
+        "result": "confirmed"
+      },
+      {
+        "revision": "6w3k9q2p",
+        "node": "8ab2m4d9cd/main/article/1",
+        "result": "confirmed"
+      },
+      {
+        "revision": "6w3k9q2p",
+        "node": "8ab2m4d9cd/main/article/1/paragraph/1",
+        "result": "confirmed"
+      }
+    ],
+    "matched": 0,
+    "confirmed": 3,
+    "networkUsed": false
+  }
+}

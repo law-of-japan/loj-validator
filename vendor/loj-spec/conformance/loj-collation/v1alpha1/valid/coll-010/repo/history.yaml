@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "loj-history/v1alpha1",
+  "record": {
+    "id": "8ab2m4d9cd"
+  },
+  "sources": [
+    {
+      "id": "primary",
+      "title": "架空資料primary",
+      "kind": "promulgation",
+      "glyphPreservation": "preserved",
+      "fixed": "sha256:96e689146a7c03975181cf1adf4097d1d2e6e68d154ffd498c0193a32097218d"
+    }
+  ],
+  "relations": [],
+  "revisions": [
+    {
+      "id": "6w3k9q2p",
+      "origin": "enactment",
+      "status": "active",
+      "effective": {
+        "state": "date",
+        "value": "1950-01-01",
+        "precision": "day",
+        "raw": "1950年一月一日",
+        "evidence": [
+          {
+            "source": "primary",
+            "locator": "一頁"
+          }
+        ],
+        "verification": {
+          "state": "confirmed"
+        }
+      },
+      "applicability": {
+        "state": "unsurveyed"
+      },
+      "text": {
+        "status": "complete",
+        "sources": [
+          {
+            "source": "primary",
+            "locator": "一頁"
+          }
+        ],
+        "glyphCheck": "unverified"
+      }
+    }
+  ],
+  "coverage": {
+    "state": "unconfirmed",
+    "knownGaps": [
+      {
+        "text": "後の改正"
+      }
+    ]
+  }
+}
