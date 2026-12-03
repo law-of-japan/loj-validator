@@ -1,7 +1,7 @@
 //! `loj/v1alpha2` and `loj/v1alpha3` version packages: L0 and L1
 //! (spec/v1alpha2, spec/v1alpha3).
 //!
-//! The two versions differ only in DISP-01: `loj/v1alpha3` also accepts a
+//! In addition to L2 marks (AST-01, REF-02), `loj/v1alpha3` also accepts a
 //! ranked item display (`第一`). Everything else is shared, and every
 //! diagnostic and the AST carry the version the manifest declares.
 //!
@@ -12,6 +12,7 @@
 mod directives;
 mod kind;
 mod manifest;
+mod marks;
 mod syntax;
 
 use crate::common::{validator, Check, Diagnostic, Report, ResultValue};
@@ -101,6 +102,8 @@ pub(super) struct Context {
     /// Output records of [`PackageCheck::positions`].
     positions: Vec<Value>,
     source_map: Map<String, Value>,
+    links: Vec<marks::Link>,
+    marks: Vec<marks::Mark>,
     level: Check,
     /// The declared version; loj/v1alpha2 until the manifest has been read.
     version: Version,
@@ -117,6 +120,8 @@ impl Default for Context {
             sources: Vec::new(),
             positions: Vec::new(),
             source_map: Map::new(),
+            links: Vec::new(),
+            marks: Vec::new(),
             level: Check::L0,
             version: Version::V1alpha2,
             incomplete: false,

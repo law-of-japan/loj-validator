@@ -1,0 +1,113 @@
+//! CommonMark determines which links are marks. Keep the label's original
+//! Markdown (including escapes and entities), not the rendered event text.
+use pulldown_cmark::{Event, LinkType, Parser, Tag, TagEnd};
+use std::ops::Range;
+
+pub(super) struct Link {
+    pub span: Range<usize>,
+    label: Range<usize>,
+    inline: bool,
+    pub form_ok: bool,
+    pub target: String,
+}
+
+pub(super) struct Mark {
+    pub node: String,
+    pub path: String,
+    pub offset: usize,
+    pub length: usize,
+    pub span: Range<usize>,
+    pub form_ok: bool,
+    pub target: String,
+}
+
+pub(super) fn scan(source: &str) -> Vec<Link> {
+    let mut links = Vec::new();
+    let mut events = Parser::new(source).into_offset_iter();
+    while let Some((event, span)) = events.next() {
+        if crate::cancellation::checkpoint() {
+            break;
+        }
+        let Event::Start(Tag::Link {
+            link_type,
+            dest_url,
+            title,
+            ..
+        }) = event
+        else {
+            continue;
+        };
+        if !dest_url
+            .get(..7)
+            .is_some_and(|s| s.eq_ignore_ascii_case("lojref:"))
+        {
+            continue;
+        }
+        let inline = link_type == LinkType::Inline;
+        let start = span.start + 1;
+        let mut end = start;
+        for (inner, range) in events.by_ref() {
+            if inner == Event::End(TagEnd::Link) {
+                break;
+            }
+            end = end.max(range.end);
+        }
+        // The end event covers the entire link. The last inner event can
+        // omit trailing source bytes (e.g. whitespace or an escape).
+        if link_type != LinkType::Autolink {
+            if let Some(i) = source[end..span.end].find(']') {
+                end += i;
+            }
+        }
+        // CommonMark returns the same title string for absent and empty.
+        let suffix = source[end..span.end]
+            .strip_suffix(')')
+            .unwrap_or("")
+            .trim_end();
+        let empty_title = ["\"\"", "''", "()"].iter().any(|pair| {
+            suffix
+                .strip_suffix(pair)
+                .is_some_and(|s| s.ends_with(char::is_whitespace))
+        });
+        links.push(Link {
+            span,
+            label: start..end,
+            inline,
+            form_ok: inline
+                && start < end
+                && title.is_empty()
+                && !empty_title
+                && dest_url.starts_with("lojref:"),
+            target: dest_url[7..].to_owned(),
+        });
+    }
+    links
+}
+
+impl Link {
+    /// Slice a text fragment around the link delimiters. Record a mark
+    /// once, even if its raw bytes intersect more than one fragment.
+    pub fn project(
+        &self,
+        source: &str,
+        span: Range<usize>,
+        offset: usize,
+        node: &str,
+        path: &str,
+        marks: &mut Vec<Mark>,
+    ) -> Range<usize> {
+        let kept = if self.inline { &self.label } else { &self.span };
+        if span.contains(&self.span.start) {
+            marks.push(Mark {
+                node: node.into(),
+                path: path.into(),
+                offset: offset + usize::from(!self.inline),
+                length: source[self.label.clone()].chars().count(),
+                span: self.span.clone(),
+                form_ok: self.form_ok,
+                target: self.target.clone(),
+            });
+        }
+        span.start.max(kept.start)..span.end.min(kept.end)
+    }
+}

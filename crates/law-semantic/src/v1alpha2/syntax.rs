@@ -109,6 +109,7 @@ struct Node {
     key: Option<String>,
     rowspan: Option<u64>,
     colspan: Option<u64>,
+    own_length: usize,
     content: Vec<Content>,
     path: String,
     span: Range<usize>,
@@ -136,6 +137,7 @@ impl Node {
             key: None,
             rowspan: None,
             colspan: None,
+            own_length: 0,
             content: Vec::new(),
             path: path.into(),
             span,
@@ -263,17 +265,46 @@ fn text(
         }
         return;
     }
+    let node = &mut nodes[index];
+    let mut cursor = span.start;
+    let first = ctx.links.partition_point(|link| link.span.end <= cursor);
+    for link in ctx.links[first..]
+        .iter()
+        .take_while(|link| link.span.start < span.end)
+    {
+        if crate::cancellation::checkpoint() {
+            return;
+        }
+        append(node, source, path, cursor..link.span.start);
+        let kept = link.project(
+            source,
+            span.clone(),
+            node.own_length,
+            &node.id,
+            path,
+            &mut ctx.marks,
+        );
+        append(node, source, path, kept);
+        cursor = link.span.end;
+    }
+    append(node, source, path, cursor..span.end);
+}
+
+fn append(node: &mut Node, source: &str, path: &str, span: Range<usize>) {
+    if span.is_empty() {
+        return;
+    }
+    node.own_length += source[span.clone()].chars().count();
     let position = Position {
         path: path.into(),
         start: span.start,
         end: span.end,
     };
-    if let Some(Content::Text(t, p)) = nodes[index].content.last_mut() {
+    if let Some(Content::Text(t, p)) = node.content.last_mut() {
         t.push_str(&source[span]);
         p.push(position);
     } else {
-        nodes[index]
-            .content
+        node.content
             .push(Content::Text(source[span].into(), Fragments::new(position)));
     }
 }
@@ -674,6 +705,9 @@ impl<'a> Builder<'a> {
             frames: Vec::new(),
             cursor: 0,
         };
+        if ctx.version == super::Version::V1alpha3 {
+            ctx.links = super::marks::scan(source);
+        }
         let tokens = tokens(source);
         let continued = documents
             .get(index + 1)
