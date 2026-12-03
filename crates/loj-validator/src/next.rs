@@ -1,6 +1,7 @@
 //! `loj-validator check` for the next specification (loj/v1alpha2, loj/v1alpha3 and the
-//! loj-history, loj-glyphs, loj-registry, loj-rebuild kinds). The JSON output
-//! is a report of `the common report schema for the selected version`.
+//! loj-history, loj-glyphs, loj-registry, loj-rebuild kinds). Package reports for loj/v1alpha3
+//! follow `schemas/common/v1alpha2/report.schema.json`. Other reports follow
+//! `schemas/common/v1alpha1/report.schema.json`.
 use law_semantic::checks::{run_with_space, Input, RepositoryKind};
 use law_semantic::common::{Check, Report};
 use std::path::PathBuf;

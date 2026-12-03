@@ -1,7 +1,8 @@
-//! Shared infrastructure for the next specification (`loj/v1alpha2` and the
+//! Shared infrastructure for the next specification (`loj/v1alpha2`, `loj/v1alpha3` and the
 //! `loj-history`, `loj-glyphs`, `loj-registry`, `loj-rebuild` kinds):
 //! strict byte and YAML loading (CORE-03), and the check report
-//! (`schemas/common/v1alpha1/report.schema.json`).
+//! (`schemas/common/v1alpha2/report.schema.json` for loj/v1alpha3 packages,
+//! `schemas/common/v1alpha1/report.schema.json` otherwise).
 //!
 //! `budget`, `markdown`, `number` and the YAML reader are also used by
 //! the loj/v1alpha1 pipeline, which has the same rules for them.
