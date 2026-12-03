@@ -874,6 +874,44 @@ fn l2_body(body: &str) -> String {
 }
 
 #[test]
+fn reserved_links_are_l1_only_and_do_not_change_v2() {
+    let dir = Scratch::new();
+    let body = l2_body("[x](LoJxReF:abc) and [y](lojxref:) and [z](loj:abc)");
+    let old = package(&dir, &body);
+    assert_eq!(old.report.result(Check::L1), Some(ResultValue::Pass));
+    let current = package_version(&dir, "loj/v1alpha3", &body);
+    assert_eq!(rules(&current), ["REF-08", "REF-08"]);
+    let l2 = law_semantic::v1alpha2::check(&dir.0, &[Check::L2]);
+    assert_eq!(
+        l2.report.result(Check::L2),
+        Some(ResultValue::NotApplicable)
+    );
+    assert!(l2.ast.is_none());
+    let examples = l2_body("![a](lojxref:img) and `[b](lojxref:code)` and [c](lojxref2:x)");
+    assert!(rules(&package_version(&dir, "loj/v1alpha3", &examples)).is_empty());
+}
+
+#[test]
+fn row_roles_are_versioned_and_checked_per_table() {
+    let dir = Scratch::new();
+    let table = "<!-- loj:table number=1 -->\n<!-- loj:row key=k3v9 role=header -->\n<!-- loj:cell -->\n見出し\n<!-- loj:end-cell -->\n<!-- loj:end-row -->\n<!-- loj:end-table -->";
+    let body = l2_body(&format!(
+        "本文\n{table}\n{}",
+        table.replace("number=1", "number=2")
+    ));
+    assert!(rules(&package(&dir, &body)).iter().any(|r| r == "DIR-01"));
+    let result = package_version(&dir, "loj/v1alpha3", &body);
+    assert!(rules(&result).is_empty());
+    assert!(rules(&package_version(
+        &dir,
+        "loj/v1alpha3",
+        &body.replace("role=header", "role=header role=header")
+    ))
+    .iter()
+    .any(|r| r == "DIR-01"));
+}
+
+#[test]
 fn l2_mark_limit_never_publishes_partial_results() {
     let dir = Scratch::new();
     package_version(&dir, "loj/v1alpha3", &l2_body("本文"));

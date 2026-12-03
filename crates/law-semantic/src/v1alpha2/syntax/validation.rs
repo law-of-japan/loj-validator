@@ -107,6 +107,22 @@ pub(super) fn structure(
     ctx: &mut Context,
 ) {
     let n = &nodes[i];
+    if n.kind == Kind::Table {
+        let mut body = false;
+        for row in n.children(nodes, Kind::Row) {
+            let r = &nodes[row];
+            if body && r.header {
+                ctx.diag(
+                    "TABLE-02",
+                    "Header follows a body row",
+                    &r.path,
+                    r.span.start,
+                    r.span.end,
+                );
+            }
+            body |= !r.header;
+        }
+    }
     if n.kind == Kind::Table && !rectangular_table(nodes, i) {
         ctx.diag(
             "TABLE-04",
@@ -419,7 +435,7 @@ fn amendment_shape(nodes: &[Node], i: usize, ctx: &mut Context) {
     }
 }
 
-fn has_gfm_table(text: &str) -> bool {
+pub(super) fn has_gfm_table(text: &str) -> bool {
     use pulldown_cmark::{Event, Options, Parser, Tag};
     Parser::new_ext(text, Options::ENABLE_TABLES).any(|e| matches!(e, Event::Start(Tag::Table(_))))
 }

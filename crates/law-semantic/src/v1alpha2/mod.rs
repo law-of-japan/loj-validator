@@ -15,6 +15,7 @@ mod l2;
 mod manifest;
 mod marks;
 mod syntax;
+pub(crate) use syntax::article_scope;
 
 use crate::common::{validator, Check, Diagnostic, Report, ResultValue};
 use serde_json::{json, Map, Value};
@@ -191,7 +192,17 @@ pub struct PackageCheck {
 /// Validate a `law.yaml` path or its directory at the requested levels (L0, L1, L2).
 #[must_use]
 pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
-    let mut ctx = Context::default();
+    check_with_fallback(input, levels, Version::V1alpha2)
+}
+
+/// Select the diagnostic vocabulary when the manifest cannot identify a supported
+/// version. A readable, supported declaration always takes precedence.
+#[must_use]
+pub fn check_with_fallback(input: &Path, levels: &[Check], fallback: Version) -> PackageCheck {
+    let mut ctx = Context {
+        version: fallback,
+        ..Context::default()
+    };
     let path = if input.is_dir() {
         input.join("law.yaml")
     } else {

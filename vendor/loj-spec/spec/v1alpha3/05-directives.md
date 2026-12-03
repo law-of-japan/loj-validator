@@ -12,7 +12,7 @@
   | `subitem` | `level`、`number` | — | |
   | `list` | `number` | — | [LIST-01](09-structures.md) |
   | `table` | `number` | — | [TABLE-01](09-structures.md) |
-  | `row` | `key` | — | [TABLE-02](09-structures.md) |
+  | `row` | `key` | `role`（`header`） | [TABLE-02](09-structures.md) |
   | `cell` | — | `rowspan`、`colspan` | [TABLE-03](09-structures.md) |
   | `enact-statement` | — | — | [PRE-02](09-structures.md) |
   | `preamble` | — | — | [PRE-01](09-structures.md) |
@@ -46,7 +46,7 @@
   | `item` | Paragraph、またはAmendmentContent |
   | `subitem` | `level=1`はItem、`level=n`は`level=n-1`のSubitem（`level`は1〜10、飛び越し不可）。AmendmentContentの直下では任意の`level`（[AMEND-02](09-structures.md)） |
   | `list` | Paragraph、Item、Subitem、AmendmentContent（号・細分との混在の扱いは[LIST-02](09-structures.md)） |
-  | `table` | Paragraph、Item、Subitem、AmendmentContent |
+  | `table` | Paragraph、Item、Subitem、AmendmentContent、AppendedMaterial |
   | `amendment` | Paragraph、Item、Subitem（改正内容の中の項・号・細分に置くことの禁止は[AMEND-02](09-structures.md)による） |
   | `amendment-content` | Amendment |
   | `row` | Table |

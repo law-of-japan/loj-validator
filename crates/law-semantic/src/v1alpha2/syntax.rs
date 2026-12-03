@@ -1,6 +1,8 @@
 //! Semantic construction for loj/v1alpha2 (HEAD, DIR, DISP, AST, SRC, ID,
 //! PARA, TABLE, PRE). Derived from the v1alpha1 builder.
-use super::directives::{marker, Container, Marker};
+#[cfg(test)]
+use super::directives::marker;
+use super::directives::{parse_marker, Container, Marker};
 use super::kind::Kind;
 use super::Context;
 use crate::common::{
@@ -19,6 +21,27 @@ use heading::{
     supplement_label, tail_ok, Supplement, HEADING, SEPARATORS,
 };
 use validation::{check_article_overlaps, structure};
+
+/// TYPE-07: normalize one whole article label, including a deleted range.
+/// A single article inside a range is not a separately addressable node.
+pub(crate) fn article_scope(label: &str, target: &str) -> Option<crate::common::Class> {
+    use crate::common::Class;
+    let number = target.rsplit_once("/article/")?.1;
+    if number.contains('/') {
+        return None;
+    }
+    if let Some((start, end)) = range_endpoints(label) {
+        let (start, end) = (bare_article(start)?, bare_article(end)?);
+        return (number != format!("{start}:{end}")).then_some(Class::Error);
+    }
+    let wanted = bare_article(label)?;
+    if let Some((start, end)) = number.split_once(':') {
+        if !compare_numbers(&wanted, start).is_lt() && !compare_numbers(&wanted, end).is_gt() {
+            return Some(Class::Undetermined);
+        }
+    }
+    (number != wanted).then_some(Class::Error)
+}
 
 /// Open containers at once; the deepest valid nesting is under 20.
 const MAX_DEPTH: usize = 64;
@@ -107,6 +130,7 @@ struct Node {
     caption_present: bool,
     caption: Option<String>,
     key: Option<String>,
+    header: bool,
     rowspan: Option<u64>,
     colspan: Option<u64>,
     own_length: usize,
@@ -135,6 +159,7 @@ impl Node {
             caption_present: false,
             caption: None,
             key: None,
+            header: false,
             rowspan: None,
             colspan: None,
             own_length: 0,
@@ -174,7 +199,12 @@ fn export(nodes: &[Node], index: usize) -> Value {
         Kind::Amendment => {
             v["instruction"] = json!(if n.implicit { "implicit" } else { "explicit" })
         }
-        Kind::Row => v["key"] = json!(n.key),
+        Kind::Row => {
+            v["key"] = json!(n.key);
+            if n.header {
+                v["role"] = json!("header");
+            }
+        }
         Kind::Cell => {
             if let Some(r) = n.rowspan {
                 v["rowspan"] = json!(r);
@@ -471,6 +501,7 @@ fn valid_parent(open: &Container, p: &Node) -> bool {
         Container::Subitem { level: 1, .. } => p.kind == Kind::Item,
         Container::Subitem { level, .. } => p.kind == Kind::Subitem && p.level + 1 == *level,
         // LIST-01: a list holds text only, so a list in a list is a parent error.
+        Container::Table { .. } if p.kind == Kind::AppendedMaterial => true,
         Container::List { .. } | Container::Table { .. } => matches!(
             p.kind,
             Kind::Paragraph | Kind::Item | Kind::Subitem | Kind::AmendmentContent
@@ -819,7 +850,16 @@ impl<'a> Builder<'a> {
     fn heading(&mut self, doc: &mut Document, token: &Token, ctx: &mut Context) {
         let (path, source, span) = (doc.path, doc.source, &token.span);
         if doc.appendix && (!doc.first || doc.special_heading) {
-            // After its title, a heading in an appendix is plain content.
+            // An additional heading is text, but cannot cross an open table.
+            for i in doc.stack.drain(..) {
+                ctx.diag(
+                    "DIR-02",
+                    "Unclosed before heading",
+                    path,
+                    self.nodes[i].span.start,
+                    self.nodes[i].span.end,
+                );
+            }
             text(&mut self.nodes, doc.scope, source, path, span.clone(), ctx);
             return;
         }
@@ -1083,7 +1123,13 @@ impl<'a> Builder<'a> {
     /// A reserved marker line (DIR-01, DIR-02).
     fn reserved_marker(&mut self, doc: &mut Document, span: &Range<usize>, ctx: &mut Context) {
         let path = doc.path;
-        if doc.appendix {
+        let parsed = parse_marker(bare(&doc.source[span.clone()]), ctx.version);
+        let table_marker = match &parsed {
+            Ok(Marker::Open(open)) => matches!(open.kind(), Kind::Table | Kind::Row | Kind::Cell),
+            Ok(Marker::Close(Kind::Table | Kind::Row | Kind::Cell)) | Err(_) => true,
+            _ => false,
+        };
+        if doc.appendix && (ctx.version != super::Version::V1alpha3 || !table_marker) {
             ctx.diag(
                 "HEAD-03",
                 "Reserved marker in appendix",
@@ -1093,7 +1139,7 @@ impl<'a> Builder<'a> {
             );
             return;
         }
-        let m = match marker(bare(&doc.source[span.clone()])) {
+        let m = match parsed {
             Ok(m) => m,
             Err(e) => {
                 ctx.diag(
@@ -1290,7 +1336,7 @@ impl<'a> Builder<'a> {
             Container::Subitem { number, level } => {
                 (format!("subitem/{level}/{number}"), Some(number.clone()))
             }
-            Container::Row { key } => (format!("row/{key}"), None),
+            Container::Row { key, .. } => (format!("row/{key}"), None),
             Container::Cell { .. } => {
                 let c = (p.children(&self.nodes, Kind::Cell).count() + 1).to_string();
                 (format!("cell/{c}"), Some(c))
@@ -1321,7 +1367,10 @@ impl<'a> Builder<'a> {
                 node.caption_present = caption;
             }
             Container::Subitem { level, .. } => node.level = level,
-            Container::Row { key } => node.key = Some(key),
+            Container::Row { key, header } => {
+                node.key = Some(key);
+                node.header = header;
+            }
             Container::Cell { rowspan, colspan } => {
                 node.rowspan = rowspan;
                 node.colspan = colspan;
@@ -1353,6 +1402,31 @@ impl<'a> Builder<'a> {
     ) -> Value {
         let nodes = &self.nodes;
         check_article_overlaps(nodes, ctx);
+        // Detect GFM in the original Markdown of each file, including cells and files
+        // preceding the first table. Never join separate files into one Markdown block.
+        if ctx.version == super::Version::V1alpha3 {
+            for (path, source, scope) in documents {
+                if crate::cancellation::checkpoint() {
+                    ctx.incomplete = true;
+                    break;
+                }
+                if scope.starts_with("appendix/")
+                    && self
+                        .scopes
+                        .get(scope)
+                        .is_some_and(|&i| nodes[i].children(nodes, Kind::Table).next().is_some())
+                    && validation::has_gfm_table(source)
+                {
+                    ctx.diag(
+                        "TABLE-01",
+                        "GFM table in structured appendix",
+                        path,
+                        0,
+                        source.len(),
+                    );
+                }
+            }
+        }
         for i in 0..nodes.len() {
             if crate::cancellation::checkpoint() {
                 ctx.incomplete = true;
@@ -1394,7 +1468,15 @@ pub(super) fn build(
         }
         if ctx.version == super::Version::V1alpha3 {
             let (path, source, _) = &documents[index];
-            match super::marks::scan(source, &mut budget) {
+            match super::marks::scan(source, &mut budget, |span| {
+                ctx.diag(
+                    "REF-08",
+                    "Reserved lojxref: link",
+                    path,
+                    span.start,
+                    span.end,
+                );
+            }) {
                 Ok(links) => ctx.links = links,
                 Err(span) => {
                     ctx.diagnostics.push((

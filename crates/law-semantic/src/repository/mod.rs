@@ -411,8 +411,11 @@ fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Finding
                 let Some(nodes) = it["scope"]["nodes"].as_array() else {
                     continue;
                 };
-                let ids = match asts.get(id) {
-                    Some(Some(ast)) => glyphs::Texts::from_ast(ast),
+                let (ids, v3) = match asts.get(id) {
+                    Some(Some(ast)) => (
+                        glyphs::Texts::from_ast(ast),
+                        ast["schemaVersion"] == crate::v1alpha2::SCHEMA_VERSION_V3,
+                    ),
                     _ => {
                         f.note(
                             EVIDENCE,
@@ -426,17 +429,29 @@ fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Finding
                         continue;
                     }
                 };
+                let common = if v3 {
+                    "common/v1alpha2"
+                } else {
+                    crate::common::COMMON
+                };
                 for n in nodes {
                     if let Some(n) = n.as_str() {
                         if !ids.contains(n) {
                             f.error(
                                 EVIDENCE,
                                 "TYPE-07",
-                                crate::common::COMMON,
+                                common,
                                 format!("scope node {n} is not in revision {id}"),
                                 "history.yaml",
                                 &format!("/revisions/{i}/basis"),
                             );
+                        } else if v3 && nodes.len() == 1 {
+                            let label = it["scope"]["text"].as_str().unwrap_or("");
+                            if let Some(class) = crate::v1alpha2::article_scope(label, n) {
+                                f.note(EVIDENCE, class, "TYPE-07", common,
+                                    format!("scope label {label} does not identify a separate matching article at {n}"),
+                                    "history.yaml", &format!("/revisions/{i}/basis"));
+                            }
                         }
                     }
                 }

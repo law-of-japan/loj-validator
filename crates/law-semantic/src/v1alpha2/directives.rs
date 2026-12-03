@@ -35,6 +35,7 @@ pub(super) enum Container {
         number: String,
     },
     Row {
+        header: bool,
         key: String,
     },
     Cell {
@@ -91,7 +92,12 @@ fn span(v: &str) -> Result<u64, Invalid> {
     Ok(n)
 }
 
+#[cfg(test)]
 pub(super) fn marker(s: &str) -> Result<Marker, Invalid> {
+    parse_marker(s, super::Version::V1alpha2)
+}
+
+pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, Invalid> {
     let inner = s
         .strip_prefix("<!-- loj:")
         .and_then(|s| s.strip_suffix(" -->"))
@@ -113,12 +119,14 @@ pub(super) fn marker(s: &str) -> Result<Marker, Invalid> {
         Kind::Item | Kind::List | Kind::Table => &["number"],
         Kind::Amendment => &["number", "instruction"],
         Kind::Subitem => &["number", "level"],
+        Kind::Row if version == super::Version::V1alpha3 => &["key", "role"],
         Kind::Row => &["key"],
         Kind::Cell => &["rowspan", "colspan"],
         _ => &[],
     };
     let (mut num, mut level, mut numbering, mut key) = (None, None, None, None);
     let (mut rowspan, mut colspan) = (None, None);
+    let mut header = false;
     let mut caption = false;
     let mut instruction_implicit = false;
     let mut error: Option<Invalid> = None;
@@ -129,6 +137,8 @@ pub(super) fn marker(s: &str) -> Result<Marker, Invalid> {
             return Err(invalid());
         }
         match k {
+            "role" if v == "header" => header = true,
+            "role" => return Err(invalid()),
             "caption" if v == "present" => caption = true,
             "caption" => return Err(invalid()),
             // AMEND-01: `implicit` is the only value; `explicit` is never written.
@@ -192,6 +202,7 @@ pub(super) fn marker(s: &str) -> Result<Marker, Invalid> {
             level: level.ok_or_else(invalid)?,
         }),
         Kind::Row => Marker::Open(Container::Row {
+            header,
             key: key.ok_or(Invalid {
                 also: Some("TABLE-02"),
             })?,
@@ -229,7 +240,7 @@ mod tests {
         ));
         assert!(matches!(
             marker("<!-- loj:row key=k3v9 -->"),
-            Ok(Marker::Open(Container::Row { key })) if key == "k3v9"
+            Ok(Marker::Open(Container::Row { key, header: false })) if key == "k3v9"
         ));
         assert!(matches!(
             marker("<!-- loj:cell colspan=2 rowspan=10 -->"),
