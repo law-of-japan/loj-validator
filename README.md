@@ -70,7 +70,7 @@ v1alpha1の正式適合データはライセンス・commit・SHA-256一覧と�
 
 ## 次期仕様の使い方
 
-固定仕様は `45c3704cf37d10c8d8959dc8fbbb25b05d28bf75`、対応済みの版の規範適合ケースは482件です。
+固定仕様は `7edd628199f1ed7ac83245a3b5b9a514daf7dc07`、対応済みの版の規範適合ケースは502件です。
 版パッケージは`loj/v1alpha2`と草案の`loj/v1alpha3`を読みます。`loj/v1alpha3`は、号の表示番号に
 「第一」のような順位表示（「第」と漢数字一成分）を認めます（DISP-01）。
 登録台帳のRecordは`loj-registry/v1alpha1`と草案の`loj-registry/v1alpha2`を読み、Recordごとに宣言した版で検査します。
@@ -87,7 +87,7 @@ L0・L1は版パッケージごとの検査なので、組み合わせによら�
 登録台帳の検査はRecordの版がそろっていること、L4は登録台帳とリポジトリを合わせた版で判断します。
 
 ```text
-loj-validator check PATH [--level L0|L1|L3|L4]... [--category NAME]... [--check NAME]...
+loj-validator check PATH [--level L0|L1|L2|L3|L4]... [--category NAME]... [--check NAME]...
                          [--format json|text] [--ast FILE] [--registration-space SPACE] [--record ID]
 loj-validator check --registry DIR --repository DIR... --registration-space SPACE
 loj-validator check BUNDLE [--repository-kind law|registry] [--base COMMIT] --head COMMIT
@@ -101,7 +101,14 @@ loj-validator check BUNDLE --registry DIR --reference REF --registration-space S
 L3の区分は `historyStructure`・`evidence`、L4は `relationResolution`・`relationConsistency`・`timeConsistency`・`displayConsistency`です。
 `displayConsistency`は採用中の番号主張と表示の不一致を警告します。
 適合レベルとは別に `registry`・`rebuild`・`change`・`reference`を選べます。
-L2・`sourceMatch`・`clauseReference`は予約済みで、指定すると引数エラーになります。
+版パッケージの既定はL0・L1です。`loj-validator check DIR --level L2 --format json`で
+`loj/v1alpha3`の版内参照を検査します。たとえば`[第二条](lojref:main/article/2)`は、同じ版の別ファイルにある第二条も指せます。
+通常のリンク、固定参照（`loj:`）、印のない他法令の語句は対象外です。インラインの印はL1の意味ASTでは表示語句だけになります。
+報告はこの版では`common/v1alpha2`、従来の版では`common/v1alpha1`に従います。
+`nodeReferences`に印ごとの`target`と`result`を出し、L1合格時には表示語句の`from`（ノードIDとコードポイント単位の開始位置・長さ）も出します。
+空の表示語句は位置を診断に示します。印がない場合は`notApplicable`、`loj/v1alpha2`でのL2は`incomplete`です。
+
+`sourceMatch`・`clauseReference`は予約済みで、指定すると引数エラーになります。
 
 `--registration-space`は登録台帳の登録空間を明示する任意の入力で、書式は `[a-z][a-z0-9-]*`、既定値はありません。
 `space.yaml`から推定しません。未入力でもspaceを省略したRecordRefは同じ台帳で解決しますが、

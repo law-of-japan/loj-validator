@@ -1,13 +1,13 @@
 //! `loj-validator check` for the next specification (loj/v1alpha2, loj/v1alpha3 and the
 //! loj-history, loj-glyphs, loj-registry, loj-rebuild kinds). The JSON output
-//! is a report of `schemas/common/v1alpha1/report.schema.json`.
+//! is a report of `the common report schema for the selected version`.
 use law_semantic::checks::{run_with_space, Input, RepositoryKind};
 use law_semantic::common::{Check, Report};
 use std::path::PathBuf;
 
 pub const USAGE: &str =
     "next specification (loj/v1alpha2, loj/v1alpha3 and history, glyphs, registry, rebuild):
-  loj-validator check PATH [--level L0|L1|L3|L4]... [--category NAME]... [--check NAME]...
+  loj-validator check PATH [--level L0|L1|L2|L3|L4]... [--category NAME]... [--check NAME]...
                      [--format json|text] [--ast FILE] [--registration-space SPACE] [--record ID]
   loj-validator check --registry DIR --repository DIR... [--level L4] [--category NAME]...
   loj-validator check BUNDLE [--repository-kind law|registry] [--base COMMIT] --head COMMIT
@@ -27,8 +27,8 @@ pub const USAGE: &str =
   --registration-space SPACE supplies the registry space ([a-z][a-z0-9-]*);
   no default is inferred from space.yaml. --record ID selects a repository/records report.
   --ast is package-only; --registration-space requires a registry input.
-  Checks: L0, L1, L3[/category], L4[/category], registry, rebuild, change, reference.
-  L2, L3/sourceMatch and L4/clauseReference are reserved and cannot be selected.
+  Checks: L0, L1, L2 (loj/v1alpha3 package), L3[/category], L4[/category], registry, rebuild, change, reference.
+  L3/sourceMatch and L4/clauseReference are reserved and cannot be selected.
   Without a selection, every check that applies to the input runs.
   Unix CLI: SIGINT/SIGTERM stop git groups and clean temporary directories, then
   exit 3; JSON reports error.kind=incomplete. Other checks stop at per-file,
@@ -174,11 +174,8 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
     }
     let mut checks = Vec::new();
     for l in &levels {
-        if !matches!(l.as_str(), "L0" | "L1" | "L3" | "L4") {
-            return Err(match l.as_str() {
-                "L2" => "L2 is reserved and not implemented".into(),
-                _ => format!("unknown level: {l}"),
-            });
+        if !matches!(l.as_str(), "L0" | "L1" | "L2" | "L3" | "L4") {
+            return Err(format!("unknown level: {l}"));
         }
     }
     for n in levels.iter().chain(&named) {
@@ -292,6 +289,21 @@ pub fn execute(args: &Args) -> (String, i32) {
             "{} {} ({}){at}: {}\n",
             d.class, d.rule, d.schema_version, d.message
         ));
+    }
+    for entry in &report.node_references {
+        if entry["result"] != "resolved" {
+            let from = entry.get("from").map_or(String::new(), |f| {
+                format!(
+                    " from {} offset {} length {}",
+                    f["node"], f["offset"], f["length"]
+                )
+            });
+            s.push_str(&format!(
+                "{} lojref:{}{from}\n",
+                entry["result"].as_str().unwrap_or_default(),
+                entry["target"].as_str().unwrap_or_default()
+            ));
+        }
     }
     (s, code)
 }

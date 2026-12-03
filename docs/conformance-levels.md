@@ -32,16 +32,18 @@ Markdown一般構文、法令用追加構文、意味制約のレベル配分は
 
 ## 既定の次期仕様との照合
 
-次期仕様は `45c3704cf37d10c8d8959dc8fbbb25b05d28bf75` に固定しています。
+次期仕様は `7edd628199f1ed7ac83245a3b5b9a514daf7dc07` に固定しています。
 草案の版 `loj/v1alpha3`・`loj-glyphs/v1alpha2`・`loj-registry/v1alpha2` に対応しています。
 一緒に読むファイルの版が仕様の対応表（CORE-05）の組に当たらないとき、その検査は未完了になります。L0・L1は版パッケージごとに判定します。
 L0はファイル・Manifest、L1はMarkdown固有構造・番号・表示・ASTです。MD系列の違反はL1で扱います。
 L3はRecordごとの `historyStructure` と `evidence`、L4はRecordごとの
 `relationResolution`・`relationConsistency`・`timeConsistency`・`displayConsistency`を独立して報告します。
-L2・L3/sourceMatch・L4/clauseReferenceは予約済みで、実装済みとは主張しません。
+L2は草案の`loj/v1alpha3`の版パッケージで明示的に選べます。同一ファイルと分割ファイルの`lojref:`の印を解決します。
+L1が合格でない場合も印の構文を検査し、構文が正しい印の解決は判定不能とします。印の網羅性や表示語句の正しさは検査しません。
+L3/sourceMatch・L4/clauseReferenceは予約済みで、実装済みとは主張しません。
 登録台帳・再構築報告・変更・固定参照解決はレベル外の独立した検査です。
 
 違反はfail、違反がなく処理不能または判定不能ならincomplete、対象がなければnotApplicableです。
 警告・保留だけならpassになります。HIST-06/12の警告専用検査の判定不能は集計から除きます。
 結果の対象をcommitに固定できないディレクトリ入力は、特定の記録版への適合の主張には使えません。
-対応済みの版の規範適合ケース482件の成功は必要条件であり、未知の入力に対する完全性や法的正確性を保証しません。
+対応済みの版の規範適合ケース502件の成功は必要条件であり、未知の入力に対する完全性や法的正確性を保証しません。
