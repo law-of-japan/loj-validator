@@ -22,25 +22,54 @@ use heading::{
 };
 use validation::{check_article_overlaps, structure};
 
-/// TYPE-07: normalize one whole article label, including a deleted range.
-/// A single article inside a range is not a separately addressable node.
+/// TYPE-07: compare a whole article, deleted range or paragraph label.
+/// A content description cannot establish a match by node existence alone.
 pub(crate) fn article_scope(label: &str, target: &str) -> Option<crate::common::Class> {
-    use crate::common::Class;
-    let number = target.rsplit_once("/article/")?.1;
-    if number.contains('/') {
-        return None;
+    use crate::common::Class::{Error, Undetermined};
+    let unknown = Some(Undetermined);
+    if let Some(prefix) = label.strip_suffix('項') {
+        let Some((article, part)) = prefix.rsplit_once('第') else {
+            return unknown;
+        };
+        let Some(part) = number(part, SEPARATORS, Digits::Any) else {
+            return unknown;
+        };
+        let Some((parent, actual)) = target.rsplit_once("/paragraph/") else {
+            return if article.is_empty() || bare_article(article).is_some() {
+                Some(Error)
+            } else {
+                unknown
+            };
+        };
+        if !article.is_empty() {
+            let Some(expected) = bare_article(article) else {
+                return unknown;
+            };
+            if parent.rsplit_once("/article/").map(|(_, n)| n) != Some(expected.as_str()) {
+                return Some(Error);
+            }
+        }
+        return (actual != part).then_some(Error);
     }
+    let actual = target.rsplit_once("/article/").map(|(_, n)| n);
     if let Some((start, end)) = range_endpoints(label) {
-        let (start, end) = (bare_article(start)?, bare_article(end)?);
-        return (number != format!("{start}:{end}")).then_some(Class::Error);
+        let (Some(start), Some(end)) = (bare_article(start), bare_article(end)) else {
+            return unknown;
+        };
+        return (actual != Some(format!("{start}:{end}").as_str())).then_some(Error);
     }
-    let wanted = bare_article(label)?;
-    if let Some((start, end)) = number.split_once(':') {
+    let Some(wanted) = bare_article(label) else {
+        return unknown;
+    };
+    let Some(actual) = actual else {
+        return Some(Error);
+    };
+    if let Some((start, end)) = actual.split_once(':') {
         if !compare_numbers(&wanted, start).is_lt() && !compare_numbers(&wanted, end).is_gt() {
-            return Some(Class::Undetermined);
+            return unknown;
         }
     }
-    (number != wanted).then_some(Class::Error)
+    (actual != wanted).then_some(Error)
 }
 
 /// Open containers at once; the deepest valid nesting is under 20.
@@ -1564,6 +1593,18 @@ mod tests {
     #[test]
     fn article_labels_distinguish_ranges_and_branches() {
         use crate::common::Class;
+        let paragraph = "law/main/article/3/paragraph/2";
+        assert_eq!(article_scope("第三条第二項", paragraph), None);
+        assert_eq!(article_scope("第二項", paragraph), None);
+        assert_eq!(
+            article_scope("第三条第二項", "law/main/article/5"),
+            Some(Class::Error)
+        );
+        assert_eq!(article_scope("第三条第三項", paragraph), Some(Class::Error));
+        assert_eq!(
+            article_scope("成人の日の項", paragraph),
+            Some(Class::Undetermined)
+        );
         let range = "law/main/article/3:5";
         assert_eq!(article_scope("第三条から第五条まで", range), None);
         assert_eq!(article_scope("第四条", range), Some(Class::Undetermined));

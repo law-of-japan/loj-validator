@@ -892,6 +892,37 @@ fn reserved_links_are_l1_only_and_do_not_change_v2() {
 }
 
 #[test]
+fn scope_labels_require_more_than_existing_nodes() {
+    let dir = fixture("conformance/v1alpha3/invalid/pkg-284/repo");
+    let source = std::fs::read_to_string(dir.0.join("history.yaml")).unwrap();
+    for (text, nodes, expected) in [
+        ("第三条第二項", "1", Class::Error),
+        ("成人の日の項", "1", Class::Undetermined),
+        (
+            "第一条及び第二条",
+            "1\", \"20990101-act-1/main/article/2:3",
+            Class::Undetermined,
+        ),
+    ] {
+        dir.write(
+            "history.yaml",
+            source
+                .replace("第二條及ヒ第三條", text)
+                .replace("main/article/1\"", &format!("main/article/{nodes}\"")),
+        );
+        let report = repository(&dir);
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.rule == "TYPE-07" && d.class == expected),
+            "{:?}",
+            report.diagnostics
+        );
+    }
+}
+
+#[test]
 fn appendix_marker_names_apply_even_when_attributes_are_invalid() {
     use law_semantic::v1alpha2::{check_with_fallback, Version};
     let dir = fixture("conformance/v1alpha3/invalid/pkg-279");

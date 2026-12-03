@@ -434,6 +434,17 @@ fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Finding
                 } else {
                     crate::common::COMMON
                 };
+                if v3 && nodes.len() > 1 {
+                    f.note(
+                        EVIDENCE,
+                        Class::Undetermined,
+                        "TYPE-07",
+                        common,
+                        "Cannot align the scope label with multiple nodes",
+                        "history.yaml",
+                        &format!("/revisions/{i}/basis"),
+                    );
+                }
                 for n in nodes {
                     if let Some(n) = n.as_str() {
                         if !ids.contains(n) {
@@ -448,9 +459,15 @@ fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Finding
                         } else if v3 && nodes.len() == 1 {
                             let label = it["scope"]["text"].as_str().unwrap_or("");
                             if let Some(class) = crate::v1alpha2::article_scope(label, n) {
-                                f.note(EVIDENCE, class, "TYPE-07", common,
-                                    format!("scope label {label} does not identify a separate matching article at {n}"),
-                                    "history.yaml", &format!("/revisions/{i}/basis"));
+                                f.note(
+                                    EVIDENCE,
+                                    class,
+                                    "TYPE-07",
+                                    common,
+                                    format!("scope label {label} could not be matched to {n}"),
+                                    "history.yaml",
+                                    &format!("/revisions/{i}/basis"),
+                                );
                             }
                         }
                     }
