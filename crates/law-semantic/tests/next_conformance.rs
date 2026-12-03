@@ -71,6 +71,7 @@ fn run(case: &Value, checks: &[Check], suite: &str) -> Actual {
         "package" => {
             use law_semantic::v1alpha2::{check_with_fallback, Version};
             let fallback = match suite {
+                "loj/v1alpha4" => Version::V1alpha4,
                 "loj/v1alpha3" => Version::V1alpha3,
                 "loj/v1alpha2" => Version::V1alpha2,
                 _ => panic!("unsupported package suite: {suite}"),
@@ -424,6 +425,33 @@ fn problems(case: &Value, expected: &Value, actual: &Actual) -> Vec<String> {
             }
         }
     }
+    if let Some(want) = expected["clauseReferences"].as_array() {
+        let mut got = report.clause_references.clone();
+        for w in want {
+            if let Some(i) = got.iter().position(|g| {
+                w.as_object()
+                    .unwrap()
+                    .iter()
+                    .all(|(k, v)| match k.as_str() {
+                        "records" | "revisions" => {
+                            v.as_array().unwrap().len() == g[k].as_array().unwrap().len()
+                                && v.as_array()
+                                    .unwrap()
+                                    .iter()
+                                    .all(|x| g[k].as_array().unwrap().contains(x))
+                        }
+                        _ => g.get(k) == Some(v),
+                    })
+            }) {
+                got.remove(i);
+            } else {
+                problems.push(format!("missing {w}, got {got:?}"));
+            }
+        }
+        if !got.is_empty() {
+            problems.push(format!("extra {got:?}"));
+        }
+    }
     if let Some(want) = expected["nodeReferences"].as_array() {
         for w in want {
             if !report.node_references.iter().any(|g| {
@@ -484,12 +512,19 @@ fn suite_kinds(name: &str, kinds: &[&str]) {
     let root = root();
     let index = read_json(&root.join(format!("conformance/{name}/manifest.json")));
     let report_schema = law_semantic::common::validator(
-        if name == "v1alpha3" {
+        if matches!(
+            name,
+            "v1alpha4" | "common/v1alpha3" | "loj-collation/v1alpha1" | "loj-glyphs/v1alpha3"
+        ) {
+            include_str!("../../../vendor/loj-spec/schemas/common/v1alpha3/report.schema.json")
+        } else if name == "v1alpha3" {
             include_str!("../../../vendor/loj-spec/schemas/common/v1alpha2/report.schema.json")
         } else {
             include_str!("../../../vendor/loj-spec/schemas/common/v1alpha1/report.schema.json")
         },
-        &[],
+        &[include_str!(
+            "../../../vendor/loj-spec/schemas/common/v1alpha3/types.schema.json"
+        )],
     );
     let mut results = Vec::new();
     let mut failures = Vec::new();
@@ -544,6 +579,11 @@ fn package_v1alpha2() {
     suite("v1alpha2");
 }
 
+#[test]
+fn draft_clauses() {
+    suite("v1alpha4");
+    suite_kinds("common/v1alpha3", &["records"]);
+}
 #[test]
 fn package_v1alpha3() {
     suite("v1alpha3");

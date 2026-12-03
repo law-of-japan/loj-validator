@@ -1,5 +1,5 @@
 //! REF-02..07. Resolution uses the complete package tree in document order.
-use super::{marks::Mark, SCHEMA_VERSION_V3};
+use super::{marks::Mark, SCHEMA_VERSION_V4};
 use crate::common::{Check, Class, Diagnostic, Report, ResultValue};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -104,6 +104,7 @@ struct Node<'a> {
     parent: &'a str,
     kind: &'a str,
     order: usize,
+    deleted: bool,
     amendment: bool,
 }
 
@@ -123,6 +124,7 @@ fn index<'a>(node: &'a Value, parent: &'a str, inside: bool, nodes: &mut Index<'
             parent,
             kind,
             order: nodes.len(),
+            deleted: node["status"] == "deleted",
             amendment,
         },
     );
@@ -133,7 +135,13 @@ fn index<'a>(node: &'a Value, parent: &'a str, inside: bool, nodes: &mut Index<'
     }
 }
 
-fn resolve(mark: &Mark, law: Option<&str>, nodes: &Index, report: &mut Report) -> ResultValue {
+fn resolve(
+    version: &str,
+    mark: &Mark,
+    law: Option<&str>,
+    nodes: &Index,
+    report: &mut Report,
+) -> ResultValue {
     let mut result = ResultValue::Pass;
     let mut issue = |rule, message: &str, class| {
         result = result.worst(if class == Class::Error {
@@ -142,7 +150,7 @@ fn resolve(mark: &Mark, law: Option<&str>, nodes: &Index, report: &mut Report) -
             ResultValue::Incomplete
         });
         report.diagnostics.push(
-            Diagnostic::error(rule, SCHEMA_VERSION_V3, message)
+            Diagnostic::error(rule, version, message)
                 .with_class(class)
                 .at(&mark.path, Some((mark.span.start, mark.span.end))),
         );
@@ -190,18 +198,18 @@ fn resolve(mark: &Mark, law: Option<&str>, nodes: &Index, report: &mut Report) -
     result
 }
 
-pub(super) fn check(marks: &[Mark], ast: Option<&Value>, report: &mut Report) {
+pub(super) fn check(version: &str, marks: &[Mark], ast: Option<&Value>, report: &mut Report) {
     let mut nodes = Index::new();
     if let Some(tree) = ast.filter(|_| !marks.is_empty()) {
         index(&tree["root"], "", false, &mut nodes);
     }
     let law = ast.and_then(|tree| tree["law"]["id"].as_str());
     let mut overall = ResultValue::NotApplicable;
-    for mark in marks {
+    for mark in marks.iter().filter(|m| !m.clause) {
         if crate::cancellation::checkpoint() {
             return;
         }
-        let result = resolve(mark, law, &nodes, report);
+        let result = resolve(version, mark, law, &nodes, report);
         overall = overall.worst(result);
         let status = match result {
             ResultValue::Pass => "resolved",
@@ -217,4 +225,102 @@ pub(super) fn check(marks: &[Mark], ast: Option<&Value>, report: &mut Report) {
         report.node_references.push(entry);
     }
     report.set(Check::L2, overall);
+}
+
+fn clause_syntax(target: &str) -> bool {
+    let (record, node) = target
+        .split_once('#')
+        .map_or((target, None), |(r, n)| (r, Some(n)));
+    let (id, revision) = record
+        .split_once('/')
+        .map_or((record, None), |(r, v)| (r, Some(v)));
+    id.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+        && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        && revision.is_none_or(crate::repository::history::valid_revision_id)
+        && node.is_none_or(|n| {
+            n.split_once("..")
+                .map_or_else(|| node_ref(n), |(a, b)| node_ref(a) && node_ref(b))
+        })
+}
+
+pub(super) fn validate_clauses(
+    marks: &[Mark],
+    ast: Option<&Value>,
+    ds: &mut Vec<(Check, Diagnostic)>,
+) {
+    let mut nodes = Index::new();
+    if let Some(tree) = ast.filter(|_| marks.iter().any(|m| m.clause)) {
+        index(&tree["root"], "", false, &mut nodes);
+    }
+    for m in marks.iter().filter(|m| m.clause) {
+        let (rule, msg) = if !m.form_ok || !clause_syntax(&m.target) {
+            ("REF-09", "Invalid clause reference syntax")
+        } else if nodes.get(m.node.as_str()).is_some_and(|n| n.amendment) {
+            ("REF-10", "Clause reference inside an amendment")
+        } else {
+            continue;
+        };
+        ds.push((
+            Check::L1,
+            Diagnostic::error(rule, SCHEMA_VERSION_V4, msg)
+                .at(&m.path, Some((m.span.start, m.span.end))),
+        ));
+    }
+}
+
+pub(crate) fn clause_node(ast: &Value, target: &str, gaps: &[Value]) -> (&'static str, bool) {
+    let mut nodes = Index::new();
+    index(&ast["root"], "", false, &mut nodes);
+    let Some(law) = ast["law"]["id"].as_str() else {
+        return ("invalidAst", false);
+    };
+    let ids: Vec<_> = target.split("..").map(|s| format!("{law}/{s}")).collect();
+    let found: Vec<_> = ids.iter().filter_map(|id| nodes.get(id.as_str())).collect();
+    for gap in gaps {
+        let Some(scope) = gap["nodes"].as_array() else {
+            return ("noText", false);
+        };
+        for id in scope.iter().filter_map(Value::as_str) {
+            if ids.iter().any(|end| {
+                end == id
+                    || end.starts_with(&format!("{id}/"))
+                    || id.starts_with(&format!("{end}/"))
+            }) || matches!(found.as_slice(),[a,b] if nodes.get(id).is_some_and(|n|a.order<n.order&&n.order<b.order))
+            {
+                return ("noText", false);
+            }
+        }
+    }
+    if found.len() != ids.len() {
+        return ("missing", false);
+    }
+    if found
+        .iter()
+        .any(|n| n.amendment || matches!(n.kind, "Law" | "Cell"))
+        || matches!(found.as_slice(),[a,b] if a.parent!=b.parent||a.kind!=b.kind||a.order>=b.order)
+    {
+        return ("invalidTarget", false);
+    }
+    (
+        "resolved",
+        nodes.values().any(|n| {
+            n.deleted && n.order >= found[0].order && n.order <= found[found.len() - 1].order
+        }),
+    )
+}
+#[test]
+fn clause_grammar() {
+    assert!(clause_syntax(
+        "Law-42/6w3k9q2p#main/article/1..main/article/2"
+    ));
+    for bad in [
+        "-law",
+        "a/0000000i",
+        "law#",
+        "law#main..main..main",
+        "space:law",
+        "law/",
+    ] {
+        assert!(!clause_syntax(bad));
+    }
 }

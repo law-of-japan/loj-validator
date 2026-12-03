@@ -98,7 +98,7 @@ fn failures_incomplete_and_reserved_checks() {
     ]);
     assert_eq!(code, 3);
     assert_eq!(r["results"][0]["result"], "incomplete");
-    for reserved in ["--check=L3/sourceMatch", "--category=clauseReference"] {
+    for reserved in ["--check=L3/sourceMatch", "--category=unknown"] {
         let (code, _) = run(&["check", PKG, reserved]);
         assert_eq!(code, 2, "{reserved}");
     }
@@ -106,6 +106,32 @@ fn failures_incomplete_and_reserved_checks() {
     let (code, r) = json(&["check", PKG, "--category=evidence"]);
     assert_eq!(code, 3);
     assert_eq!(r["results"][0]["result"], "notApplicable");
+}
+
+#[test]
+fn clause_reports_keep_record_and_warning_without_assuming_a_space() {
+    let root = "vendor/loj-spec/conformance/common/v1alpha3/valid/common-002";
+    let check = |registry: &str| {
+        json(&[
+            "check",
+            "--registry",
+            registry,
+            "--repository",
+            &format!("{root}/source"),
+            "--repository",
+            &format!("{root}/target"),
+            "--category=clauseReference",
+            "--record=8ab2m4d9cd",
+        ])
+    };
+    let (code, r) = check(&format!("{root}/registry"));
+    assert_eq!(code, 0, "{r}");
+    assert!(r["clauseReferences"][0]["from"].get("space").is_none());
+    assert_eq!(r["clauseReferences"][0]["result"], "resolved");
+    assert_eq!(r["diagnostics"][0]["class"], "warning");
+    let (code, r) = check(&format!("{root}/missing"));
+    assert_eq!(code, 3, "{r}");
+    assert_eq!(r["clauseReferences"][0]["result"], "unavailable");
 }
 
 #[test]

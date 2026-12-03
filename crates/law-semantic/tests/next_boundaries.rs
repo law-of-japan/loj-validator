@@ -1164,7 +1164,7 @@ fn ranked_displays_are_items_only() {
 #[test]
 fn other_package_versions_stay_unprocessable() {
     let dir = Scratch::new();
-    for version in ["loj/v1alpha4", "loj/v1alpha", "LOJ/v1alpha3"] {
+    for version in ["loj/v1alpha5", "loj/v1alpha", "LOJ/v1alpha3"] {
         let result = package_version(&dir, version, &ranked_items(&["第一"], &[1]));
         assert_eq!(
             result.report.result(Check::L0),

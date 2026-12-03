@@ -70,8 +70,8 @@ v1alpha1の正式適合データはライセンス・commit・SHA-256一覧と�
 
 ## 次期仕様の使い方
 
-固定仕様は `45a600dcecc02c25689287c7c7b1725495756759`、対応済みの版の規範適合ケースは782件です。
-版パッケージは`loj/v1alpha2`と`loj/v1alpha3`を読みます。`loj/v1alpha3`は、号の表示番号に
+固定仕様は `08be65d3149579dc759adcec4cdea94bf5794782`、対応済みの版の規範適合ケースは809件です。
+版パッケージは`loj/v1alpha2`・`loj/v1alpha3`と草案の`loj/v1alpha4`を読みます。`loj/v1alpha3`は、号の表示番号に
 「第一」のような順位表示（「第」と漢数字一成分）を認めます（DISP-01）。本文と別表で`role=header`を持つ行を扱い、別表の表と行をL2で参照できます。リンク先の`lojxref:`は予約され、L1の違反になります（REF-08）。
 登録台帳のRecordは`loj-registry/v1alpha1`と`loj-registry/v1alpha2`を読み、Recordごとに宣言した版で検査します。
 `loj-registry/v1alpha2`では、名称（`names`）をREG-06で検査し、名称を参照の解決に使いません。
@@ -109,7 +109,12 @@ L3の区分は `historyStructure`・`evidence`、L4は `relationResolution`・`r
 版全体で`lojref:`リンクが2万件、または展開後のリンク先の合計が16 MiBを超えると、L1・L2は未完了になります。
 空の表示語句は位置を診断に示します。印がない場合は`notApplicable`、`loj/v1alpha2`でのL2は`incomplete`です。
 
-`sourceMatch`・`clauseReference`は予約済みで、指定すると引数エラーになります。
+草案の組11では、`loj/v1alpha4` の `[第四条](lojxref:7qx2m4d9ab#main/article/4)` などの構文と配置をL1で検査します。L2の印には数えません。
+`loj-validator check --registry REG --repository SOURCE --repository TARGET --registration-space loj --check L4/clauseReference --format json` で条項参照を解決します。
+`--category clauseReference` でも選べます。既定と `--level L4` だけの区分は従来どおりです。
+`clauseReferences` に印ごとの位置、リンク先、結果、Record、候補版を返します。ディレクトリ入力では記録版を特定できないため `snapshots` は空です。
+版を省略した場合は施行日と基礎状態から候補を求めます。期間中の消失や削除条は警告、未取得や候補の結果の分岐は未完了です。
+`sourceMatch` は予約済みです。
 
 `--registration-space`は登録台帳の登録空間を明示する任意の入力で、書式は `[a-z][a-z0-9-]*`、既定値はありません。
 `space.yaml`から推定しません。未入力でもspaceを省略したRecordRefは同じ台帳で解決しますが、

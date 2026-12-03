@@ -11,7 +11,7 @@
 //! the 條/ノ heading forms and the spaced supplement heading.
 mod directives;
 mod kind;
-mod l2;
+pub(crate) mod l2;
 mod manifest;
 mod marks;
 mod syntax;
@@ -26,6 +26,7 @@ pub const MANIFEST_SCHEMA: &str =
     include_str!("../../../../vendor/loj-spec/schemas/v1alpha2/manifest.schema.json");
 pub const AST_SCHEMA: &str =
     include_str!("../../../../vendor/loj-spec/schemas/v1alpha2/ast.schema.json");
+pub const SCHEMA_VERSION_V4: &str = "loj/v1alpha4";
 pub const SCHEMA_VERSION_V3: &str = "loj/v1alpha3";
 pub const MANIFEST_SCHEMA_V3: &str =
     include_str!("../../../../vendor/loj-spec/schemas/v1alpha3/manifest.schema.json");
@@ -37,6 +38,7 @@ pub const AST_SCHEMA_V3: &str =
 pub enum Version {
     V1alpha2,
     V1alpha3,
+    V1alpha4,
 }
 
 impl Version {
@@ -45,6 +47,7 @@ impl Version {
     pub(crate) fn parse(schema_version: &str) -> Option<Version> {
         match schema_version {
             SCHEMA_VERSION => Some(Version::V1alpha2),
+            SCHEMA_VERSION_V4 => Some(Version::V1alpha4),
             SCHEMA_VERSION_V3 => Some(Version::V1alpha3),
             _ => None,
         }
@@ -53,26 +56,43 @@ impl Version {
     pub fn schema_version(self) -> &'static str {
         match self {
             Version::V1alpha2 => SCHEMA_VERSION,
+            Version::V1alpha4 => SCHEMA_VERSION_V4,
             Version::V1alpha3 => SCHEMA_VERSION_V3,
         }
     }
     /// DISP-01 of loj/v1alpha3: an item may display its rank (`第一`).
     fn ranked_items(self) -> bool {
-        self == Version::V1alpha3
+        self != Version::V1alpha2
     }
     fn manifest_validator(self) -> &'static jsonschema::Validator {
         static V2: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+        static V4: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
         static V3: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
         match self {
             Version::V1alpha2 => V2.get_or_init(|| validator(MANIFEST_SCHEMA, &[])),
+            Version::V1alpha4 => V4.get_or_init(|| {
+                validator(
+                    include_str!(
+                        "../../../../vendor/loj-spec/schemas/v1alpha4/manifest.schema.json"
+                    ),
+                    &[],
+                )
+            }),
             Version::V1alpha3 => V3.get_or_init(|| validator(MANIFEST_SCHEMA_V3, &[])),
         }
     }
     fn ast_validator(self) -> &'static jsonschema::Validator {
         static V2: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+        static V4: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
         static V3: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
         match self {
             Version::V1alpha2 => V2.get_or_init(|| validator(AST_SCHEMA, &[])),
+            Version::V1alpha4 => V4.get_or_init(|| {
+                validator(
+                    include_str!("../../../../vendor/loj-spec/schemas/v1alpha4/ast.schema.json"),
+                    &[],
+                )
+            }),
             Version::V1alpha3 => V3.get_or_init(|| validator(AST_SCHEMA_V3, &[])),
         }
     }
@@ -179,6 +199,7 @@ impl Context {
 pub struct PackageCheck {
     /// Report in the shape of `report.schema.json`.
     pub report: Report,
+    pub(crate) clauses: Vec<Value>,
     /// Complete semantic AST; only when L1 passed (AST-02).
     pub ast: Option<Value>,
     /// Node positions `{nodeId, path, start, end}` and text fragments.
@@ -221,7 +242,7 @@ pub fn check_with_fallback(input: &Path, levels: &[Check], fallback: Version) ->
             for _ in pulldown_cmark::Parser::new(source) {}
         }
         if (levels.contains(&Check::L1)
-            || (levels.contains(&Check::L2) && ctx.version == Version::V1alpha3))
+            || (levels.contains(&Check::L2) && ctx.version != Version::V1alpha2))
             && !ctx.missing
             && !ctx.incomplete
         {
@@ -257,6 +278,9 @@ pub fn check_with_fallback(input: &Path, levels: &[Check], fallback: Version) ->
                 );
             }
         }
+    }
+    if ctx.version == Version::V1alpha4 {
+        l2::validate_clauses(&ctx.marks, ast.as_ref(), &mut ctx.diagnostics);
     }
     let failed = |level: Check| {
         ctx.diagnostics
@@ -299,10 +323,10 @@ pub fn check_with_fallback(input: &Path, levels: &[Check], fallback: Version) ->
         if !manifest_ok
             || ctx.missing
             || ctx.incomplete
-            || (ctx.version == Version::V1alpha3 && ast.is_none())
+            || (ctx.version != Version::V1alpha2 && ast.is_none())
         {
             report.set(Check::L2, ResultValue::Incomplete);
-        } else if ctx.version != Version::V1alpha3 {
+        } else if ctx.version == Version::V1alpha2 {
             report.set(Check::L2, ResultValue::Incomplete);
             report.diagnostics.push(
                 Diagnostic::error(
@@ -313,13 +337,19 @@ pub fn check_with_fallback(input: &Path, levels: &[Check], fallback: Version) ->
                 .with_class(crate::common::Class::Undetermined),
             );
         } else {
-            l2::check(&ctx.marks, ast.as_ref().filter(|_| l1_pass), &mut report);
+            l2::check(
+                ctx.version.schema_version(),
+                &ctx.marks,
+                ast.as_ref().filter(|_| l1_pass),
+                &mut report,
+            );
         }
     }
     // A cancelled package check holds a partial tree only (see `cancellation`).
     if crate::cancellation::finish(&mut report, levels) {
         return PackageCheck {
             report,
+            clauses: Vec::new(),
             ast: None,
             positions: Vec::new(),
             source_map: Map::new(),
@@ -328,6 +358,12 @@ pub fn check_with_fallback(input: &Path, levels: &[Check], fallback: Version) ->
     }
     PackageCheck {
         report,
+        clauses: ctx
+            .marks
+            .iter()
+            .filter(|m| l1_pass && m.clause)
+            .map(|m| json!({"node":m.node,"offset":m.offset,"length":m.length,"target":m.target}))
+            .collect(),
         ast: if l1_pass { ast } else { None },
         positions: ctx.positions,
         source_map: ctx.source_map,

@@ -9,6 +9,8 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
 
+mod clause;
+const CLAUSE: Check = Check::CLAUSE_REFERENCE;
 const RES: Check = Check::RELATION_RESOLUTION;
 const CON: Check = Check::RELATION_CONSISTENCY;
 const TIME: Check = Check::TIME_CONSISTENCY;
@@ -20,6 +22,11 @@ pub fn check_with_space(
     checks: &[Check],
     space: Option<&str>,
 ) -> Report {
+    let categories = || {
+        [RES, CON, TIME, DISPLAY, CLAUSE]
+            .into_iter()
+            .filter(|c| *c != CLAUSE || checks.contains(c))
+    };
     let mut f = Findings::default();
     let mut references: Vec<(Check, Value)> = Vec::new();
     let mut scratch = Findings::default();
@@ -35,7 +42,7 @@ pub fn check_with_space(
             Some(h) => {
                 let id = h["record"]["id"].as_str().filter(|id| !id.is_empty());
                 if id.is_none() || id.is_some_and(|id| manifests.contains_key(id)) {
-                    for c in [RES, CON, TIME, DISPLAY] {
+                    for c in categories() {
                         f.note(
                             c,
                             Class::Undetermined,
@@ -53,15 +60,30 @@ pub fn check_with_space(
                 }
             }
             None => {
-                for c in [RES, CON, TIME, DISPLAY] {
+                for c in categories() {
                     f.incomplete.insert(c);
                 }
                 f.items.extend(hf.items);
             }
         }
     }
+    // XREF-07 still reports each known mark if the registry is unavailable.
+    let reg = reg.or_else(|| {
+        if !checks.contains(&CLAUSE) {
+            return None;
+        }
+        f.incomplete.extend(categories());
+        f.items.extend(std::mem::take(&mut scratch.items));
+        Some(registry::Registry {
+            space: space
+                .filter(|s| crate::common::valid_registration_space(s))
+                .unwrap_or_default()
+                .to_owned(),
+            ..Default::default()
+        })
+    });
     let Some(reg) = reg else {
-        for c in [RES, CON, TIME, DISPLAY] {
+        for c in categories() {
             f.incomplete.insert(c);
         }
         f.items.extend(scratch.items);
@@ -88,7 +110,7 @@ pub fn check_with_space(
         Some(unread.join("; "))
     };
     if let Some(why) = why {
-        for c in [RES, CON, TIME, DISPLAY] {
+        for c in categories() {
             f.incomplete.insert(c);
             f.note(
                 c,
@@ -101,6 +123,10 @@ pub fn check_with_space(
             );
         }
         return finish(f, references, checks);
+    }
+    let mut packages = clause::Packages::new();
+    if checks.contains(&CLAUSE) {
+        clause::load(&manifests, &mut packages);
     }
     let mut per_record = Vec::new();
     for (this, (path, h)) in &manifests {
@@ -122,12 +148,22 @@ pub fn check_with_space(
         if checks.contains(&DISPLAY) {
             display_numbers(&reg, Path::new(path), h, &mut local);
         }
-        per_record.push((this, path, local));
+        let clauses = if checks.contains(&CLAUSE) {
+            subject.clauses(&packages, &mut local)
+        } else {
+            Vec::new()
+        };
+        local
+            .items
+            .retain(|(c, _)| checks.contains(c) || !checks.contains(&CLAUSE));
+        per_record.push((this, path, local, clauses));
     }
     let mut cross = Findings::default();
-    promulgated_consistency(&reg, &manifests, &mut cross);
+    if !checks.contains(&CLAUSE) || checks.contains(&TIME) {
+        promulgated_consistency(&reg, &manifests, &mut cross);
+    }
     let mut records = Vec::new();
-    for (id, path, mut local) in per_record {
+    for (id, path, mut local, clauses) in per_record {
         local.items.extend(
             cross
                 .items
@@ -139,9 +175,13 @@ pub fn check_with_space(
                 })
                 .cloned(),
         );
+        if !clauses.is_empty() {
+            f.applicable.insert(CLAUSE);
+        }
         f.incomplete.extend(local.incomplete.iter().copied());
         f.items.extend(local.items.iter().cloned());
         let mut report = local.into_report(checks);
+        report.clause_references = clauses;
         report.target.insert("repository".into(), json!(path));
         records.push((id.clone(), report));
     }
@@ -149,6 +189,10 @@ pub fn check_with_space(
     report
         .target
         .insert("repository".into(), json!(registry_dir.to_string_lossy()));
+    report.clause_references = records
+        .iter()
+        .flat_map(|(_, r)| r.clause_references.iter().cloned())
+        .collect();
     report.records = records;
     report
 }
