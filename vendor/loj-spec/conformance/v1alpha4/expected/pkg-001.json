@@ -1,0 +1,50 @@
+{
+  "ast": {
+    "schemaVersion": "loj/v1alpha4",
+    "law": {
+      "id": "20990101-act-1",
+      "title": "架空の法令",
+      "type": "act",
+      "number": "架空法律第一号",
+      "promulgatedAt": "1940-01-01",
+      "language": "ja"
+    },
+    "root": {
+      "kind": "Law",
+      "id": "20990101-act-1",
+      "number": null,
+      "display": "架空の法令",
+      "content": [
+        {
+          "kind": "MainProvision",
+          "id": "20990101-act-1/main",
+          "number": null,
+          "display": "",
+          "content": [
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/1",
+              "number": "1",
+              "display": "第一条",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/1/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "船舶安全法（昭和八年法律第十一号）第四條（同法第十四條）\n"
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

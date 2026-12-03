@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://law-of-japan.github.io/loj-spec/schemas/loj-collation/v1alpha1/collation.schema.json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "loj-collation/v1alpha1"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "evidence": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList",
+            "minItems": 1
+          },
+          "verification": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Verification"
+          },
+          "transcription": {
+            "type": "object",
+            "properties": {
+              "display": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "display",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "nodes",
+          "evidence",
+          "verification"
+        ],
+        "additionalProperties": false,
+        "dependentSchemas": {
+          "transcription": {
+            "properties": {
+              "nodes": {
+                "maxItems": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "entries"
+  ],
+  "additionalProperties": false
+}

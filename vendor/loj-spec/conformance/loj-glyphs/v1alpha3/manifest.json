@@ -1,0 +1,57 @@
+{
+  "suite": "loj-glyphs/v1alpha3",
+  "cases": [
+    {
+      "id": "glyph-001",
+      "title": "公布の資料と補った資料の実体を指定",
+      "requirements": [
+        "GLYPH-05",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-018/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-001.json",
+      "success": true
+    },
+    {
+      "id": "glyph-002",
+      "title": "補った資料のdigestが短い",
+      "requirements": [
+        "GLYPH-05",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha3/invalid/glyph-002/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-002.json",
+      "success": false,
+      "rejectedBy": "schema"
+    },
+    {
+      "id": "glyph-003",
+      "title": "ほかのSourceだけにある実体を指定",
+      "requirements": [
+        "GLYPH-05",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha3/invalid/glyph-003/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-003.json",
+      "success": false
+    }
+  ]
+}

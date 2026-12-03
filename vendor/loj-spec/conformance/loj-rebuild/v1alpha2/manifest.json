@@ -1,0 +1,257 @@
+{
+  "suite": "loj-rebuild/v1alpha2",
+  "cases": [
+    {
+      "id": "rebuild-001",
+      "title": "組8での祝日法の再構築",
+      "requirements": [
+        "REB-01",
+        "REBR-01",
+        "REBR-02",
+        "REBR-03",
+        "REBR-04",
+        "REBR-05"
+      ],
+      "check": "rebuild",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-rebuild/v1alpha2/valid/rebuild-001/repo"
+      },
+      "expected": "conformance/loj-rebuild/v1alpha2/expected/rebuild-001.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-rebuild/v1alpha2/valid/rebuild-001/repo",
+          "from": "conformance/loj-history/v1alpha1/valid/hist-001/repo",
+          "edits": [
+            {
+              "file": "rebuild.yaml",
+              "old": "loj-rebuild/v1alpha1",
+              "new": "loj-rebuild/v1alpha2"
+            },
+            {
+              "file": "versions/98mj5vgx/law.yaml",
+              "old": "loj/v1alpha2",
+              "new": "loj/v1alpha3"
+            },
+            {
+              "file": "versions/zwgmz1rt/law.yaml",
+              "old": "loj/v1alpha2",
+              "new": "loj/v1alpha3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rebuild-002",
+      "title": "短縮した旧commit",
+      "requirements": [
+        "REBR-02"
+      ],
+      "check": "rebuild",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-rebuild/v1alpha2/invalid/rebuild-002/repo"
+      },
+      "expected": "conformance/loj-rebuild/v1alpha2/expected/rebuild-002.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-rebuild/v1alpha2/invalid/rebuild-002/repo",
+          "from": "conformance/loj-rebuild/v1alpha2/valid/rebuild-001/repo",
+          "edits": [
+            {
+              "file": "rebuild.yaml",
+              "old": "commit: 43934f17a35c8b4dce2caec609bddbae4eb6841b",
+              "new": "commit: 43934f1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rebuild-003",
+      "title": "履歴マニフェストにない資料",
+      "requirements": [
+        "REBR-02"
+      ],
+      "check": "rebuild",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-rebuild/v1alpha2/invalid/rebuild-003/repo"
+      },
+      "expected": "conformance/loj-rebuild/v1alpha2/expected/rebuild-003.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-rebuild/v1alpha2/invalid/rebuild-003/repo",
+          "from": "conformance/loj-rebuild/v1alpha2/valid/rebuild-001/repo",
+          "edits": [
+            {
+              "file": "rebuild.yaml",
+              "old": "  - source: src-egov\n",
+              "new": "  - source: src-egov-nowhere\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rebuild-004",
+      "title": "存在しないRevisionへの対応",
+      "requirements": [
+        "REBR-04"
+      ],
+      "check": "rebuild",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-rebuild/v1alpha2/invalid/rebuild-004/repo"
+      },
+      "expected": "conformance/loj-rebuild/v1alpha2/expected/rebuild-004.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-rebuild/v1alpha2/invalid/rebuild-004/repo",
+          "from": "conformance/loj-rebuild/v1alpha2/valid/rebuild-001/repo",
+          "edits": [
+            {
+              "file": "rebuild.yaml",
+              "old": "revisions: [98mj5vgx]",
+              "new": "revisions: [98mj5vgy]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rebuild-005",
+      "title": "構造の差の件数",
+      "requirements": [
+        "REBR-05"
+      ],
+      "check": "rebuild",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-rebuild/v1alpha2/invalid/rebuild-005/repo"
+      },
+      "expected": "conformance/loj-rebuild/v1alpha2/expected/rebuild-005.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-rebuild/v1alpha2/invalid/rebuild-005/repo",
+          "from": "conformance/loj-rebuild/v1alpha2/valid/rebuild-001/repo",
+          "edits": [
+            {
+              "file": "rebuild.yaml",
+              "old": "    note: 旧本文は祝日の表を箇条書きで書いている\n",
+              "new": "    note: 旧本文は祝日の表を箇条書きで書いている\n    count: 1\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rebuild-006",
+      "title": "旧commitとの対応のVerificationの未知の状態",
+      "requirements": [
+        "TYPE-04",
+        "REBR-04"
+      ],
+      "check": "rebuild",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-rebuild/v1alpha2/invalid/rebuild-006/repo"
+      },
+      "expected": "conformance/loj-rebuild/v1alpha2/expected/rebuild-006.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-rebuild/v1alpha2/invalid/rebuild-006/repo",
+          "from": "conformance/loj-rebuild/v1alpha2/valid/rebuild-001/repo",
+          "edits": [
+            {
+              "file": "rebuild.yaml",
+              "old": "    verification: {state: confirmed, reason: リポジトリ作成時のcommitで、本文を含まない}\n",
+              "new": "    verification: {state: checked, reason: リポジトリ作成時のcommitで、本文を含まない}\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rebuild-007",
+      "title": "出典のない差の記録を確認済みにする",
+      "requirements": [
+        "TYPE-05",
+        "REBR-05"
+      ],
+      "check": "rebuild",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-rebuild/v1alpha2/invalid/rebuild-007/repo"
+      },
+      "expected": "conformance/loj-rebuild/v1alpha2/expected/rebuild-007.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-rebuild/v1alpha2/invalid/rebuild-007/repo",
+          "from": "conformance/loj-rebuild/v1alpha2/valid/rebuild-001/repo",
+          "edits": [
+            {
+              "file": "rebuild.yaml",
+              "old": "    evidence: [{source: src-kanpo-19480720, locator: 第二條}]\n    verification: {state: confirmed}\n",
+              "new": "    evidence: []\n    verification: {state: confirmed}\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rebuild-008",
+      "title": "再構築報告v1alpha2に対して版パッケージがv1alpha2",
+      "requirements": [
+        "REB-01",
+        "REBR-01",
+        "VAL-04"
+      ],
+      "check": "rebuild",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-rebuild/v1alpha2/invalid/rebuild-008/repo"
+      },
+      "expected": "conformance/loj-rebuild/v1alpha2/expected/rebuild-008.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-rebuild/v1alpha2/invalid/rebuild-008/repo",
+          "from": "conformance/loj-rebuild/v1alpha2/valid/rebuild-001/repo",
+          "edits": [
+            {
+              "file": "versions/98mj5vgx/law.yaml",
+              "old": "loj/v1alpha3",
+              "new": "loj/v1alpha2"
+            },
+            {
+              "file": "versions/zwgmz1rt/law.yaml",
+              "old": "loj/v1alpha3",
+              "new": "loj/v1alpha2"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

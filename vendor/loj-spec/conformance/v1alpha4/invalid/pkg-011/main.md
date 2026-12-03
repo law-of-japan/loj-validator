@@ -1,0 +1,4 @@
+# 第一条
+<!-- loj:paragraph number=1 -->
+[第四条](lojxref:7qx2m4d9ab#main/article/4..)
+<!-- loj:end-paragraph -->

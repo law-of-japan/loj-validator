@@ -1,0 +1,15 @@
+{
+  "results": [
+    {
+      "check": "rebuild",
+      "result": "incomplete"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "REBR-01",
+      "schemaVersion": "loj-rebuild/v1alpha2",
+      "class": "error"
+    }
+  ]
+}

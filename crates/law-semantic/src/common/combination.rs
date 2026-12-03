@@ -19,7 +19,7 @@ struct Combination {
     registry: &'static str,
 }
 
-const TABLE: [Combination; 6] = [
+const TABLE: [Combination; 7] = [
     row(
         1,
         "loj/v1alpha2",
@@ -58,6 +58,13 @@ const TABLE: [Combination; 6] = [
     row(
         6,
         "loj/v1alpha3",
+        "loj-glyphs/v1alpha2",
+        None,
+        "loj-registry/v1alpha2",
+    ),
+    row(
+        11,
+        "loj/v1alpha4",
         "loj-glyphs/v1alpha2",
         None,
         "loj-registry/v1alpha2",
@@ -189,11 +196,14 @@ mod tests {
 
     #[test]
     fn absent_kinds_fit_every_row_that_matches_the_others() {
-        assert_eq!(versions(&[], &[], false, &[]).fitting(), [1, 2, 3, 4, 5, 6]);
+        assert_eq!(
+            versions(&[], &[], false, &[]).fitting(),
+            [1, 2, 3, 4, 5, 6, 11]
+        );
         assert_eq!(versions(&[L3], &[], false, &[]).fitting(), [3, 5, 6]);
         // Without rebuild.yaml, a v1alpha2 repository fits 1, 2 and 4 as well.
         assert_eq!(versions(&[L2], &[], false, &[]).fitting(), [1, 2, 4]);
-        assert_eq!(versions(&[], &[G2], false, &[R2]).fitting(), [6]);
+        assert_eq!(versions(&[], &[G2], false, &[R2]).fitting(), [6, 11]);
     }
 
     #[test]

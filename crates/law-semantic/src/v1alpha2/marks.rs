@@ -7,6 +7,7 @@ pub(super) struct Link {
     pub span: Range<usize>,
     label: Range<usize>,
     inline: bool,
+    pub clause: bool,
     pub form_ok: bool,
     pub target: String,
 }
@@ -17,6 +18,7 @@ pub(super) struct Mark {
     pub offset: usize,
     pub length: usize,
     pub span: Range<usize>,
+    pub clause: bool,
     pub form_ok: bool,
     pub target: String,
 }
@@ -32,6 +34,7 @@ pub(super) struct Budget {
 pub(super) fn scan(
     source: &str,
     budget: &mut Budget,
+    clauses: bool,
     mut reserved: impl FnMut(Range<usize>),
 ) -> Result<Vec<Link>, Range<usize>> {
     let mut links = Vec::new();
@@ -64,7 +67,7 @@ pub(super) fn scan(
         if budget.count > 20_000 || budget.bytes > 16 * 1024 * 1024 {
             return Err(span);
         }
-        if is_reserved {
+        if is_reserved && !clauses {
             reserved(span);
             continue;
         }
@@ -96,14 +99,15 @@ pub(super) fn scan(
         });
         links.push(Link {
             span,
+            clause: is_reserved,
             label: start..end,
             inline,
             form_ok: inline
                 && start < end
                 && title.is_empty()
                 && !empty_title
-                && dest_url.starts_with("lojref:"),
-            target: dest_url[7..].to_owned(),
+                && dest_url.starts_with(if is_reserved { "lojxref:" } else { "lojref:" }),
+            target: dest_url[if is_reserved { 8 } else { 7 }..].to_owned(),
         });
     }
     Ok(links)
@@ -129,6 +133,7 @@ impl Link {
                 offset: offset + usize::from(!self.inline),
                 length: source[self.label.clone()].chars().count(),
                 span: self.span.clone(),
+                clause: self.clause,
                 form_ok: self.form_ok,
                 target: self.target.clone(),
             });
@@ -148,7 +153,7 @@ mod tests {
             bytes: 16 * 1024 * 1024 - 2 * "lojref:main".len(),
         };
         let source = "[a] [a]\n\n[a]: lojref:main";
-        assert_eq!(scan(source, &mut budget, |_| {}).unwrap().len(), 2);
-        assert_eq!(scan(source, &mut budget, |_| {}).err(), Some(0..3));
+        assert_eq!(scan(source, &mut budget, false, |_| {}).unwrap().len(), 2);
+        assert_eq!(scan(source, &mut budget, false, |_| {}).err(), Some(0..3));
     }
 }

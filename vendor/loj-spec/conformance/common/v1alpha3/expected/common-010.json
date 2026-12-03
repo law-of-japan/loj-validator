@@ -1,0 +1,36 @@
+{
+  "results": [
+    {
+      "check": "L4",
+      "category": "clauseReference",
+      "result": "incomplete"
+    }
+  ],
+  "clauseReferences": [
+    {
+      "from": {
+        "space": "loj",
+        "record": "8ab2m4d9cd",
+        "revision": "6w3k9q2p",
+        "node": "8ab2m4d9cd/main/article/1/paragraph/1",
+        "offset": 0,
+        "length": 3
+      },
+      "target": "7qx2m4d9ab#main/article/4",
+      "result": "candidates",
+      "records": [
+        "7qx2m4d9ab",
+        "k5wczjdb28",
+        "6p7zsd5qtg"
+      ],
+      "revisions": []
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "XREF-07",
+      "class": "undetermined",
+      "schemaVersion": "common/v1alpha3"
+    }
+  ]
+}

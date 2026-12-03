@@ -1,0 +1,164 @@
+{
+  "schemaVersion": "loj-history/v1alpha1",
+  "record": {
+    "id": "8ab2m4d9cd"
+  },
+  "sources": [
+    {
+      "id": "sample",
+      "kind": "other",
+      "title": "架空資料",
+      "glyphPreservation": "preserved"
+    }
+  ],
+  "relations": [
+    {
+      "id": "rel-9c7jbw2a",
+      "type": "amends",
+      "from": {
+        "id": "amending-9c7jbw2a"
+      },
+      "status": "active",
+      "promulgated": {
+        "state": "date",
+        "value": "1960-01-01",
+        "precision": "day",
+        "raw": "1960年一月一日",
+        "evidence": [
+          {
+            "source": "sample",
+            "locator": "一頁"
+          }
+        ],
+        "verification": {
+          "state": "confirmed"
+        }
+      },
+      "evidence": [
+        {
+          "source": "sample",
+          "locator": "一頁"
+        }
+      ],
+      "verification": {
+        "state": "confirmed"
+      },
+      "items": [
+        {
+          "id": "part",
+          "scope": {
+            "text": "本則"
+          },
+          "effective": {
+            "state": "date",
+            "value": "1960-01-01",
+            "precision": "day",
+            "raw": "1960年一月一日",
+            "evidence": [
+              {
+                "source": "sample",
+                "locator": "一頁"
+              }
+            ],
+            "verification": {
+              "state": "confirmed"
+            }
+          },
+          "evidence": [
+            {
+              "source": "sample",
+              "locator": "一頁"
+            }
+          ],
+          "verification": {
+            "state": "confirmed"
+          }
+        }
+      ]
+    }
+  ],
+  "revisions": [
+    {
+      "id": "6w3k9q2p",
+      "status": "active",
+      "effective": {
+        "state": "date",
+        "value": "1950-01-01",
+        "precision": "day",
+        "raw": "1950年一月一日",
+        "evidence": [
+          {
+            "source": "sample",
+            "locator": "一頁"
+          }
+        ],
+        "verification": {
+          "state": "confirmed"
+        }
+      },
+      "applicability": {
+        "state": "unsurveyed"
+      },
+      "text": {
+        "status": "complete",
+        "sources": [
+          {
+            "source": "sample",
+            "locator": "一頁"
+          }
+        ],
+        "glyphCheck": "unverified"
+      },
+      "origin": "enactment"
+    },
+    {
+      "id": "9c7jbw2a",
+      "status": "active",
+      "effective": {
+        "state": "date",
+        "value": "1960-01-01",
+        "precision": "day",
+        "raw": "1960年一月一日",
+        "evidence": [
+          {
+            "source": "sample",
+            "locator": "一頁"
+          }
+        ],
+        "verification": {
+          "state": "confirmed"
+        }
+      },
+      "applicability": {
+        "state": "unsurveyed"
+      },
+      "text": {
+        "status": "complete",
+        "sources": [
+          {
+            "source": "sample",
+            "locator": "一頁"
+          }
+        ],
+        "glyphCheck": "unverified"
+      },
+      "basedOn": "6w3k9q2p",
+      "basis": [
+        {
+          "relation": "rel-9c7jbw2a",
+          "items": [
+            "part"
+          ]
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "state": "unconfirmed",
+    "knownGaps": [
+      {
+        "text": "後の改正"
+      }
+    ]
+  }
+}

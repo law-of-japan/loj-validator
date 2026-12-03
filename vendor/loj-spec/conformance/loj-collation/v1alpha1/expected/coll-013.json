@@ -1,0 +1,57 @@
+{
+  "results": [
+    {
+      "check": "L3",
+      "category": "sourceMatch",
+      "result": "fail"
+    }
+  ],
+  "sourceMatch": {
+    "nodes": [
+      {
+        "revision": "6w3k9q2p",
+        "node": "8ab2m4d9cd",
+        "result": "match"
+      },
+      {
+        "revision": "6w3k9q2p",
+        "node": "8ab2m4d9cd/main/article/1",
+        "result": "match"
+      },
+      {
+        "revision": "6w3k9q2p",
+        "node": "8ab2m4d9cd/main/article/1/paragraph/1",
+        "result": "mismatch"
+      }
+    ],
+    "matched": 2,
+    "confirmed": 0,
+    "networkUsed": false
+  },
+  "diagnostics": [
+    {
+      "rule": "SRCM-01",
+      "schemaVersion": "common/v1alpha3",
+      "class": "error",
+      "difference": {
+        "revision": "6w3k9q2p",
+        "node": "8ab2m4d9cd/main/article/1/paragraph/1",
+        "field": "text",
+        "offset": 1,
+        "length": 0,
+        "recorded": "",
+        "transcription": "󠄀",
+        "kind": "variationSelector",
+        "evidence": [
+          {
+            "source": "primary",
+            "locator": "一頁",
+            "artifacts": [
+              "sha256:96e689146a7c03975181cf1adf4097d1d2e6e68d154ffd498c0193a32097218d"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

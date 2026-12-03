@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "loj-collation/v1alpha1",
+  "entries": [
+    {
+      "nodes": [
+        "8ab2m4d9cd"
+      ],
+      "evidence": [
+        {
+          "source": "primary",
+          "locator": "一頁",
+          "artifacts": [
+            "sha256:96e689146a7c03975181cf1adf4097d1d2e6e68d154ffd498c0193a32097218d"
+          ]
+        }
+      ],
+      "verification": {
+        "state": "confirmed"
+      }
+    },
+    {
+      "nodes": [
+        "8ab2m4d9cd/main/article/1"
+      ],
+      "evidence": [
+        {
+          "source": "primary",
+          "locator": "一頁",
+          "artifacts": [
+            "sha256:96e689146a7c03975181cf1adf4097d1d2e6e68d154ffd498c0193a32097218d"
+          ]
+        }
+      ],
+      "verification": {
+        "state": "confirmed"
+      }
+    },
+    {
+      "nodes": [
+        "8ab2m4d9cd/main/article/1/paragraph/1"
+      ],
+      "evidence": [
+        {
+          "source": "primary",
+          "locator": "一頁",
+          "artifacts": [
+            "sha256:96e689146a7c03975181cf1adf4097d1d2e6e68d154ffd498c0193a32097218d"
+          ]
+        }
+      ],
+      "verification": {
+        "state": "confirmed"
+      }
+    }
+  ]
+}

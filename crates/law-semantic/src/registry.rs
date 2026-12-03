@@ -137,6 +137,9 @@ impl Registry {
     /// Resolve a RecordRef: merged Records to their target, split Records
     /// only to candidates (not resolved), aliases to their Record.
     pub fn resolve(&self, r: &Value) -> Resolution {
+        self.trace(r, None)
+    }
+    pub(crate) fn trace(&self, r: &Value, mut records: Option<&mut Vec<String>>) -> Resolution {
         if r["space"].is_string() && self.space.is_empty() {
             return Resolution::NotFetched("registration space was not supplied".into());
         }
@@ -159,6 +162,11 @@ impl Registry {
                     None => return Resolution::NotFetched(format!("{id} is not in the registry")),
                 },
             };
+            if let (Some(records), Some(actual)) = (records.as_deref_mut(), rec["id"].as_str()) {
+                if !records.iter().any(|s| s == actual) {
+                    records.push(actual.to_owned());
+                }
+            }
             match rec["status"].as_str() {
                 Some("merged") => {
                     let target = &rec["replacedBy"][0]["record"];
@@ -176,6 +184,16 @@ impl Registry {
                     }
                 }
                 Some("split") => {
+                    if records.is_some() {
+                        let ids: Option<BTreeSet<_>> =
+                            crate::repository::history::list(&rec["replacedBy"])
+                                .iter()
+                                .map(|r| r["record"]["id"].as_str().map(str::to_owned))
+                                .collect();
+                        if let Some(ids) = ids.filter(|s| !s.is_empty()) {
+                            return Resolution::Candidates(ids.into_iter().collect());
+                        }
+                    }
                     let candidates = crate::repository::history::list(&rec["replacedBy"])
                         .iter()
                         .map(|entry| self.target(&entry["record"]))

@@ -1,0 +1,909 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://law-of-japan.github.io/loj-spec/schemas/loj-history/v1alpha2/history.schema.json",
+  "$comment": "Canonical identifier only; publication at this URI is not required.",
+  "title": "LoJ history manifest",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "loj-history/v1alpha2"
+    },
+    "record": {
+      "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/RecordRef"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Source"
+      },
+      "minItems": 0
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/localId"
+          },
+          "type": {
+            "enum": [
+              "amends",
+              "totallyRevises",
+              "repeals",
+              "succeeds"
+            ]
+          },
+          "from": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/RecordRef"
+          },
+          "promulgated": {
+            "$comment": "HIST-03: the promulgation of the from-law; compared across Records by XREF-06.",
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/TimePoint"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/localId"
+                },
+                "scope": {
+                  "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Scope"
+                },
+                "effective": {
+                  "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/TimePoint"
+                },
+                "evidence": {
+                  "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList"
+                },
+                "verification": {
+                  "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Verification"
+                },
+                "retroactive": {
+                  "$comment": "HIST-03, HIST-06: the provision that makes this item retroactive.",
+                  "type": "object",
+                  "properties": {
+                    "raw": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "evidence": {
+                      "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "raw",
+                    "evidence"
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "scope",
+                "effective",
+                "evidence",
+                "verification"
+              ],
+              "allOf": [
+                {
+                  "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/claimRule"
+                }
+              ]
+            },
+            "minItems": 1
+          },
+          "status": {
+            "enum": [
+              "active",
+              "retracted"
+            ]
+          },
+          "evidence": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList"
+          },
+          "verification": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Verification"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "from",
+          "status",
+          "evidence",
+          "verification"
+        ],
+        "allOf": [
+          {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/claimRule"
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "amends",
+                    "totallyRevises",
+                    "repeals"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "items"
+              ]
+            }
+          }
+        ]
+      },
+      "minItems": 0
+    },
+    "revisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/revisionId"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "origin": {
+            "enum": [
+              "enactment",
+              "totalRevision",
+              "coverageStart"
+            ]
+          },
+          "totallyRevises": {
+            "type": "object",
+            "properties": {
+              "record": {
+                "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/RecordRef"
+              },
+              "relation": {
+                "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/localId"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "record",
+              "relation"
+            ]
+          },
+          "basedOn": {
+            "oneOf": [
+              {
+                "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/revisionId"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "const": "unknown"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "state",
+                  "reason"
+                ]
+              }
+            ]
+          },
+          "basis": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "relation": {
+                      "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/localId"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/localId"
+                      },
+                      "minItems": 1
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "relation",
+                    "items"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "enactment": {
+                      "type": "object",
+                      "properties": {
+                        "scope": {
+                          "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Scope"
+                        },
+                        "evidence": {
+                          "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "scope",
+                        "evidence"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "enactment"
+                  ]
+                }
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 1,
+            "$comment": "HIST-05: exactly one item, either a relation and its items or the staged enactment."
+          },
+          "effective": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/TimePoint"
+          },
+          "applicability": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "enum": [
+                  "noneConfirmed",
+                  "unsurveyed",
+                  "conditions"
+                ]
+              },
+              "conditions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "scope": {
+                      "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Scope"
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "machineEvaluable": {
+                      "type": "boolean"
+                    },
+                    "evidence": {
+                      "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList"
+                    },
+                    "verification": {
+                      "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Verification"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "scope",
+                    "text",
+                    "evidence",
+                    "verification"
+                  ],
+                  "allOf": [
+                    {
+                      "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/claimRule"
+                    }
+                  ]
+                },
+                "minItems": 1
+              },
+              "evidence": {
+                "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "state": {
+                      "const": "conditions"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "conditions"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "conditions"
+                    ]
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "state": {
+                      "const": "noneConfirmed"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "evidence"
+                  ],
+                  "properties": {
+                    "evidence": {
+                      "minItems": 1
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "text": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "enum": [
+                  "complete",
+                  "partial",
+                  "absent"
+                ]
+              },
+              "package": {
+                "type": "string",
+                "pattern": "^versions/[0-9a-hjkmnp-tv-z]{8}/law\\.yaml$",
+                "$comment": "HIST-08: the Revision's own revision_id (checked by the validator)."
+              },
+              "gaps": {
+                "type": "array",
+                "items": {
+                  "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Scope"
+                },
+                "minItems": 1
+              },
+              "sources": {
+                "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList"
+              },
+              "glyphCheck": {
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              "glyphNotes": {
+                "type": "string",
+                "pattern": "^versions/[0-9a-hjkmnp-tv-z]{8}/glyphs\\.yaml$",
+                "$comment": "HIST-08, GLYPH-01: the Revision's own revision_id (checked by the validator)."
+              },
+              "variances": {
+                "$comment": "HIST-08, GLYPH-07: wording differences between source materials.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "scope": {
+                      "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Scope"
+                    },
+                    "readings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/localId"
+                          },
+                          "locator": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "raw": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                          "source",
+                          "locator",
+                          "raw"
+                        ]
+                      },
+                      "minItems": 2
+                    },
+                    "verification": {
+                      "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Verification"
+                    },
+                    "resolvedBy": {
+                      "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Evidence"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "scope",
+                    "readings",
+                    "verification"
+                  ]
+                },
+                "minItems": 1
+              },
+              "correctionsSurveyed": {
+                "$comment": "HIST-08, REB-05: whether official corrections were surveyed.",
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "surveyed",
+                      "unsurveyed"
+                    ]
+                  },
+                  "evidence": {
+                    "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "state"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "surveyed"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "evidence"
+                      ],
+                      "properties": {
+                        "evidence": {
+                          "minItems": 1
+                        }
+                      },
+                      "not": {
+                        "required": [
+                          "reason"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "unsurveyed"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "reason"
+                      ],
+                      "not": {
+                        "required": [
+                          "evidence"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "status": {
+                      "enum": [
+                        "complete",
+                        "partial"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "sources",
+                    "glyphCheck"
+                  ],
+                  "properties": {
+                    "sources": {
+                      "minItems": 1
+                    }
+                  }
+                },
+                "else": {
+                  "not": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "package"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "sources"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "glyphCheck"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "glyphNotes"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "status": {
+                      "const": "partial"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "gaps"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "gaps"
+                    ]
+                  }
+                }
+              },
+              {
+                "$comment": "HIST-08: a Revision without text records neither variances nor correctionsSurveyed.",
+                "if": {
+                  "properties": {
+                    "status": {
+                      "const": "absent"
+                    }
+                  }
+                },
+                "then": {
+                  "not": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "variances"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "correctionsSurveyed"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "externalIds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "issuer": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "$comment": "HIST-09: identifiers of a Record belong in the registry, so a Revision only carries kind revision.",
+                  "const": "revision"
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "evidence": {
+                  "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList"
+                },
+                "verification": {
+                  "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Verification"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "issuer",
+                "kind",
+                "value",
+                "evidence",
+                "verification"
+              ],
+              "allOf": [
+                {
+                  "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/claimRule"
+                }
+              ]
+            },
+            "minItems": 0
+          },
+          "status": {
+            "enum": [
+              "active",
+              "retracted",
+              "merged",
+              "split"
+            ]
+          },
+          "replacedBy": {
+            "type": "object",
+            "properties": {
+              "revisions": {
+                "type": "array",
+                "items": {
+                  "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/revisionId"
+                },
+                "minItems": 1
+              },
+              "evidence": {
+                "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList"
+              },
+              "verification": {
+                "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Verification"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "revisions",
+              "evidence",
+              "verification"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "effective",
+          "applicability",
+          "text",
+          "status"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "origin"
+              ]
+            },
+            "then": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "basedOn"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "basis"
+                    ]
+                  }
+                ]
+              }
+            },
+            "else": {
+              "required": [
+                "basedOn",
+                "basis"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "origin": {
+                  "const": "totalRevision"
+                }
+              },
+              "required": [
+                "origin"
+              ]
+            },
+            "then": {
+              "required": [
+                "totallyRevises"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "totallyRevises"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "merged",
+                    "split"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "replacedBy"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "replacedBy"
+                ]
+              }
+            }
+          }
+        ],
+        "$comment": "An origin has neither basedOn nor basis (HIST-04, HIST-05); the validator checks the references of basis and basedOn."
+      },
+      "minItems": 1
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "confirmed",
+            "unconfirmed"
+          ]
+        },
+        "surveyed": {
+          "type": "array",
+          "items": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/TextNote"
+          },
+          "minItems": 0
+        },
+        "knownGaps": {
+          "type": "array",
+          "items": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/TextNote"
+          },
+          "minItems": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "state"
+      ]
+    },
+    "termination": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "repealed",
+              "totallyRevised",
+              "expired"
+            ]
+          },
+          "relation": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/localId"
+          },
+          "effective": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/TimePoint"
+          },
+          "evidence": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList"
+          },
+          "verification": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Verification"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "repealed",
+                    "totallyRevised"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "relation"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "effective"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "evidence"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "verification"
+                    ]
+                  }
+                ]
+              }
+            },
+            "else": {
+              "required": [
+                "effective",
+                "evidence",
+                "verification"
+              ],
+              "not": {
+                "required": [
+                  "relation"
+                ]
+              }
+            }
+          },
+          {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/claimRule"
+          }
+        ]
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "record",
+    "sources",
+    "relations",
+    "revisions",
+    "coverage"
+  ]
+}

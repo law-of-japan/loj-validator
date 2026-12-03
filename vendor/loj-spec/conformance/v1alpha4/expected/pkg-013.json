@@ -1,0 +1,9 @@
+{
+  "diagnostics": [
+    {
+      "rule": "REF-10",
+      "class": "error",
+      "schemaVersion": "loj/v1alpha4"
+    }
+  ]
+}

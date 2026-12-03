@@ -119,7 +119,7 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
         Kind::Item | Kind::List | Kind::Table => &["number"],
         Kind::Amendment => &["number", "instruction"],
         Kind::Subitem => &["number", "level"],
-        Kind::Row if version == super::Version::V1alpha3 => &["key", "role"],
+        Kind::Row if version != super::Version::V1alpha2 => &["key", "role"],
         Kind::Row => &["key"],
         Kind::Cell => &["rowspan", "colspan"],
         _ => &[],

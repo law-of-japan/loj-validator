@@ -21,6 +21,7 @@ impl Check {
     pub const RELATION_RESOLUTION: Check = Check::l4("relationResolution");
     pub const RELATION_CONSISTENCY: Check = Check::l4("relationConsistency");
     pub const TIME_CONSISTENCY: Check = Check::l4("timeConsistency");
+    pub const CLAUSE_REFERENCE: Check = Check::l4("clauseReference");
     pub const DISPLAY_CONSISTENCY: Check = Check::l4("displayConsistency");
 
     #[must_use]
@@ -49,8 +50,11 @@ impl Check {
     /// # Errors
     ///
     /// The name is not a check, or names a check that is reserved and not
-    /// implemented (`L3/sourceMatch`, `L4/clauseReference`).
+    /// implemented (`L3/sourceMatch`).
     pub fn parse(s: &str) -> Result<Vec<Check>, String> {
+        if s == "L4/clauseReference" {
+            return Ok(vec![Check::CLAUSE_REFERENCE]);
+        }
         let (check, category) = match s.split_once('/') {
             Some((c, k)) => (c, Some(k)),
             None => (s, None),
@@ -77,7 +81,7 @@ impl Check {
             .collect();
         if found.is_empty() {
             return Err(match (check, category) {
-                ("L3", Some("sourceMatch")) | ("L4", Some("clauseReference")) => {
+                ("L3", Some("sourceMatch")) => {
                     format!("{s} is reserved and not implemented")
                 }
                 _ => format!("unknown check: {s}"),
@@ -240,6 +244,7 @@ pub struct Report {
     pub target: Map<String, Value>,
     pub results: Vec<(Check, ResultValue)>,
     pub diagnostics: Vec<Diagnostic>,
+    pub clause_references: Vec<Value>,
     pub node_references: Vec<Value>,
     pub references: Vec<Value>,
     /// L3/L4 results grouped by input Record (VAL-05/06).
@@ -272,6 +277,7 @@ impl Report {
             self.set(c, r);
         }
         self.diagnostics.extend(other.diagnostics);
+        self.clause_references.extend(other.clause_references);
         self.node_references.extend(other.node_references);
         self.references.extend(other.references);
         self.records.extend(other.records);
@@ -297,6 +303,9 @@ impl Report {
             }).collect::<Vec<_>>(),
             "diagnostics": self.diagnostics.iter().map(Diagnostic::to_json).collect::<Vec<_>>(),
         });
+        if !self.clause_references.is_empty() {
+            v["clauseReferences"] = json!(self.clause_references);
+        }
         if !self.node_references.is_empty() {
             v["nodeReferences"] = json!(self.node_references);
         }

@@ -1,0 +1,39 @@
+{
+  "results": [
+    {
+      "check": "L3",
+      "category": "sourceMatch",
+      "result": "incomplete"
+    }
+  ],
+  "sourceMatch": {
+    "nodes": [
+      {
+        "revision": "6w3k9q2p",
+        "node": "8ab2m4d9cd",
+        "result": "match"
+      },
+      {
+        "revision": "6w3k9q2p",
+        "node": "8ab2m4d9cd/main/article/1",
+        "result": "match"
+      },
+      {
+        "revision": "6w3k9q2p",
+        "node": "8ab2m4d9cd/main/article/1/paragraph/1",
+        "result": "undetermined",
+        "reason": "variance"
+      }
+    ],
+    "matched": 2,
+    "confirmed": 0,
+    "networkUsed": false
+  },
+  "diagnostics": [
+    {
+      "rule": "SRCM-01",
+      "schemaVersion": "common/v1alpha3",
+      "class": "undetermined"
+    }
+  ]
+}

@@ -1164,7 +1164,7 @@ fn ranked_displays_are_items_only() {
 #[test]
 fn other_package_versions_stay_unprocessable() {
     let dir = Scratch::new();
-    for version in ["loj/v1alpha4", "loj/v1alpha", "LOJ/v1alpha3"] {
+    for version in ["loj/v1alpha5", "loj/v1alpha", "LOJ/v1alpha3"] {
         let result = package_version(&dir, version, &ranked_items(&["第一"], &[1]));
         assert_eq!(
             result.report.result(Check::L0),
@@ -1649,4 +1649,32 @@ fn strip_glyph_notes(history: &str) -> String {
         .filter(|line| !line.trim_start().starts_with("glyphNotes:"))
         .map(|line| format!("{line}\n"))
         .collect()
+}
+
+#[test]
+fn clause_offsets_use_projected_characters_and_diagnostics_use_original_bytes() {
+    let dir = Scratch::new();
+    let mark = "[日本](LOJXREF:Law)";
+    let body = l2_body(&format!("雲😀{mark}"));
+    let pkg = package_version(&dir, "loj/v1alpha4", &body);
+    let location = pkg
+        .report
+        .diagnostics
+        .iter()
+        .find(|d| d.rule == "REF-09")
+        .unwrap()
+        .location
+        .as_ref()
+        .unwrap();
+    let start = body.find(mark).unwrap();
+    assert_eq!(location["start"], start);
+    assert_eq!(location["end"], start + mark.len());
+    package_version(
+        &dir,
+        "loj/v1alpha4",
+        &l2_body("😀[日本](lojxref:Law)[条](lojref:main)"),
+    );
+    let pkg = law_semantic::v1alpha2::check(&dir.0, &[Check::L1, Check::L2]);
+    assert_eq!(pkg.report.node_references[0]["from"]["offset"], 3);
+    assert!(pkg.report.clause_references.is_empty());
 }

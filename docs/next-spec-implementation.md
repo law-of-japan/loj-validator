@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `45a600dcecc02c25689287c7c7b1725495756759`, vendored as
+Target: loj-spec commit `08be65d3149579dc759adcec4cdea94bf5794782`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -20,8 +20,13 @@ Target: loj-spec commit `45a600dcecc02c25689287c7c7b1725495756759`, vendored as
 | `fixref` | Record, fixed and Revision references; structured conversion | FIXREF-02..07 |
 | `checks` | input kinds and dispatch (`Input`, `run`, `run_with_space`) | |
 
-Reserved checks (L3 `sourceMatch`, L4 `clauseReference`) are not implemented and
-cannot be selected.
+Explicit L4/clauseReference (row 11) uses common/v1alpha3 reports. REF-09/10
+share CommonMark projection and code-point offsets with L2. XREF-04/07..09
+resolve each mark through the registry, explicit revision or maximal active
+ancestors at the source date, then the target L1 tree. Later losses before
+the next source revision only warn. Directory inputs have no known snapshots.
+All packages in this check share one 128 MiB read budget.
+Bare L4 keeps its published categories. L3/sourceMatch remains reserved.
 
 ### Dependencies across checks
 
@@ -235,6 +240,8 @@ or nothing passed.
 |---|---|---|---|
 | loj/v1alpha2 | 232 | 232 | 1 (pkg-026, L2) |
 | loj/v1alpha3 | 284 | 284 | 0 |
+| loj/v1alpha4 | 14 | 14 | 0 |
+| common/v1alpha3 (records) | 13 | 13 | 0 |
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
 | loj-glyphs/v1alpha1 | 34 | 34 | 0 |
@@ -332,7 +339,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 782 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 809 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are

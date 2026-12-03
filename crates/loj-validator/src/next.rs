@@ -28,9 +28,10 @@ pub const USAGE: &str =
   --registration-space SPACE supplies the registry space ([a-z][a-z0-9-]*);
   no default is inferred from space.yaml. --record ID selects a repository/records report.
   --ast is package-only; --registration-space requires a registry input.
-  Checks: L0, L1, L2 (loj/v1alpha3 package), L3[/category], L4[/category], registry, rebuild, change, reference.
-  L3/sourceMatch and L4/clauseReference are reserved and cannot be selected.
-  Without a selection, every check that applies to the input runs.
+  Checks: L0, L1, L2 (loj/v1alpha3 or loj/v1alpha4 package), L3[/category], L4[/category], registry, rebuild, change, reference.
+  Select --check L4/clauseReference explicitly for loj/v1alpha4 (clauseReferences).
+  L3/sourceMatch remains reserved.
+  Defaults exclude L2 and clauseReference.
   Unix CLI: SIGINT/SIGTERM stop git groups and clean temporary directories, then
   exit 3; JSON reports error.kind=incomplete. Other checks stop at per-file,
   revision, record, commit and Markdown token checkpoints; a single parse,
@@ -289,6 +290,14 @@ pub fn execute(args: &Args) -> (String, i32) {
         s.push_str(&format!(
             "{} {} ({}){at}: {}\n",
             d.class, d.rule, d.schema_version, d.message
+        ));
+    }
+    for entry in &report.clause_references {
+        s.push_str(&format!(
+            "{} lojxref:{} from {}\n",
+            entry["result"].as_str().unwrap_or_default(),
+            entry["target"].as_str().unwrap_or_default(),
+            entry["from"]
         ));
     }
     for entry in &report.node_references {

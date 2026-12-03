@@ -1,4 +1,4 @@
-use super::{Context, Source, Version, MAX_FILE_BYTES, MAX_TOTAL_BYTES};
+use super::{Context, Source, Version};
 use crate::common::budget::ReadBudget;
 use crate::common::documents::DocumentPaths;
 use crate::common::yaml::parse as yaml;
@@ -172,9 +172,12 @@ fn scopes(manifest: &Value, end: usize, ctx: &mut Context) -> Vec<String> {
     scopes
 }
 
-pub(super) fn load(path: &Path, ctx: &mut Context) -> Option<(Value, Documents)> {
-    let mut budget = ReadBudget::new(MAX_TOTAL_BYTES, MAX_FILE_BYTES);
-    let source = read(path, "law.yaml", ctx, &mut budget)?;
+pub(super) fn load(
+    path: &Path,
+    ctx: &mut Context,
+    budget: &mut ReadBudget,
+) -> Option<(Value, Documents)> {
+    let source = read(path, "law.yaml", ctx, budget)?;
     let manifest = parse(&source, ctx)?;
     let scopes = scopes(&manifest, source.len(), ctx);
     let mut paths = match DocumentPaths::new(path) {
@@ -226,7 +229,7 @@ pub(super) fn load(path: &Path, ctx: &mut Context) -> Option<(Value, Documents)>
                 continue;
             }
         };
-        if let Some(text) = read(&physical, name, ctx, &mut budget) {
+        if let Some(text) = read(&physical, name, ctx, budget) {
             documents.push((name.into(), text, parent.into()));
         }
         if ctx.incomplete {

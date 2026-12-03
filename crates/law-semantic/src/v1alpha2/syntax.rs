@@ -1161,7 +1161,7 @@ impl<'a> Builder<'a> {
             let name = line
                 .split_once(':')
                 .and_then(|(_, rest)| rest.trim_end_matches("-->").split_ascii_whitespace().next());
-            let v3 = ctx.version == super::Version::V1alpha3;
+            let v3 = ctx.version != super::Version::V1alpha2;
             if v3 && name == Some("table") {
                 self.structured_appendices.insert(doc.scope);
             }
@@ -1446,7 +1446,7 @@ impl<'a> Builder<'a> {
         check_article_overlaps(nodes, ctx);
         // Detect GFM in the original Markdown of each file, including cells and files
         // preceding the first table. Never join separate files into one Markdown block.
-        if ctx.version == super::Version::V1alpha3 {
+        if ctx.version != super::Version::V1alpha2 {
             for (path, source, scope) in documents {
                 if crate::cancellation::checkpoint() {
                     ctx.incomplete = true;
@@ -1508,17 +1508,22 @@ pub(super) fn build(
             ctx.incomplete = true;
             break;
         }
-        if ctx.version == super::Version::V1alpha3 {
+        if ctx.version != super::Version::V1alpha2 {
             let (path, source, _) = &documents[index];
-            match super::marks::scan(source, &mut budget, |span| {
-                ctx.diag(
-                    "REF-08",
-                    "Reserved lojxref: link",
-                    path,
-                    span.start,
-                    span.end,
-                );
-            }) {
+            match super::marks::scan(
+                source,
+                &mut budget,
+                ctx.version == super::Version::V1alpha4,
+                |span| {
+                    ctx.diag(
+                        "REF-08",
+                        "Reserved lojxref: link",
+                        path,
+                        span.start,
+                        span.end,
+                    );
+                },
+            ) {
                 Ok(links) => ctx.links = links,
                 Err(span) => {
                     ctx.diagnostics.push((

@@ -1,0 +1,347 @@
+{
+  "suite": "loj-collation/v1alpha1",
+  "cases": [
+    {
+      "id": "coll-001",
+      "title": "互換漢字",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/invalid/coll-001/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-001.json",
+      "success": false
+    },
+    {
+      "id": "coll-002",
+      "title": "誤字",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/invalid/coll-002/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-002.json",
+      "success": false
+    },
+    {
+      "id": "coll-003",
+      "title": "判読不能の注記",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-003/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-003.json",
+      "success": true
+    },
+    {
+      "id": "coll-004",
+      "title": "別資料を指す注記に実体の指定がない",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-004/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-004.json",
+      "success": true
+    },
+    {
+      "id": "coll-005",
+      "title": "一つのノードに対応なし",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-005/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-005.json",
+      "success": true
+    },
+    {
+      "id": "coll-006",
+      "title": "二つ目の実体を未取得",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-006/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-006.json",
+      "success": true
+    },
+    {
+      "id": "coll-007",
+      "title": "人の確認だけ",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-007/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-007.json",
+      "success": true
+    },
+    {
+      "id": "coll-008",
+      "title": "本文のCRLFと翻字のLF",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-008/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-008.json",
+      "success": true
+    },
+    {
+      "id": "coll-009",
+      "title": "URIだけの出典",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-009/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-009.json",
+      "success": true
+    },
+    {
+      "id": "coll-010",
+      "title": "組11の文字列のfixedだけでは対応なし",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-010/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-010.json",
+      "success": true
+    },
+    {
+      "id": "coll-011",
+      "title": "保存先のバイト列が違う",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-011/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-011.json",
+      "success": true
+    },
+    {
+      "id": "coll-012",
+      "title": "照合記録なし",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-012/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-012.json",
+      "success": true
+    },
+    {
+      "id": "coll-013",
+      "title": "翻字だけに異体字セレクタ",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/invalid/coll-013/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-013.json",
+      "success": false
+    },
+    {
+      "id": "coll-014",
+      "title": "注記のない判読不能の字",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-014/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-014.json",
+      "success": true
+    },
+    {
+      "id": "coll-015",
+      "title": "補った出典がない字",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/invalid/coll-015/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-015.json",
+      "success": false
+    },
+    {
+      "id": "coll-016",
+      "title": "未解決の文言の食い違い",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-016/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-016.json",
+      "success": true
+    },
+    {
+      "id": "coll-017",
+      "title": "翻字がなく確認前",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-017/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-017.json",
+      "success": true
+    },
+    {
+      "id": "coll-018",
+      "title": "別資料で補った字の両方の出典に実体を指定",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-018/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-018.json",
+      "success": true
+    }
+  ]
+}

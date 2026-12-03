@@ -1,0 +1,463 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://law-of-japan.github.io/loj-spec/schemas/v1alpha4/ast.schema.json",
+  "$comment": "Canonical identifier only; publication at this URI is not required.",
+  "title": "LoJ semantic AST loj/v1alpha4",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "loj/v1alpha4"
+    },
+    "law": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "constitution",
+            "act",
+            "cabinetOrder",
+            "imperialOrder",
+            "ministerialOrdinance",
+            "rule",
+            "ordinance",
+            "other"
+          ]
+        },
+        "number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "promulgatedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "language": {
+          "const": "ja"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "type",
+        "number",
+        "promulgatedAt",
+        "language"
+      ],
+      "additionalProperties": false
+    },
+    "root": {
+      "$ref": "#/$defs/node"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "law",
+    "root"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "node": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "Law",
+            "MainProvision",
+            "Part",
+            "Chapter",
+            "Section",
+            "Subsection",
+            "Division",
+            "Article",
+            "Paragraph",
+            "Item",
+            "Subitem",
+            "List",
+            "SupplementaryProvision",
+            "AppendedMaterial",
+            "EnactStatement",
+            "Toc",
+            "Preamble",
+            "Table",
+            "Row",
+            "Cell",
+            "Amendment",
+            "AmendmentContent"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,3}(-[1-9][0-9]{0,3})*(:[1-9][0-9]{0,3}(-[1-9][0-9]{0,3})*)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "display": {
+          "type": "string"
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "$comment": "AST-01: the original Markdown, with each inline-link L2 reference mark (REF-02) replaced by its link text.",
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "$ref": "#/$defs/node"
+              }
+            ]
+          },
+          "minItems": 0
+        },
+        "status": {
+          "enum": [
+            "active",
+            "deleted"
+          ]
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "numbering": {
+          "enum": [
+            "explicit",
+            "implicit"
+          ]
+        },
+        "instruction": {
+          "enum": [
+            "explicit",
+            "implicit"
+          ]
+        },
+        "role": {
+          "const": "header"
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[0-9a-hjkmnp-tv-z]{4}$"
+        },
+        "rowspan": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "colspan": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "caption": {
+          "type": "string",
+          "pattern": "^（[^\\r\\n]+）$",
+          "not": {
+            "pattern": "[\\r\\n]"
+          },
+          "description": "PARA-02: the caption line of a paragraph marked caption=present, as written (with the fullwidth parentheses, without the line ending). Present only on such paragraphs. The separate 'not' rejects a line ending even where '$' matches before a final newline (as in Python); JSON Schema has no end-of-string anchor, so do not remove it. The pattern does not check that the parentheses balance; that is the semantic check of PARA-02."
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "number",
+        "display",
+        "content"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Article"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "status"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "status"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Subitem"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "level"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "level"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "Law",
+                  "MainProvision",
+                  "SupplementaryProvision",
+                  "AppendedMaterial",
+                  "AmendmentContent",
+                  "EnactStatement",
+                  "Toc",
+                  "Preamble",
+                  "Row"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "number": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "number": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,3}(-[1-9][0-9]{0,3})*(:[1-9][0-9]{0,3}(-[1-9][0-9]{0,3})*)?$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Paragraph"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "numbering"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "numbering"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Row"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "key"
+            ]
+          },
+          "else": {
+            "properties": {
+              "key": false,
+              "role": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Cell"
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "rowspan"
+                  ]
+                },
+                {
+                  "required": [
+                    "colspan"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "List",
+                  "Table",
+                  "Row",
+                  "Cell",
+                  "Amendment",
+                  "AmendmentContent",
+                  "EnactStatement",
+                  "Toc",
+                  "Preamble"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "display": {
+                "const": ""
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Paragraph"
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "required": [
+                "caption"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "numbering": {
+                "const": "implicit"
+              }
+            },
+            "required": [
+              "numbering"
+            ]
+          },
+          "then": {
+            "properties": {
+              "display": {
+                "const": ""
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Amendment"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "instruction"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "instruction"
+              ]
+            }
+          }
+        },
+        {
+          "$comment": "HEAD-04: only a deleted article with a range label has a range number (start:end). That the start precedes the end is the semantic check of HEAD-04.",
+          "if": {
+            "properties": {
+              "number": {
+                "type": "string",
+                "pattern": ":"
+              }
+            },
+            "required": [
+              "number"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "Article"
+              },
+              "status": {
+                "const": "deleted"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

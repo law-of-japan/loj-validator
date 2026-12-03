@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "loj-glyphs/v1alpha3",
+  "revision": "6w3k9q2p",
+  "notes": [
+    {
+      "id": "g1",
+      "node": "8ab2m4d9cd/main/article/1/paragraph/1",
+      "offset": 0,
+      "recorded": "神",
+      "kind": "illegible",
+      "verification": {
+        "state": "confirmed"
+      },
+      "basis": "otherSource",
+      "evidence": [
+        {
+          "source": "primary",
+          "locator": "一頁",
+          "artifacts": [
+            "sha256:96e689146a7c03975181cf1adf4097d1d2e6e68d154ffd498c0193a32097218d"
+          ]
+        },
+        {
+          "source": "second",
+          "locator": "一頁",
+          "artifacts": [
+            "sha256:b17a459e5a7d076b7ebe3a2c383737e4bf5c9b53fe7de6b756a8c1025b0d3929"
+          ]
+        }
+      ]
+    }
+  ]
+}
