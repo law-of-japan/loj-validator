@@ -307,4 +307,15 @@ GitHub Actionsはpush・pull request・手動実行で起動する。
 - LinuxのRust 1.88.0で最小対応版のビルド・全試験。
 - Linuxのstable Rustで整形とClippy（警告をエラー扱い）。
 
-すべてCargo.lockを使う。ActionはコミットSHAに固定し、権限はcontents: readのみ。公開・配布処理は含まない。
+すべてCargo.lockを使う。Actionは`.github/workflows/actions.lock`でコミットに固定し、権限はcontents: readのみ。公開・配布処理は含まない。
+
+### GitHub Actions の依存の固定
+
+ワークフローが使う Actions は、`.github/workflows/actions.lock` に記録したコミットで実行される（[Workflow dependency lockfiles](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles)、[loj-spec#249](https://github.com/law-of-japan/loj-spec/issues/249)）。このファイルは `gh actions-lock` が生成するもので、手で編集しない。
+
+- 準備：`gh extension install github/gh-actions-lock`
+- ワークフローを加えたとき、`uses:` を変えたとき：リポジトリの根で `gh actions-lock` を実行し、ワークフローと `actions.lock` の変更を同じPRに含める。`@v4` のような参照は、`@v4.4.0` のような完全なタグに書き換わる。
+- 記録したコミットを上流の新しいコミットへ進めるとき：`gh actions-lock --relock` を実行する。
+- `--accept-moved` は、記録したコミットが上流から消えた理由を確かめるまで使わない。
+- PRでは、`verify-lockfile` ワークフローが `gh actions-lock --verify` で食い違いを検査する。手元では、`gh actions-lock --verify-local` でネットワークを使わずに確かめられる。
+- レビューでは、`actions.lock` の差分で、加わった・変わった依存の `commit` と出所（`owner_id`・`repo_id`）が意図したものかを確かめる。lockfile は意図しない変更を防ぐもので、依存が安全であることを保証するものではない。
