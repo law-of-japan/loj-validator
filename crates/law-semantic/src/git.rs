@@ -646,14 +646,28 @@ impl Bundle {
     /// (`100755`): the written files do not carry the mode on every file system,
     /// so it is taken from the tree listing (CHG-02 compares it for `auxiliary`).
     pub fn export_tree(&self, commit: &str) -> Result<(PathBuf, BTreeSet<String>), ExportError> {
-        self.export_with_limit(commit, GIT_TIMEOUT)
+        self.export_with_limit(commit, GIT_TIMEOUT, false)
+            .map(|t| (t.directory, t.executable))
+    }
+
+    /// [`Bundle::export_tree`], except that symbolic links (`120000`) and
+    /// submodules (`160000`) are listed in [`ExportedTree::links`] instead of refusing
+    /// the tree. They are still never followed, read or written: the change
+    /// check judges them by their mode alone (CHG-02). Every other refusal and
+    /// limit is the same.
+    pub(crate) fn export_tree_listing_links(
+        &self,
+        commit: &str,
+    ) -> Result<ExportedTree, ExportError> {
+        self.export_with_limit(commit, GIT_TIMEOUT, true)
     }
 
     fn export_with_limit(
         &self,
         commit: &str,
         limit: std::time::Duration,
-    ) -> Result<(PathBuf, BTreeSet<String>), ExportError> {
+        list_links: bool,
+    ) -> Result<ExportedTree, ExportError> {
         use ExportError::{Environment, Io, Tree};
         let environment = |error| match error {
             GitError::Cancelled => ExportError::Cancelled,
@@ -681,6 +695,7 @@ impl Bundle {
         }
         let mut entries = Vec::new();
         let mut executable = BTreeSet::new();
+        let mut links = std::collections::BTreeMap::new();
         let mut total: u64 = 0;
         for entry in listing.split(|b| *b == 0).filter(|n| !n.is_empty()) {
             remaining()?;
@@ -698,6 +713,23 @@ impl Bundle {
                 .map_err(Tree)?;
             let mode = meta.split(' ').next().unwrap_or("");
             safe_name(name).map_err(Tree)?;
+            if entries.len() + links.len() >= MAX_ENTRIES {
+                return Err(Tree(format!(
+                    "bundle tree has more than {MAX_ENTRIES} files"
+                )));
+            }
+            if list_links && matches!(mode, "120000" | "160000") {
+                // Listed by mode and object ID only; never read or written.
+                let oid = meta
+                    .split_whitespace()
+                    .nth(2)
+                    .ok_or(Environment(GitError::Unexpected("missing object ID")))?;
+                if !matches!(oid.len(), 40 | 64) || !oid.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err(Environment(GitError::Unexpected("invalid object ID")));
+                }
+                links.insert(name.to_owned(), (mode.to_owned(), oid.to_owned()));
+                continue;
+            }
             if !matches!(mode, "100644" | "100755") {
                 return Err(Tree(format!(
                     "unsupported tree entry (mode {mode}) in the bundle: {name:?}"
@@ -717,11 +749,6 @@ impl Bundle {
                     "bundle tree exceeds the input budget (16 MiB/file, 128 MiB total) at {name:?}"
                 )));
             }
-            if entries.len() >= MAX_ENTRIES {
-                return Err(Tree(format!(
-                    "bundle tree has more than {MAX_ENTRIES} files"
-                )));
-            }
             let oid = meta
                 .split_whitespace()
                 .nth(2)
@@ -736,8 +763,10 @@ impl Bundle {
         }
         // Names (and directory prefixes) that differ only by case would overwrite
         // each other on a case-insensitive file system.
+        // Listed links count too, so the tree is refused as it was before
+        // they were listed.
         let mut folded = std::collections::BTreeMap::new();
-        for (name, _, _) in &entries {
+        for name in entries.iter().map(|(n, _, _)| n).chain(links.keys()) {
             remaining()?;
             let mut prefix = String::new();
             for part in name.split('/') {
@@ -783,8 +812,22 @@ impl Bundle {
             std::fs::write(&path, blob).map_err(|e| Io(e.to_string()))?;
         }
         remaining()?;
-        Ok((out, executable))
+        Ok(ExportedTree {
+            directory: out,
+            executable,
+            links,
+        })
     }
+}
+
+/// An exported tree.
+#[derive(Debug)]
+pub(crate) struct ExportedTree {
+    pub(crate) directory: PathBuf,
+    /// Paths whose Git file mode is `100755`.
+    pub(crate) executable: BTreeSet<String>,
+    /// Symbolic links and submodules, not written: path -> (mode, object ID).
+    pub(crate) links: std::collections::BTreeMap<String, (String, String)>,
 }
 
 /// Match every response to the ID and size checked by ls-tree before writing.
@@ -1292,7 +1335,8 @@ pub(crate) mod tests {
         }
         assert_eq!(std::fs::read(out.join("empty")).unwrap(), b"");
         assert_eq!(
-            b.export_with_limit(&head, std::time::Duration::ZERO),
+            b.export_with_limit(&head, std::time::Duration::ZERO, false)
+                .map(|t| t.directory),
             Err(ExportError::Environment(GitError::Timeout(
                 std::time::Duration::ZERO
             )))
@@ -1310,6 +1354,50 @@ pub(crate) mod tests {
     #[test]
     fn symlinks_are_refused() {
         refused(&[("120000", "blob", "link")]);
+    }
+
+    /// The change check's export lists links by mode and object ID, writes
+    /// neither them nor anything through them, and keeps every other refusal.
+    #[test]
+    fn links_are_listed_without_being_written() {
+        let s = Scratch::new();
+        let path = s.bundle(&[
+            ("100644", "blob", "a.yaml"),
+            ("120000", "blob", "link"),
+            ("100755", "blob", "gen.sh"),
+        ]);
+        let b = Bundle::open(&path).unwrap();
+        let head = b.branch("main").unwrap().unwrap();
+        let tree = b.export_tree_listing_links(&head).unwrap();
+        assert_eq!(
+            tree.links.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["link"]
+        );
+        assert_eq!(tree.links["link"].0, "120000");
+        assert!(tree.directory.join("a.yaml").is_file());
+        assert!(std::fs::symlink_metadata(tree.directory.join("link")).is_err());
+        assert_eq!(
+            tree.executable
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            ["gen.sh"]
+        );
+        // The public export still refuses the tree.
+        assert!(b.export_tree(&head).is_err());
+        for entries in [
+            &[("120000", "blob", "..")][..],
+            &[("120000", "blob", "a:b")][..],
+            &[("120000", "blob", "A.yaml"), ("100644", "blob", "a.yaml")][..],
+        ] {
+            let s = Scratch::new();
+            let Ok(b) = Bundle::open(&s.bundle(entries)) else {
+                continue;
+            };
+            let head = b.branch("main").unwrap().unwrap();
+            assert!(b.export_tree_listing_links(&head).is_err(), "{entries:?}");
+            assert!(b.exports.borrow().is_empty(), "nothing was written");
+        }
     }
 
     #[test]

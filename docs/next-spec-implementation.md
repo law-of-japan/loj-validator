@@ -454,17 +454,21 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   The registry layout checks `space.yaml` and `records/**` (CHG-01); other files may change under any kind
   and are not checked. `auxiliary` requires every canonical data file to keep its
   path, bytes and Git file mode (`100644`/`100755`, from the tree listing), builds
-  and compares no AST, and so is never CHG-04 undetermined. A tree with any other
-  mode (a symbolic link `120000`, a submodule `160000`) is still refused, which
-  leaves the check incomplete: the specification fails such a canonical data file
-  under CHG-02, but this checker reports no CHG-02 failure for it, as the limits
-  on bundle trees are not relaxed to read it.
+  and compares no AST, and so is never CHG-04 undetermined. The change check's
+  export lists a symbolic link (`120000`) or submodule (`160000`) by its mode and
+  object ID from the tree listing and never follows, reads or writes it; any other
+  mode, an unsafe name and the input budget still refuse the tree. Outside the
+  canonical data such an entry is ignored. As canonical data, a link or submodule
+  that the commit adds or changes is a CHG-02 failure by its mode; `auxiliary`
+  compares it as an entry (mode and object ID). Every other kind cannot read the
+  data it stands for, so while one is in the canonical data before or after the
+  commit, the comparison is CHG-02 undetermined (the mode failure still fails).
   A change of the Git file mode alone is a change of the file for every kind:
   outside the kind's range it is CHG-02, inside it no finding (so `format` may
   turn a package file back to `100644`). Every kind other than `auxiliary` (whose
   own comparison already fails any mode change of canonical data) also requires
   each canonical data file the commit adds or changes, by bytes or by mode, to be
-  `100644`, and reports a `100755` one as CHG-02; a commit without a parent adds
+  `100644`, and reports a `100755` one (or a link or submodule) as CHG-02; a commit without a parent adds
   every file. The mode is read from the tree, so this holds even when the history
   manifest cannot be used. A file the commit leaves untouched is not checked, and
   commits that CHG-03 fails without comparison are not checked either.

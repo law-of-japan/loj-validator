@@ -18,9 +18,15 @@ pub(crate) struct Snapshot {
     /// revision_id -> package path.
     pub packages: BTreeMap<String, String>,
     pub files: BTreeMap<String, [u8; 32]>,
-    /// Paths whose Git file mode is executable (`100755`); every other file is
-    /// `100644`, as the export refuses any other mode.
+    /// Paths whose Git file mode is executable (`100755`); every other file in
+    /// `files` is `100644`.
     pub executable: BTreeSet<String>,
+    /// Symbolic links (`120000`) and submodules (`160000`) of the canonical
+    /// data: path -> (mode, object ID). They are not in `files`: the export
+    /// never follows, reads or writes them (CHG-02 judges them by mode).
+    /// Entries outside the canonical data are not kept. Only the snapshots of
+    /// a selected layout list them; an unfiltered snapshot refuses the tree.
+    pub links: BTreeMap<String, (String, String)>,
     pub documents: BTreeMap<String, Value>,
     /// Why the history manifest could not be used (unreadable, an unsupported
     /// `schemaVersion`, an invalid Revision ID), if so. `history` and
@@ -48,9 +54,19 @@ pub(super) fn read_snapshot(
     commit: &str,
     repository: Option<RepositoryKind>,
 ) -> Result<Snapshot, ExportError> {
-    let (dir, mut executable) = b.export_tree(commit)?;
+    let (dir, mut executable, mut links) = match repository {
+        Some(_) => {
+            let tree = b.export_tree_listing_links(commit)?;
+            (tree.directory, tree.executable, tree.links)
+        }
+        None => {
+            let (dir, executable) = b.export_tree(commit)?;
+            (dir, executable, BTreeMap::new())
+        }
+    };
     if let Some(layout) = repository {
         executable.retain(|path| layout.canonical(path));
+        links.retain(|path, _| layout.canonical(path));
     }
     let mut files = BTreeMap::new();
     let mut documents = BTreeMap::new();
@@ -114,6 +130,7 @@ pub(super) fn read_snapshot(
         packages: BTreeMap::new(),
         files,
         executable,
+        links,
         documents,
         manifest_error: None,
         directory: dir,
