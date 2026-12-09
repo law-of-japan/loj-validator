@@ -524,11 +524,6 @@ fn problems(case: &Value, expected: &Value, actual: &Actual) -> Vec<String> {
 }
 
 fn suite(name: &str) {
-    suite_kinds(name, &[]);
-}
-
-/// Run the cases of a suite whose input kind is listed (all when empty).
-fn suite_kinds(name: &str, kinds: &[&str]) {
     let root = root();
     let index = read_json(&root.join(format!("conformance/{name}/manifest.json")));
     let report_schema = law_semantic::common::validator(
@@ -550,9 +545,6 @@ fn suite_kinds(name: &str, kinds: &[&str]) {
     let mut failures = Vec::new();
     let (mut passed, mut informative) = (0, 0);
     for case in index["cases"].as_array().unwrap() {
-        if !kinds.is_empty() && !kinds.contains(&case["input"]["kind"].as_str().unwrap()) {
-            continue;
-        }
         if case["normative"] != true {
             informative += 1;
             results.push(json!({"id":case["id"],"result":"informative: not counted"}));
@@ -577,18 +569,12 @@ fn suite_kinds(name: &str, kinds: &[&str]) {
         );
     }
     let total = results.len() - informative;
-    let name = &if kinds.is_empty() {
-        name.to_owned()
-    } else {
-        format!("{name}[{}]", kinds.join(","))
-    };
     eprintln!(
         "{name}: {passed}/{total} normative cases passed, {} failed, {informative} informative not counted",
         total - passed
     );
     if let Some(dir) = std::env::var_os("LOJ_CONFORMANCE_REPORT_DIR") {
-        let path =
-            Path::new(&dir).join(format!("{}.json", name.replace(['/', '[', ']', ','], "-")));
+        let path = Path::new(&dir).join(format!("{}.json", name.replace('/', "-")));
         fs::write(path, serde_json::to_vec_pretty(&results).unwrap()).unwrap();
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -607,7 +593,7 @@ fn draft_sources() {
 #[test]
 fn draft_clauses() {
     suite("v1alpha4");
-    suite_kinds("common/v1alpha3", &["records"]);
+    suite("common/v1alpha3");
 }
 #[test]
 fn package_v1alpha3() {
@@ -647,4 +633,9 @@ fn common_v1alpha1() {
 #[test]
 fn rebuild_v1alpha1() {
     suite("loj-rebuild/v1alpha1");
+}
+
+#[test]
+fn rebuild_v1alpha2() {
+    suite("loj-rebuild/v1alpha2");
 }

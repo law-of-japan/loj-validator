@@ -1,0 +1,505 @@
+//! Boundaries of `migration` beyond the fixed cases of common/v1alpha3. Each
+//! test edits the trees of common-014 (row 7 before, row 12 after the move)
+//! or common-015 (row 10 before) and checks one commit.
+use super::super::check;
+use crate::common::{Report, ResultValue};
+use crate::git::tests::Scratch;
+use std::path::Path;
+
+const C014_BASE: &str = "422860d47a636ca5a511f4f787ddbcbcdff5f1a1";
+const C014_HEAD: &str = "5c2d2fa809365fcb24165805ee90ee0d5feb5530";
+const C015_BASE: &str = "c02d6e2b58c2b58dc30fe7eb09aeebb2534c35cc";
+const PACKAGES: [&str; 2] = ["versions/98mj5vgx/law.yaml", "versions/zwgmz1rt/law.yaml"];
+
+/// One edit of a file of the parent tree: its new text, or `None` to remove it.
+type Edit<'a> = (&'a str, Option<String>);
+
+struct Repo(Scratch);
+
+impl Repo {
+    /// A scratch repository holding the commits of the case bundle.
+    fn new(case: &str) -> Repo {
+        let s = Scratch::new();
+        let bundle = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
+            "../../vendor/loj-spec/conformance/common/v1alpha3/valid/{case}/repo.bundle"
+        ));
+        s.run(
+            &[
+                "fetch",
+                "--quiet",
+                &bundle.to_string_lossy(),
+                &format!("refs/heads/main:refs/heads/{case}"),
+            ],
+            None,
+        );
+        Repo(s)
+    }
+
+    /// The text of `path` at `commit` (files end with one line feed).
+    fn show(&self, commit: &str, path: &str) -> String {
+        format!(
+            "{}\n",
+            self.0
+                .run(&["cat-file", "blob", &format!("{commit}:{path}")], None)
+        )
+    }
+
+    /// `path` at `commit` with `from` replaced by `to`.
+    fn replaced(&self, commit: &str, path: &str, from: &str, to: &str) -> String {
+        let text = self.show(commit, path);
+        assert!(text.contains(from), "{path} has no {from:?}");
+        text.replace(from, to)
+    }
+
+    /// A commit on `parent` with the edits applied and the declared kind.
+    fn commit(&self, parent: &str, edits: &[Edit<'_>], kind: &str) -> String {
+        self.commit_with_mode(parent, edits, &[], kind)
+    }
+
+    /// The same, with the Git file mode of each of `modes` set (`+x`/`-x`).
+    fn commit_with_mode(
+        &self,
+        parent: &str,
+        edits: &[Edit<'_>],
+        modes: &[(&str, &str)],
+        kind: &str,
+    ) -> String {
+        let s = &self.0;
+        s.run(&["read-tree", parent], None);
+        for (path, text) in edits {
+            match text {
+                Some(text) => {
+                    let blob = s.run(&["hash-object", "-w", "--stdin"], Some(text.as_bytes()));
+                    s.run(
+                        &[
+                            "update-index",
+                            "--add",
+                            "--cacheinfo",
+                            &format!("100644,{blob},{path}"),
+                        ],
+                        None,
+                    );
+                }
+                None => {
+                    s.run(&["update-index", "--force-remove", path], None);
+                }
+            }
+        }
+        for (path, mode) in modes {
+            // The index entry only: the scratch repository has no work tree files.
+            let blob = s.run(&["rev-parse", &format!(":{path}")], None);
+            let mode = if *mode == "+x" { "100755" } else { "100644" };
+            s.run(
+                &[
+                    "update-index",
+                    "--cacheinfo",
+                    &format!("{mode},{blob},{path}"),
+                ],
+                None,
+            );
+        }
+        let tree = s.run(&["write-tree"], None);
+        let message = format!("m\n\nLoJ-Change: {kind}\n");
+        s.run(&["commit-tree", &tree, "-p", parent, "-m", &message], None)
+    }
+
+    /// The edits of the move of common-014: both packages to loj/v1alpha4
+    /// and the rebuild report to v1alpha2, on top of `extra`.
+    fn moved<'a>(&self, parent: &str, extra: Vec<Edit<'a>>) -> Vec<Edit<'a>> {
+        let mut edits: Vec<Edit<'a>> = PACKAGES
+            .iter()
+            .map(|p| {
+                (
+                    *p,
+                    Some(self.replaced(parent, p, "loj/v1alpha2", "loj/v1alpha4")),
+                )
+            })
+            .collect();
+        edits.push((
+            "rebuild.yaml",
+            Some(self.replaced(
+                parent,
+                "rebuild.yaml",
+                "loj-rebuild/v1alpha1",
+                "loj-rebuild/v1alpha2",
+            )),
+        ));
+        for (path, text) in extra {
+            edits.retain(|(p, _)| *p != path);
+            edits.push((path, text));
+        }
+        edits
+    }
+
+    /// Check the one commit `head` on `parent`.
+    fn check(&self, parent: &str, head: &str) -> Report {
+        check(&self.0.bundle_head(head), Some(parent), head)
+    }
+
+    fn migrate(&self, parent: &str, edits: &[Edit<'_>]) -> Report {
+        let head = self.commit(parent, edits, "migration");
+        self.check(parent, &head)
+    }
+}
+
+fn result(r: &Report) -> ResultValue {
+    r.results
+        .iter()
+        .find(|(c, _)| *c == crate::common::Check::CHANGE)
+        .unwrap()
+        .1
+}
+
+/// The change result and the messages of the error diagnostics.
+fn errors(r: &Report) -> (ResultValue, Vec<String>) {
+    for d in &r.diagnostics {
+        assert_eq!(d.rule.split('-').next(), Some("CHG"), "{d:?}");
+        assert_eq!(d.schema_version, "common/v1alpha3", "{d:?}");
+    }
+    let messages = r
+        .diagnostics
+        .iter()
+        .filter(|d| d.is_error())
+        .map(|d| {
+            d.message
+                .split_once(": ")
+                .map_or(d.message.as_str(), |(_, m)| m)
+                .to_owned()
+        })
+        .collect();
+    (result(r), messages)
+}
+
+#[test]
+fn the_move_of_every_package_and_the_report_passes() {
+    let repo = Repo::new("common-014");
+    let r = repo.migrate(C014_BASE, &repo.moved(C014_BASE, Vec::new()));
+    assert_eq!(
+        errors(&r),
+        (ResultValue::Pass, Vec::new()),
+        "{:?}",
+        r.diagnostics
+    );
+    // Keeping the rebuild report at v1alpha1 is the same move with a report
+    // of no combination after it (loj/v1alpha4 with loj-rebuild/v1alpha1).
+    let r = repo.migrate(
+        C014_BASE,
+        &repo.moved(
+            C014_BASE,
+            vec![("rebuild.yaml", Some(repo.show(C014_BASE, "rebuild.yaml")))],
+        ),
+    );
+    let (value, messages) = errors(&r);
+    assert_eq!(value, ResultValue::Fail);
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(
+        messages[0].starts_with("after the migration, versions read together"),
+        "{messages:?}"
+    );
+}
+
+#[test]
+fn every_package_moves_in_one_commit_to_one_version() {
+    let repo = Repo::new("common-014");
+    // One package left at loj/v1alpha2.
+    let r = repo.migrate(
+        C014_BASE,
+        &repo.moved(
+            C014_BASE,
+            vec![(PACKAGES[1], Some(repo.show(C014_BASE, PACKAGES[1])))],
+        ),
+    );
+    let (value, messages) = errors(&r);
+    assert_eq!(value, ResultValue::Fail);
+    for expected in [
+        "migration moves packages to more than one version (loj/v1alpha2, loj/v1alpha4)",
+        "no AST mapping table from loj/v1alpha2 to loj/v1alpha2",
+    ] {
+        assert!(
+            messages.iter().any(|m| m == expected),
+            "{expected}: {messages:?}"
+        );
+    }
+    // Packages of two versions before the move (a row-10 package beside a
+    // row-7 one, made by an earlier commit outside the range).
+    let mixed = repo.commit(
+        C014_BASE,
+        &[(
+            PACKAGES[0],
+            Some(repo.replaced(C014_BASE, PACKAGES[0], "loj/v1alpha2", "loj/v1alpha3")),
+        )],
+        "format",
+    );
+    let r = repo.migrate(
+        &mixed,
+        &repo.moved(
+            C014_BASE,
+            vec![(
+                PACKAGES[0],
+                Some(repo.replaced(&mixed, PACKAGES[0], "loj/v1alpha3", "loj/v1alpha4")),
+            )],
+        ),
+    );
+    let (value, messages) = errors(&r);
+    assert_eq!(value, ResultValue::Fail);
+    assert_eq!(
+        messages,
+        ["migration moves packages of more than one version (loj/v1alpha2, loj/v1alpha3)"]
+    );
+}
+
+#[test]
+fn the_table_has_no_reverse_direction_and_no_other_target() {
+    let repo = Repo::new("common-014");
+    // Back from loj/v1alpha4 (common-014 head) to loj/v1alpha2.
+    let back: Vec<Edit<'_>> = PACKAGES
+        .iter()
+        .map(|p| {
+            (
+                *p,
+                Some(repo.replaced(C014_HEAD, p, "loj/v1alpha4", "loj/v1alpha2")),
+            )
+        })
+        .chain([(
+            "rebuild.yaml",
+            Some(repo.replaced(
+                C014_HEAD,
+                "rebuild.yaml",
+                "loj-rebuild/v1alpha2",
+                "loj-rebuild/v1alpha1",
+            )),
+        )])
+        .collect();
+    let (value, messages) = errors(&repo.migrate(C014_HEAD, &back));
+    assert_eq!(value, ResultValue::Fail);
+    for expected in [
+        "no AST mapping table from loj/v1alpha4 to loj/v1alpha2",
+        "migration cannot change the schemaVersion of rebuild.yaml from \"loj-rebuild/v1alpha2\" to \"loj-rebuild/v1alpha1\"",
+    ] {
+        assert!(messages.iter().any(|m| m == expected), "{expected}: {messages:?}");
+    }
+    // From loj/v1alpha2 to loj/v1alpha3: a combination (row 8 needs
+    // loj-glyphs/v1alpha1, so not this one), but no mapping table.
+    let to_v3: Vec<Edit<'_>> = repo
+        .moved(C014_BASE, Vec::new())
+        .into_iter()
+        .map(|(p, text)| (p, text.map(|t| t.replace("loj/v1alpha4", "loj/v1alpha3"))))
+        .collect();
+    let (value, messages) = errors(&repo.migrate(C014_BASE, &to_v3));
+    assert_eq!(value, ResultValue::Fail);
+    assert!(
+        messages
+            .iter()
+            .any(|m| m == "no AST mapping table from loj/v1alpha2 to loj/v1alpha3"),
+        "{messages:?}"
+    );
+}
+
+#[test]
+fn a_loj_v1alpha3_package_moves_without_the_link_precondition() {
+    let repo = Repo::new("common-015");
+    let edits: Vec<Edit<'_>> = PACKAGES
+        .iter()
+        .map(|p| {
+            (
+                *p,
+                Some(repo.replaced(C015_BASE, p, "loj/v1alpha3", "loj/v1alpha4")),
+            )
+        })
+        .collect();
+    let r = repo.migrate(C015_BASE, &edits);
+    assert_eq!(
+        errors(&r),
+        (ResultValue::Pass, Vec::new()),
+        "{:?}",
+        r.diagnostics
+    );
+}
+
+#[test]
+fn an_unreadable_manifest_is_undetermined_not_kept() {
+    let repo = Repo::new("common-014");
+    for text in ["schemaVersion: [\n", "law: {}\n"] {
+        let r = repo.migrate(
+            C014_BASE,
+            &repo.moved(C014_BASE, vec![(PACKAGES[0], Some(text.to_owned()))]),
+        );
+        assert_eq!(
+            result(&r),
+            ResultValue::Incomplete,
+            "{text:?}: {:?}",
+            r.diagnostics
+        );
+        assert!(
+            r.diagnostics.iter().any(|d| d.rule == "CHG-04"
+                && d.schema_version == "common/v1alpha3"
+                && d.message.contains("revision 98mj5vgx not compared")),
+            "{text:?}: {:?}",
+            r.diagnostics
+        );
+    }
+}
+
+#[test]
+fn the_text_and_the_ast_are_kept() {
+    let repo = Repo::new("common-014");
+    let main = "versions/98mj5vgx/main.md";
+    let text = repo.show(C014_BASE, main);
+    // One more character of the text changes the AST.
+    let changed = text.replacen(
+        "。
+", "あ。
+", 1,
+    );
+    let r = repo.migrate(
+        C014_BASE,
+        &repo.moved(C014_BASE, vec![(main, Some(changed))]),
+    );
+    let (value, messages) = errors(&r);
+    assert_eq!(value, ResultValue::Fail);
+    assert_eq!(
+        messages,
+        ["the AST of revision 98mj5vgx after the migration is not the mapped AST"]
+    );
+}
+
+#[test]
+fn links_in_code_are_not_reference_links() {
+    let repo = Repo::new("common-014");
+    let main = "versions/98mj5vgx/main.md";
+    let text = repo.show(C014_BASE, main);
+    // Before the move, a code span and an image hold the destinations.
+    let index = text.find("。\n").unwrap() + "。".len();
+    for inserted in ["`[a](lojref:main)`", "![a](LOJXREF:x)"] {
+        let with = format!("{}{inserted}{}", &text[..index], &text[index..]);
+        let parent = repo.commit(C014_BASE, &[(main, Some(with.clone()))], "correction");
+        let r = repo.migrate(&parent, &repo.moved(&parent, Vec::new()));
+        assert_eq!(
+            errors(&r),
+            (ResultValue::Pass, Vec::new()),
+            "{inserted}: {:?}",
+            r.diagnostics
+        );
+    }
+    // An autolink and a full reference link are links.
+    for inserted in ["<LojRef:main>", "[a][b]\n\n[b]: lojxref:x\n"] {
+        let with = format!("{}{inserted}{}", &text[..index], &text[index..]);
+        let parent = repo.commit(C014_BASE, &[(main, Some(with.clone()))], "correction");
+        let r = repo.migrate(&parent, &repo.moved(&parent, Vec::new()));
+        let (value, messages) = errors(&r);
+        assert_eq!(value, ResultValue::Fail, "{inserted}: {:?}", r.diagnostics);
+        assert!(
+            messages
+                .iter()
+                .all(|m| m.contains("has a lojref: or lojxref: link")),
+            "{inserted}: {messages:?}"
+        );
+    }
+}
+
+#[test]
+fn the_other_canonical_files_keep_their_values() {
+    let repo = Repo::new("common-014");
+    let glyphs = "versions/98mj5vgx/glyphs.yaml";
+    let new_file = "versions/q7wz2m4k/law.yaml";
+    for (edit, expected) in [
+        (
+            (glyphs, Some(repo.replaced(C014_BASE, glyphs, "loj-glyphs/v1alpha2", "loj-glyphs/v1alpha1"))),
+            "migration cannot change the schemaVersion of versions/98mj5vgx/glyphs.yaml from \"loj-glyphs/v1alpha2\" to \"loj-glyphs/v1alpha1\"",
+        ),
+        ((glyphs, None), "migration removes versions/98mj5vgx/glyphs.yaml"),
+        (("rebuild.yaml", None), "migration removes rebuild.yaml"),
+        ((new_file, Some(repo.show(C014_BASE, PACKAGES[0]))), "migration cannot change versions/q7wz2m4k/law.yaml"),
+        (
+            ("history.yaml", Some(format!("{}# comment\n", repo.show(C014_BASE, "history.yaml")))),
+            "migration cannot change history.yaml",
+        ),
+    ] {
+        let path = edit.0;
+        let r = repo.migrate(C014_BASE, &repo.moved(C014_BASE, vec![edit]));
+        let (value, messages) = errors(&r);
+        assert_eq!(value, ResultValue::Fail, "{path}");
+        assert!(messages.iter().any(|m| m == expected), "{expected}: {messages:?}");
+    }
+    // A change of the layout alone keeps the values.
+    let reformatted = format!("{}\n", repo.show(C014_BASE, glyphs));
+    let r = repo.migrate(
+        C014_BASE,
+        &repo.moved(C014_BASE, vec![(glyphs, Some(reformatted))]),
+    );
+    assert_eq!(
+        errors(&r),
+        (ResultValue::Pass, Vec::new()),
+        "{:?}",
+        r.diagnostics
+    );
+}
+
+#[test]
+fn the_report_and_the_glyph_notes_keep_their_file_mode() {
+    let repo = Repo::new("common-014");
+    let glyphs = "versions/98mj5vgx/glyphs.yaml";
+    let moved = repo.moved(C014_BASE, Vec::new());
+    for path in [glyphs, "rebuild.yaml"] {
+        let head = repo.commit_with_mode(C014_BASE, &moved, &[(path, "+x")], "migration");
+        let (value, messages) = errors(&repo.check(C014_BASE, &head));
+        assert_eq!(value, ResultValue::Fail, "{path}");
+        let expected = format!("migration changes the file mode of {path}");
+        assert!(messages.contains(&expected), "{messages:?}");
+        // Back to 100644: modes() has nothing to report, the scope still does.
+        let back = repo.commit_with_mode(&head, &[], &[(path, "-x")], "migration");
+        let (value, messages) = errors(&repo.check(&head, &back));
+        assert_eq!(value, ResultValue::Fail, "{path}");
+        assert!(messages.contains(&expected), "{messages:?}");
+    }
+}
+
+#[test]
+fn files_a_package_does_not_list_are_outside_the_migration() {
+    let repo = Repo::new("common-014");
+    let notes = "versions/98mj5vgx/notes.md";
+    // Added: the AST is kept, the file is outside the package.
+    let r = repo.migrate(
+        C014_BASE,
+        &repo.moved(
+            C014_BASE,
+            vec![(
+                notes,
+                Some(
+                    "note
+"
+                    .to_owned(),
+                ),
+            )],
+        ),
+    );
+    let (value, messages) = errors(&r);
+    assert_eq!(value, ResultValue::Fail);
+    assert_eq!(messages, [format!("migration cannot change {notes}")]);
+    // Changed and removed, when an earlier commit put it there.
+    let parent = repo.commit(
+        C014_BASE,
+        &[(
+            notes,
+            Some(
+                "note
+"
+                .to_owned(),
+            ),
+        )],
+        "auxiliary",
+    );
+    for text in [
+        Some(
+            "other
+"
+            .to_owned(),
+        ),
+        None,
+    ] {
+        let r = repo.migrate(&parent, &repo.moved(&parent, vec![(notes, text.clone())]));
+        let (value, messages) = errors(&r);
+        assert_eq!(value, ResultValue::Fail, "{text:?}");
+        assert_eq!(messages, [format!("migration cannot change {notes}")]);
+    }
+}

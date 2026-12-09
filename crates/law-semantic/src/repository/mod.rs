@@ -72,9 +72,11 @@ pub(crate) fn versions(
             v.glyphs.insert(version);
         }
     }
-    if read(crate::rebuild::FILE).is_some_and(|doc| doc["schemaVersion"] == crate::rebuild::REBUILD)
+    if let Some(version) = read(crate::rebuild::FILE)
+        .as_ref()
+        .and_then(crate::rebuild::version)
     {
-        v.rebuild.insert(crate::rebuild::REBUILD);
+        v.rebuild.insert(version);
     }
     Ok(v)
 }
@@ -99,6 +101,12 @@ fn unprocessable_combination(repo: &Path, h: &Value, checks: &[Check], f: &mut F
         if checks.contains(&c) {
             f.applicable.insert(c);
             f.incomplete.insert(c);
+            if c == Check::REBUILD {
+                if let Some(d) = crate::rebuild::unprocessable_combination(repo, &why) {
+                    f.unprocessable(c, d);
+                    continue;
+                }
+            }
             f.note(
                 c,
                 Class::Undetermined,

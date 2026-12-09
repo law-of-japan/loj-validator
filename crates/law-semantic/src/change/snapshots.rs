@@ -1,7 +1,7 @@
 //! Acquisition and caching of commit snapshots for change and reference checks.
 use super::{Change, RepositoryKind, CH};
 use crate::common::findings::Findings;
-use crate::common::{load_yaml, Check, Class, Loaded, COMMON};
+use crate::common::{load_yaml, Check, Class, Loaded};
 use crate::git::{Bundle, ExportError};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -230,7 +230,7 @@ pub(super) fn load_snapshot(
                 CH,
                 Class::Undetermined,
                 "CHG-02",
-                COMMON,
+                change.common(),
                 format!("{commit}: tree refused: {e}"),
                 change.at,
                 "",

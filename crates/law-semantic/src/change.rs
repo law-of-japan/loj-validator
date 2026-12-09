@@ -1,5 +1,6 @@
 //! Change check between two commits of a law repository (common/v1alpha1
-//! CHG-02, CHG-03, CHG-04), reported apart from the conformance levels.
+//! CHG-02, CHG-03, CHG-04; `migration` by common/v1alpha3), reported apart
+//! from the conformance levels.
 use crate::checks::RepositoryKind;
 use crate::common::findings::Findings;
 use crate::common::{Check, Class, Report, COMMON};
@@ -10,6 +11,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 const CH: Check = Check::CHANGE;
+mod migration;
 mod policy;
 mod snapshots;
 use policy::{declared_change, reviewed};

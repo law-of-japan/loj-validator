@@ -113,6 +113,23 @@ pub(super) fn scan(
     Ok(links)
 }
 
+/// Whether a link (inline, reference or autolink, not an image) has a
+/// destination that starts with `lojref:` or `lojxref:` in any ASCII case,
+/// after CommonMark has resolved escapes and character references. Code
+/// spans and unused link definitions produce no link, so they are not seen.
+/// This is the precondition of the `loj/v1alpha2` row of the loj/v1alpha4
+/// AST mapping table (spec/v1alpha4/06-semantic-model.md).
+pub(crate) fn has_reference_link(source: &str) -> bool {
+    Parser::new(source).any(|event| {
+        matches!(event, Event::Start(Tag::Link { ref dest_url, .. })
+        if ["lojref:", "lojxref:"].iter().any(|scheme| {
+            dest_url
+                .get(..scheme.len())
+                .is_some_and(|s| s.eq_ignore_ascii_case(scheme))
+        }))
+    })
+}
+
 impl Link {
     /// Slice a text fragment around the link delimiters. Record a mark
     /// once, even if its raw bytes intersect more than one fragment.
@@ -145,6 +162,34 @@ impl Link {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reference_links_are_found_in_any_case_but_not_in_code_or_images() {
+        for source in [
+            "[a](lojref:main)",
+            "[a](LOJREF:main)",
+            "[a](LojXref:x)",
+            "[a]\n\n[a]: lojref:main",
+            "[a][b]\n\n[b]: <lojxref:x>",
+            "<lojref:main>",
+            "[a](&#108;ojref:main)",
+            "[a](lojref&#58;main)",
+            "![i](x.png) [a](lojref:main)",
+        ] {
+            assert!(has_reference_link(source), "{source:?}");
+        }
+        for source in [
+            "`[a](lojref:main)`",
+            "    [a](lojref:main)",
+            "[a]: lojref:main",
+            "![i](lojref:main)",
+            "[a](https://example.invalid/lojref:main)",
+            "[a](lojre:main)",
+            "\\[a](lojref:main) lojref:main",
+        ] {
+            assert!(!has_reference_link(source), "{source:?}");
+        }
+    }
 
     #[test]
     fn expanded_destinations_share_one_package_budget() {
