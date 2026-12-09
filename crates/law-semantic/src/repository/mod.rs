@@ -470,10 +470,18 @@ fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Finding
                 let Some(nodes) = it["scope"]["nodes"].as_array() else {
                     continue;
                 };
-                let (ids, v3) = match asts.get(id) {
+                // TYPE-07 aligns labels from loj/v1alpha3 on; its diagnostics
+                // carry the common version of the combination (CORE-05):
+                // common/v1alpha2 for loj/v1alpha3, common/v1alpha3 for
+                // loj/v1alpha4. Earlier versions only check that nodes exist.
+                let (ids, aligned) = match asts.get(id) {
                     Some(Some(ast)) => (
                         glyphs::Texts::from_ast(ast),
-                        ast["schemaVersion"] == crate::v1alpha2::SCHEMA_VERSION_V3,
+                        match ast["schemaVersion"].as_str() {
+                            Some(crate::v1alpha2::SCHEMA_VERSION_V3) => Some("common/v1alpha2"),
+                            Some(crate::v1alpha2::SCHEMA_VERSION_V4) => Some("common/v1alpha3"),
+                            _ => None,
+                        },
                     ),
                     _ => {
                         f.note(
@@ -488,11 +496,8 @@ fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Finding
                         continue;
                     }
                 };
-                let common = if v3 {
-                    "common/v1alpha2"
-                } else {
-                    crate::common::COMMON
-                };
+                let v3 = aligned.is_some();
+                let common = aligned.unwrap_or(crate::common::COMMON);
                 if v3 && nodes.len() > 1 {
                     f.note(
                         EVIDENCE,

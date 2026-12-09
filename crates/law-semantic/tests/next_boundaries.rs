@@ -922,6 +922,47 @@ fn scope_labels_require_more_than_existing_nodes() {
     }
 }
 
+/// TYPE-07 aligns scope labels for loj/v1alpha4 versions as for loj/v1alpha3,
+/// and reports with common/v1alpha3, the common version of the combinations
+/// with loj/v1alpha4 (CORE-05 combinations 11 to 13).
+#[test]
+fn scope_labels_are_aligned_for_loj_v1alpha4_versions() {
+    for (case, result, class) in [
+        ("valid/pkg-282", ResultValue::Pass, None),
+        (
+            "valid/pkg-283",
+            ResultValue::Incomplete,
+            Some(Class::Undetermined),
+        ),
+        ("invalid/pkg-284", ResultValue::Fail, Some(Class::Error)),
+    ] {
+        let dir = fixture(&format!("conformance/v1alpha3/{case}/repo"));
+        assert_eq!(
+            redeclare(&dir.0, "law.yaml", "loj/v1alpha3", "loj/v1alpha4"),
+            1,
+            "{case}"
+        );
+        let report = repository(&dir);
+        assert_eq!(report.result(Check::L1), Some(ResultValue::Pass), "{case}");
+        assert_eq!(
+            report.result(Check::EVIDENCE),
+            Some(result),
+            "{case} {:?}",
+            report.diagnostics
+        );
+        let type07: Vec<_> = report
+            .diagnostics
+            .iter()
+            .filter(|d| d.rule == "TYPE-07")
+            .map(|d| (d.schema_version.as_str(), d.class))
+            .collect();
+        match class {
+            None => assert!(type07.is_empty(), "{case} {type07:?}"),
+            Some(class) => assert_eq!(type07, [("common/v1alpha3", class)], "{case}"),
+        }
+    }
+}
+
 #[test]
 fn appendix_marker_names_apply_even_when_attributes_are_invalid() {
     use law_semantic::v1alpha2::{check_with_fallback, Version};
