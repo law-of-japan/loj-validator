@@ -282,10 +282,24 @@ checks each source file for GFM tables after all files in the scope have been
 read. Table and row IDs extend the appendix ID. Rows marked `role=header`
 must form a prefix of each table. Cells have their own text for GLYPH-04 and
 cannot be L2 targets. Appendix offsets concatenate only its own text.
-TYPE-07 checks a single article, range or paragraph label (including 第三条第二項)
-against one node path in v1alpha3 and v1alpha4. A member of a deleted range, content
-descriptions, unrecognized labels and scopes with multiple IDs are undetermined.
-Each supplied ID is still checked for existence. Scope node diagnostics use
+TYPE-07 aligns the scope label with its nodes in v1alpha3 and v1alpha4
+(`v1alpha2/syntax/scope.rs`). The label is split into parts at 及び, 並びに,
+their older forms and 、; a later part that starts below an earlier part's
+first unit is read within it (第三条第二項及び第三項). A part named by number
+becomes node ID segments: the supplement (附則, any key), divisions (編章節款目,
+which may omit the divisions above them), the article, paragraph, item and
+subitems (イ, （１）, by depth below the item). A part starting at the article
+or above is matched from the scope; one starting below it (第二項) may sit
+under any parent. 第N条からM条まで and 乃至 name every article of the version
+in that range, or the deleted range N:M; a two-article 及び label names its
+deleted range when a node is that range. Each numbered part needs a node and
+each node needs a part, or the scope fails. A single article inside a deleted
+range node, a part that goes on by content after its number (第二条成人の日の項;
+its node must still be below 第二条), a division with an article, ranges of
+other units, captions, appendices (別表), the supplements of amending laws and
+content descriptions are undetermined; a part named by content may name any
+node. Each supplied ID is checked for existence first, and the label is
+aligned only when all exist. Scope node diagnostics use
 the common version of the combination: common/v1alpha3 for a v1alpha4 AST,
 common/v1alpha2 for a v1alpha3 AST and common/v1alpha1 for a v1alpha2 AST.
 

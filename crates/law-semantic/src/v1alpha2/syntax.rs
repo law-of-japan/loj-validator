@@ -14,63 +14,16 @@ use serde_json::{json, Value};
 use std::{collections::HashSet, ops::Range};
 
 mod heading;
+mod scope;
 mod validation;
+
+pub(crate) use scope::align as align_scope;
 
 use heading::{
     bare_article, caption_ok, compare_numbers, number, range_endpoints, subitem_number,
     supplement_label, tail_ok, Supplement, HEADING, SEPARATORS,
 };
 use validation::{check_article_overlaps, structure};
-
-/// TYPE-07: compare a whole article, deleted range or paragraph label.
-/// A content description cannot establish a match by node existence alone.
-pub(crate) fn article_scope(label: &str, target: &str) -> Option<crate::common::Class> {
-    use crate::common::Class::{Error, Undetermined};
-    let unknown = Some(Undetermined);
-    if let Some(prefix) = label.strip_suffix('項') {
-        let Some((article, part)) = prefix.rsplit_once('第') else {
-            return unknown;
-        };
-        let Some(part) = number(part, SEPARATORS, Digits::Any) else {
-            return unknown;
-        };
-        let Some((parent, actual)) = target.rsplit_once("/paragraph/") else {
-            return if article.is_empty() || bare_article(article).is_some() {
-                Some(Error)
-            } else {
-                unknown
-            };
-        };
-        if !article.is_empty() {
-            let Some(expected) = bare_article(article) else {
-                return unknown;
-            };
-            if parent.rsplit_once("/article/").map(|(_, n)| n) != Some(expected.as_str()) {
-                return Some(Error);
-            }
-        }
-        return (actual != part).then_some(Error);
-    }
-    let actual = target.rsplit_once("/article/").map(|(_, n)| n);
-    if let Some((start, end)) = range_endpoints(label) {
-        let (Some(start), Some(end)) = (bare_article(start), bare_article(end)) else {
-            return unknown;
-        };
-        return (actual != Some(format!("{start}:{end}").as_str())).then_some(Error);
-    }
-    let Some(wanted) = bare_article(label) else {
-        return unknown;
-    };
-    let Some(actual) = actual else {
-        return Some(Error);
-    };
-    if let Some((start, end)) = actual.split_once(':') {
-        if !compare_numbers(&wanted, start).is_lt() && !compare_numbers(&wanted, end).is_gt() {
-            return unknown;
-        }
-    }
-    (actual != wanted).then_some(Error)
-}
 
 /// Open containers at once; the deepest valid nesting is under 20.
 const MAX_DEPTH: usize = 64;
@@ -1594,32 +1547,6 @@ fn outside(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn article_labels_distinguish_ranges_and_branches() {
-        use crate::common::Class;
-        let paragraph = "law/main/article/3/paragraph/2";
-        assert_eq!(article_scope("第三条第二項", paragraph), None);
-        assert_eq!(article_scope("第二項", paragraph), None);
-        assert_eq!(
-            article_scope("第三条第二項", "law/main/article/5"),
-            Some(Class::Error)
-        );
-        assert_eq!(article_scope("第三条第三項", paragraph), Some(Class::Error));
-        assert_eq!(
-            article_scope("成人の日の項", paragraph),
-            Some(Class::Undetermined)
-        );
-        let range = "law/main/article/3:5";
-        assert_eq!(article_scope("第三条から第五条まで", range), None);
-        assert_eq!(article_scope("第四条", range), Some(Class::Undetermined));
-        assert_eq!(article_scope("第六条", range), Some(Class::Error));
-        assert_eq!(article_scope("第三条の二", "law/main/article/3-2"), None);
-        assert_eq!(
-            article_scope("第三条の二", "law/main/article/3"),
-            Some(Class::Error)
-        );
-    }
 
     #[test]
     fn whitespace_and_nested_captions_use_pinned_rules() {
