@@ -339,6 +339,23 @@ fn unreadable_appendix_titles_leave_the_label_undetermined() {
     // Known to be another appendix.
     assert_eq!(align("別表第三", &["law/appendix/b"], &nodes), Some(Error));
     assert_eq!(align("別表第二", &["law/appendix/b"], &nodes), None);
+    // A space or ASCII digits after 別表 is a number that cannot be read,
+    // not an appendix without a number.
+    for title in ["別表　第一（第三条関係）", "別表 第一", "別表1"] {
+        let nodes = || {
+            vec![
+                ("law/appendix/a".to_owned(), title.to_owned()),
+                ("law/appendix/b".to_owned(), "別表第二".to_owned()),
+            ]
+        };
+        assert_eq!(
+            align("別表第一", &["law/appendix/a"], &nodes),
+            Some(Undetermined),
+            "{title}"
+        );
+    }
+    let captioned = || vec![("law/appendix/a".to_owned(), "別表（第三条関係）".to_owned())];
+    assert_eq!(align("別表", &["law/appendix/a"], &captioned), None);
     // An unreadable label is undetermined too.
     assert_eq!(
         align("別表第", &["law/appendix/b"], &nodes),

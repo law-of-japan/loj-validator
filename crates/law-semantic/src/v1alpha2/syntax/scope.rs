@@ -34,11 +34,12 @@ fn appendix(text: &str) -> Option<Result<(Option<String>, &str), ()>> {
     let c = APPENDIX.captures(text)?;
     let rest = &text[c[0].len()..];
     let Some(n) = c.get(1) else {
-        // `別表第` with no number to read.
-        return Some(if rest.starts_with('第') {
-            Err(())
-        } else {
+        // `別表` alone, or with a caption. Anything else after it (`別表第`,
+        // `別表1`, a space before the number) is a number that cannot be read.
+        return Some(if rest.is_empty() || rest.starts_with(['（', '(']) {
             Ok((None, rest))
+        } else {
+            Err(())
         });
     };
     let branches = c.get(2).map_or("", |m| m.as_str());
@@ -386,6 +387,9 @@ pub(crate) fn align(
             parts
         }
     };
+    // Built once, on first use, for every part that needs it.
+    let all = std::cell::OnceCell::new();
+    let nodes_of = || all.get_or_init(nodes_of);
     let mut named = vec![false; nodes.len()];
     let (mut error, mut unknown) = (false, false);
     for part in &parts {
@@ -431,8 +435,8 @@ pub(crate) fn align(
                     }
                     continue;
                 }
-                let expected: Vec<String> = nodes_of()
-                    .into_iter()
+                let expected: Vec<&String> = nodes_of()
+                    .iter()
                     .map(|(id, _)| id)
                     .filter(|id| {
                         article_below(prefix, id)
@@ -463,14 +467,14 @@ pub(crate) fn align(
                 let mut keys = Vec::new();
                 let mut unreadable = Vec::new();
                 for (id, display) in nodes_of() {
-                    let segments = node_segments(&id);
+                    let segments = node_segments(id);
                     let [scope, key] = segments[..] else {
                         continue;
                     };
                     if scope != "appendix" {
                         continue;
                     }
-                    match appendix(&display) {
+                    match appendix(display) {
                         Some(Ok((n, _))) if n == *number => keys.push(key.to_owned()),
                         Some(Err(())) => unreadable.push(key.to_owned()),
                         _ => {}
