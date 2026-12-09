@@ -425,6 +425,17 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   not change. The versions after the commit must fit a row, so an
   intermediate commit that moves only the report fails.
   The law layout checks `history.yaml`, `rebuild.yaml` and `versions/**`.
+  For every kind, the files of a version package are its `law.yaml` and the
+  documents it lists before or after the commit (MAN-03). Any other file under
+  `versions/` (other than `glyphs.yaml`), such as an unlisted `notes.md` in a
+  package directory, is canonical data outside every package, so only
+  `metadata` may change it. A version without text (`text.status` neither
+  `complete` nor `partial`) has no package, and a package whose `law.yaml` is
+  absent both before and after lists nothing, so the other files in such a
+  directory are such data too (the missing `law.yaml` itself fails L1
+  separately). When a package's `law.yaml` exists but cannot be read, and
+  the kind's range depends on whether it lists a changed file, the range check
+  for that file is CHG-02 undetermined.
   The registry layout checks `space.yaml` and `records/**` (CHG-01); other files may change under any kind
   and are not checked. `auxiliary` requires every canonical data file to keep its
   path, bytes and Git file mode (`100644`/`100755`, from the tree listing), builds

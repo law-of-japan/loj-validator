@@ -19,6 +19,16 @@ fn snapshot(history: Value) -> Snapshot {
         ..Snapshot::default()
     }
 }
+/// Declares the packages of `b7k2m9qd` and `c7k2m9qd`, each listing `main.md`.
+fn with_packages(mut s: Snapshot) -> Snapshot {
+    for id in ["b7k2m9qd", "c7k2m9qd"] {
+        let manifest = format!("versions/{id}/law.yaml");
+        s.packages.insert(id.into(), manifest.clone());
+        s.documents
+            .insert(manifest, json!({"documents": [{"path": "main.md"}]}));
+    }
+    s
+}
 #[test]
 fn revision_add_after_a_root_without_history_cannot_introduce_top_level_metadata() {
     let after = snapshot(json!({
@@ -280,11 +290,11 @@ fn declarations_of_a_version_without_text_follow_chg02() {
 
 #[test]
 fn metadata_cannot_touch_package_bytes_and_revert_keeps_revision_records() {
-    let mut before = snapshot(json!({"revisions":[{"id":"b7k2m9qd"}]}));
+    let mut before = with_packages(snapshot(json!({"revisions":[{"id":"b7k2m9qd"}]})));
     before
         .files
         .insert("versions/b7k2m9qd/main.md".into(), [0; 32]);
-    let mut after = snapshot(before.history.clone().unwrap());
+    let mut after = with_packages(snapshot(before.history.clone().unwrap()));
     after
         .files
         .insert("versions/b7k2m9qd/main.md".into(), [1; 32]);
@@ -426,12 +436,12 @@ fn mode_only_change_is_a_change_of_the_file() {
         ("revisionFix", package, false),
     ] {
         for to_executable in [true, false] {
-            let mut before = Snapshot::default();
+            let mut before = with_packages(Snapshot::default());
             before.files.insert(path.into(), [1; 32]);
-            let mut after = Snapshot {
+            let mut after = with_packages(Snapshot {
                 files: before.files.clone(),
                 ..Snapshot::default()
-            };
+            });
             if to_executable {
                 after.executable.insert(path.into());
             } else {
@@ -486,10 +496,12 @@ fn file_modes_are_checked_for_added_or_changed_canonical_files_only() {
             .map(|(p, b)| ((*p).to_owned(), [*b; 32]))
             .collect::<BTreeMap<_, _>>()
     };
-    let snapshot = |paths: &[(&str, u8)], executable: &[&str]| Snapshot {
-        files: files(paths),
-        executable: executable.iter().map(|p| (*p).to_owned()).collect(),
-        ..Snapshot::default()
+    let snapshot = |paths: &[(&str, u8)], executable: &[&str]| {
+        with_packages(Snapshot {
+            files: files(paths),
+            executable: executable.iter().map(|p| (*p).to_owned()).collect(),
+            ..Snapshot::default()
+        })
     };
     let report = |path: &str| format!("canonical data file {path} has mode 100755, not 100644");
     // A commit without a parent: every canonical file is added.
@@ -550,5 +562,162 @@ fn untrusted_scalar_fields_do_not_panic() {
         let before = snapshot(json!({"revisions":[{"id":"b7k2m9qd","text":value}]}));
         let after = snapshot(json!({"revisions":[{"id":"b7k2m9qd","text":{}}]}));
         assert!(inspect("correction", &before, &after).failed(CH));
+    }
+}
+
+/// MAN-03 / CHG-02: a file in a package directory that `law.yaml` does not
+/// list is not a file of the version package. Only `metadata` may change it.
+#[test]
+fn unlisted_file_in_a_package_directory_is_non_package_data() {
+    let notes = "versions/b7k2m9qd/notes.md";
+    let before = with_packages(Snapshot::default());
+    for (path, kind, fails) in [
+        (notes, "format", true),
+        (notes, "correction", true),
+        (notes, "officialCorrection", true),
+        (notes, "restoration", true),
+        (notes, "revisionFix", true),
+        (notes, "metadata", false),
+        ("versions/b7k2m9qd/main.md", "format", false),
+        ("versions/b7k2m9qd/main.md", "metadata", true),
+        ("versions/b7k2m9qd/law.yaml", "format", false),
+        ("versions/b7k2m9qd/glyphs.yaml", "correction", false),
+        ("versions/b7k2m9qd/glyphs.yaml", "format", true),
+        // A directory of no package at all: not a package file either.
+        ("versions/d7k2m9qd/main.md", "format", true),
+        ("versions/d7k2m9qd/main.md", "metadata", false),
+    ] {
+        let mut after = with_packages(Snapshot::default());
+        after.files.insert(path.into(), [1; 32]);
+        let f = inspect(kind, &before, &after);
+        let about: Vec<_> = f
+            .items
+            .iter()
+            .filter(|(_, d)| d.message == format!("{kind} cannot change {path}"))
+            .collect();
+        assert_eq!(!about.is_empty(), fails, "{kind} {path}");
+        assert!(!f.incomplete.contains(&CH), "{kind} {path}");
+    }
+}
+
+/// A document listed only before or only after the commit (a file split or
+/// joined by `format`) is a file of the package.
+#[test]
+fn a_document_listed_on_either_side_is_a_package_file() {
+    let part = "versions/b7k2m9qd/part.md";
+    let before = with_packages(Snapshot::default());
+    let mut after = with_packages(Snapshot::default());
+    after.files.insert(part.into(), [1; 32]);
+    after.documents.insert(
+        "versions/b7k2m9qd/law.yaml".into(),
+        json!({"documents": [{"path": "main.md"}, {"path": "part.md"}]}),
+    );
+    for (old, new) in [(&before, &after), (&after, &before)] {
+        let f = inspect("format", old, new);
+        assert!(
+            !f.items.iter().any(|(_, d)| d.message.contains(part)),
+            "{:?}",
+            f.items
+        );
+    }
+}
+
+/// When `law.yaml` cannot be read, whether it lists a file is unknown: the
+/// range check is undetermined where the answer depends on it, never a pass
+/// or a failure.
+#[test]
+fn unreadable_package_manifest_leaves_the_range_undetermined() {
+    let notes = "versions/b7k2m9qd/notes.md";
+    let manifest = "versions/b7k2m9qd/law.yaml";
+    let unreadable = |mut s: Snapshot| {
+        s.documents.remove(manifest);
+        s.files.insert(manifest.into(), [9; 32]);
+        s
+    };
+    let before = unreadable(with_packages(Snapshot::default()));
+    let mut after = unreadable(with_packages(Snapshot::default()));
+    after.files.insert(notes.into(), [1; 32]);
+    for (kind, outcome) in [
+        ("format", None),
+        ("metadata", None),
+        ("correction", None),
+        // b7k2m9qd is not added: outside the range whether or not it is listed.
+        ("revisionAdd", Some(true)),
+    ] {
+        let f = inspect(kind, &before, &after);
+        let range = f
+            .items
+            .iter()
+            .any(|(_, d)| d.message == format!("{kind} cannot change {notes}"));
+        let undetermined = f.items.iter().any(|(_, d)| {
+            d.class == Class::Undetermined && d.message.contains(notes) && d.rule == "CHG-02"
+        });
+        match outcome {
+            None => assert!(undetermined && !range, "{kind}"),
+            Some(fails) => assert!(!undetermined && range == fails, "{kind}"),
+        }
+    }
+    // A `law.yaml` whose `documents` is not a list is unknown as well.
+    let malformed = || {
+        let mut s = with_packages(Snapshot::default());
+        s.documents
+            .insert(manifest.into(), json!({"documents": "main.md"}));
+        s
+    };
+    let mut changed = malformed();
+    changed.files.insert(notes.into(), [1; 32]);
+    let f = inspect("format", &malformed(), &changed);
+    assert!(f
+        .items
+        .iter()
+        .any(|(_, d)| d.class == Class::Undetermined && d.message.contains(notes)));
+}
+
+/// CHG-04: a `format` commit without a review record fails only for a change
+/// to a file known to be in the uncomparable version's package. A file whose
+/// listing is unknown (unreadable `law.yaml`) or that is not listed is no
+/// CHG-04 failure; the AST is still undetermined.
+#[test]
+fn format_on_an_uncomparable_version_fails_chg04_only_for_its_package_files() {
+    let manifest = "versions/b7k2m9qd/law.yaml";
+    let change = Change {
+        initial: false,
+        commit: "c",
+        at: "c",
+        kind: "format",
+        declared: &[],
+        reviewed: false,
+    };
+    let uncomparable = |readable: bool, path: &str, bytes: u8| {
+        let mut s = with_packages(Snapshot::default());
+        if !readable {
+            s.documents.remove(manifest);
+            s.files.insert(manifest.into(), [9; 32]);
+        }
+        s.files.insert(path.into(), [bytes; 32]);
+        s.asts.insert(
+            "b7k2m9qd".into(),
+            Err("the package does not pass L1".into()),
+        );
+        s
+    };
+    for (readable, path, fails) in [
+        (true, "versions/b7k2m9qd/main.md", true),
+        (true, "versions/b7k2m9qd/notes.md", false),
+        (false, "versions/b7k2m9qd/notes.md", false),
+    ] {
+        let mut f = Findings::default();
+        change.kept_asts(
+            &uncomparable(readable, path, 1),
+            &uncomparable(readable, path, 2),
+            &mut f,
+        );
+        let chg04 = |class: Class| {
+            f.items
+                .iter()
+                .any(|(_, d)| d.rule == "CHG-04" && d.class == class)
+        };
+        assert_eq!(chg04(Class::Error), fails, "{readable} {path}");
+        assert!(f.incomplete.contains(&CH), "{readable} {path}");
     }
 }
