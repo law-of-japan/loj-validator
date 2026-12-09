@@ -951,22 +951,26 @@ fn scope_labels_with_several_nodes_are_aligned_by_part() {
     }
 }
 
-/// TYPE-07 finds an appendix named by number through its declared title,
-/// as its node ID carries the manifest key (#120).
+/// TYPE-07 cannot compare an appendix by number (an appended material has
+/// none, and the title is not compared), so a label naming one is
+/// undetermined when its node is an appended material and fails when it is
+/// not (#120).
 #[test]
-fn scope_labels_find_appendices_by_their_title() {
+fn scope_labels_naming_appendices_need_an_appended_material() {
     let source = "第二條及ヒ第三條, nodes: [\"20990101-act-1/main/article/2:3\"]";
     let table = ", nodes: [\"20990101-act-1/appendix/t1\"]";
-    for (text, result) in [
-        ("別表第一", ResultValue::Pass),
-        ("別表第二", ResultValue::Fail),
-        ("別表第一の表", ResultValue::Incomplete),
+    let article = ", nodes: [\"20990101-act-1/main/article/1\"]";
+    for (text, nodes, result) in [
+        ("別表第一", table, ResultValue::Incomplete),
+        ("別表第二", table, ResultValue::Incomplete),
+        ("別表第一の表", table, ResultValue::Incomplete),
+        ("別表第一", article, ResultValue::Fail),
     ] {
         let dir = fixture("conformance/v1alpha3/valid/pkg-282/repo");
         let history = std::fs::read_to_string(dir.0.join("history.yaml")).unwrap();
         dir.write(
             "history.yaml",
-            history.replace(source, &format!("{text}{table}")),
+            history.replace(source, &format!("{text}{nodes}")),
         );
         let manifest = "versions/d5g8j3m6/law.yaml";
         let law = std::fs::read_to_string(dir.0.join(manifest)).unwrap();

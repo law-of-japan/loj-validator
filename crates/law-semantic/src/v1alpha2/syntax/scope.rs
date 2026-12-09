@@ -5,11 +5,11 @@
 //! `並びに`, `、` and their older forms). A part that names its target by
 //! number (`第三条第二項`, `附則第二条`, `第二章`, `第一号イ`) is turned into
 //! the segments of a node ID and compared with the nodes; a part that names
-//! its target by content, or by forms not handled here (a caption, a table
-//! of an appendix), is undetermined and never fails. An appendix
-//! (`別表第一`) is found by the number in its title (the `display` of the
-//! appended material), as its ID carries the manifest key, not the number.
-//! A part that starts by number
+//! its target by content, or by forms not handled here (a caption), is
+//! undetermined and never fails. An appendix (`別表第一`) is named by number,
+//! but an appended material has no number to compare (its ID carries the
+//! manifest key), so it is undetermined unless no node is an appended
+//! material at all. A part that starts by number
 //! and goes on by content (`第二条成人の日の項`) needs a node below its
 //! numbered prefix; the rest is undetermined.
 use super::heading::{bare_article, compare_numbers, number, range_endpoints, SEPARATORS};
@@ -19,39 +19,6 @@ use std::sync::LazyLock;
 
 const IROHA: &str = "イロハニホヘトチリヌルヲワカヨタレソツネナラムウヰノオクヤマケフコエテアサキユメミシヱヒモセス";
 const ARTICLE: usize = 6;
-
-/// `第` + a number, with branch numbers, after `別表` (`別表第一の二`).
-static APPENDIX: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^別表(?:第([〇一二三四五六七八九十百千0-9０-９]+)((?:[のノ][〇一二三四五六七八九十百千0-9０-９]+)*))?")
-        .expect("constant regex")
-});
-
-/// The number of an appendix label or title (`別表第一` -> `Some("1")`,
-/// `別表` -> `None`) and the rest; `None` if it does not start as an
-/// appendix, `Some(Err(()))` if its number cannot be read.
-#[allow(clippy::type_complexity)]
-fn appendix(text: &str) -> Option<Result<(Option<String>, &str), ()>> {
-    let c = APPENDIX.captures(text)?;
-    let rest = &text[c[0].len()..];
-    let Some(n) = c.get(1) else {
-        // `別表` alone, or with a caption. Anything else after it (`別表第`,
-        // `別表1`, a space before the number) is a number that cannot be read.
-        return Some(if rest.is_empty() || rest.starts_with(['（', '(']) {
-            Ok((None, rest))
-        } else {
-            Err(())
-        });
-    };
-    let branches = c.get(2).map_or("", |m| m.as_str());
-    match number(
-        &format!("{}{branches}", n.as_str()),
-        SEPARATORS,
-        Digits::Any,
-    ) {
-        Some(n) => Some(Ok((Some(n), rest))),
-        None => Some(Err(())),
-    }
-}
 
 /// `第` + a number + a unit, with branch numbers (`第十二条の二`).
 static STEP: LazyLock<Regex> = LazyLock::new(|| {
@@ -81,12 +48,9 @@ enum Part {
     },
     /// Named by number, then by content: a node below these segments.
     Within(Vec<Step>),
-    /// An appendix by the number in its title (`None`: `別表` alone);
-    /// `within`: a part of it named by content (`別表第一の表`).
-    Appendix {
-        number: Option<String>,
-        within: bool,
-    },
+    /// An appendix (`別表…`): a node must be an appended material or below
+    /// one; which one cannot be compared by number.
+    Appendix,
     /// Named by content, or in a form not handled: undetermined.
     Opaque,
 }
@@ -190,15 +154,8 @@ fn divided_article(steps: &[Step]) -> bool {
 }
 
 fn part(text: &str, previous: &[Step]) -> Part {
-    match appendix(text) {
-        Some(Ok((number, rest))) => {
-            return Part::Appendix {
-                number,
-                within: !rest.is_empty(),
-            }
-        }
-        Some(Err(())) => return Part::Opaque,
-        None => {}
+    if text.starts_with("別表") {
+        return Part::Appendix;
     }
     let inherit = |mut own: Vec<Step>| {
         let Some(first) = own.first().map(|s| s.level) else {
@@ -342,12 +299,7 @@ fn within_range(n: &str, start: &str, end: &str) -> bool {
 /// version, whose node IDs `ids` gives). `None` when they align, `Error`
 /// when a part named by number has no node or a node is named by no part,
 /// `Undetermined` when that cannot be decided by number.
-/// `nodes_of` gives every node of the version as its ID and `display`.
-pub(crate) fn align(
-    label: &str,
-    nodes: &[&str],
-    nodes_of: &dyn Fn() -> Vec<(String, String)>,
-) -> Option<Class> {
+pub(crate) fn align(label: &str, nodes: &[&str], ids: &dyn Fn() -> Vec<String>) -> Option<Class> {
     // A deleted range written with `及び` (HEAD-04) is one range, not two
     // parts, when a node is that range.
     let whole =
@@ -379,7 +331,7 @@ pub(crate) fn align(
                         });
                     }
                     // Nothing below an appendix is read by number.
-                    Part::Appendix { .. } => previous.clear(),
+                    Part::Appendix => previous.clear(),
                     Part::Opaque => {}
                 }
                 parts.push(part);
@@ -387,9 +339,6 @@ pub(crate) fn align(
             parts
         }
     };
-    // Built once, on first use, for every part that needs it.
-    let all = std::cell::OnceCell::new();
-    let nodes_of = || all.get_or_init(nodes_of);
     let mut named = vec![false; nodes.len()];
     let (mut error, mut unknown) = (false, false);
     for part in &parts {
@@ -435,9 +384,8 @@ pub(crate) fn align(
                     }
                     continue;
                 }
-                let expected: Vec<&String> = nodes_of()
-                    .iter()
-                    .map(|(id, _)| id)
+                let expected: Vec<String> = ids()
+                    .into_iter()
                     .filter(|id| {
                         article_below(prefix, id)
                             .is_some_and(|a| !a.contains(':') && within_range(a, start, end))
@@ -462,52 +410,19 @@ pub(crate) fn align(
                 }
                 error |= !found;
             }
-            Part::Appendix { number, within } => {
-                // The keys of the appendices whose title has this number.
-                let mut keys = Vec::new();
-                let mut unreadable = Vec::new();
-                for (id, display) in nodes_of() {
-                    let segments = node_segments(id);
-                    let [scope, key] = segments[..] else {
-                        continue;
-                    };
-                    if scope != "appendix" {
-                        continue;
-                    }
-                    match appendix(display) {
-                        Some(Ok((n, _))) if n == *number => keys.push(key.to_owned()),
-                        Some(Err(())) => unreadable.push(key.to_owned()),
-                        _ => {}
-                    }
-                }
-                let below = |node: &str, keys: &[String]| {
-                    let segments = node_segments(node);
-                    segments.len() >= 2
-                        && segments[0] == "appendix"
-                        && keys.iter().any(|k| k == segments[1])
-                        && (*within || segments.len() == 2)
-                };
+            Part::Appendix => {
+                // TYPE-07 compares node numbers, not the title (`display`),
+                // and an appended material has none: which appendix cannot be
+                // decided. A node that is no appended material is not it.
+                unknown = true;
                 let mut found = false;
                 for (i, node) in nodes.iter().enumerate() {
-                    if below(node, &keys) {
+                    if node_segments(node).first() == Some(&"appendix") {
                         named[i] = true;
                         found = true;
-                    } else if below(node, &unreadable) {
-                        // A title whose number cannot be read may be this one.
-                        named[i] = true;
-                        unknown = true;
                     }
                 }
-                if *within {
-                    unknown = true;
-                }
-                if !found {
-                    if unreadable.is_empty() {
-                        error = true;
-                    } else {
-                        unknown = true;
-                    }
-                }
+                error |= !found;
             }
             Part::Opaque => unknown = true,
         }

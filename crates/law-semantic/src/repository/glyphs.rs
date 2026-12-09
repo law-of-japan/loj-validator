@@ -178,12 +178,9 @@ impl Texts {
     pub(crate) fn contains(&self, id: &str) -> bool {
         self.nodes.contains_key(id)
     }
-    /// Every node of the version: its ID and its `display`.
-    pub(crate) fn ids(&self) -> Vec<(String, String)> {
-        self.nodes
-            .iter()
-            .map(|(id, (_, display, _))| (id.clone(), display.clone()))
-            .collect()
+    /// Every node ID of the version.
+    pub(crate) fn ids(&self) -> Vec<String> {
+        self.nodes.keys().cloned().collect()
     }
 }
 
