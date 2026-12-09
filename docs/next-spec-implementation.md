@@ -283,9 +283,10 @@ read. Table and row IDs extend the appendix ID. Rows marked `role=header`
 must form a prefix of each table. Cells have their own text for GLYPH-04 and
 cannot be L2 targets. Appendix offsets concatenate only its own text.
 TYPE-07 checks a single article, range or paragraph label (including 第三条第二項)
-against one node path in v1alpha3. A member of a deleted range, content
+against one node path in v1alpha3 and v1alpha4. A member of a deleted range, content
 descriptions, unrecognized labels and scopes with multiple IDs are undetermined.
 Each supplied ID is still checked for existence. Scope node diagnostics use
+the common version of the combination: common/v1alpha3 for a v1alpha4 AST,
 common/v1alpha2 for a v1alpha3 AST and common/v1alpha1 for a v1alpha2 AST.
 
 REF-08 rejects CommonMark links with a case-insensitive `lojxref:` prefix at
