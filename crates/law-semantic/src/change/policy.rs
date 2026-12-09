@@ -74,6 +74,23 @@ pub(super) fn canonical(path: &str) -> bool {
     RepositoryKind::Law.canonical(path) || RepositoryKind::Registry.canonical(path)
 }
 
+/// A file of a snapshot as its Git file mode and its contents: the bytes of
+/// a regular file, the object ID of a link or submodule (never read).
+fn entry<'a>(s: &'a Snapshot, path: &str) -> Option<(&'a str, &'a [u8])> {
+    match (s.files.get(path), s.links.get(path)) {
+        (Some(bytes), _) => {
+            let mode = if s.executable.contains(path) {
+                "100755"
+            } else {
+                "100644"
+            };
+            Some((mode, bytes.as_slice()))
+        }
+        (None, Some((mode, oid))) => Some((mode.as_str(), oid.as_bytes())),
+        (None, None) => None,
+    }
+}
+
 /// CHG-02 `auxiliary`: the canonical data files are identical before and
 /// after: none is added, removed or renamed, and each keeps its bytes and its
 /// Git file mode. No AST is compared.
@@ -89,16 +106,16 @@ pub(super) fn auxiliary(
         .files
         .keys()
         .chain(after.files.keys())
+        .chain(before.links.keys())
+        .chain(after.links.keys())
         .filter(|path| canonical(path))
         .collect();
     for path in paths {
-        let problem = match (before.files.get(path), after.files.get(path)) {
+        let problem = match (entry(before, path), entry(after, path)) {
             (None, _) => "adds",
             (_, None) => "removes",
+            (Some((m, _)), Some((n, _))) if m != n => "changes the file mode of",
             (Some(a), Some(b)) if a != b => "changes",
-            _ if before.executable.contains(path) != after.executable.contains(path) => {
-                "changes the file mode of"
-            }
             _ => continue,
         };
         change.error(
@@ -254,10 +271,24 @@ fn may_change(
 /// CHG-02: a canonical data file that the commit adds or changes (by bytes or
 /// by mode) has Git file mode `100644`. Files the commit leaves untouched are
 /// not checked, so one wrong mode does not fail every later commit; a commit
-/// without a parent changes every file. The export refuses any mode other than
-/// `100644` and `100755`, so only `100755` is found here.
-/// `executable` lists files of the tree only, so a removed file is never seen.
+/// without a parent changes every file. A file may be `100755`, or a symbolic
+/// link (`120000`) or submodule (`160000`), which the export lists by mode and
+/// object ID without reading them.
+/// `executable` and `links` list entries of the tree only, so a removed file
+/// is never seen.
 pub(super) fn modes(change: &Change<'_>, before: &Snapshot, after: &Snapshot, f: &mut Findings) {
+    for (path, entry) in &after.links {
+        if canonical(path) && before.links.get(path) != Some(entry) {
+            change.error(
+                f,
+                "CHG-02",
+                format!(
+                    "canonical data file {path} has mode {}, not 100644",
+                    entry.0
+                ),
+            );
+        }
+    }
     for path in &after.executable {
         if canonical(path)
             && (before.files.get(path) != after.files.get(path)
@@ -851,6 +882,33 @@ impl Change<'_> {
                 }
             }
             if !usable {
+                return;
+            }
+            // A link or submodule in the canonical data is never read, so a
+            // comparison that reads the data cannot be made. Its mode, when
+            // the commit adds or changes it, has failed above.
+            let mut linked = false;
+            for (commit, snapshot) in parent
+                .map(|id| (id, before))
+                .into_iter()
+                .chain([(self.commit, after)])
+            {
+                for (path, (mode, _)) in snapshot.links.iter().filter(|(p, _)| canonical(p)) {
+                    linked = true;
+                    f.note(
+                        CH,
+                        Class::Undetermined,
+                        "CHG-02",
+                        self.common(),
+                        format!(
+                            "{commit}: canonical data file {path} has mode {mode} and is not read"
+                        ),
+                        self.at,
+                        "",
+                    );
+                }
+            }
+            if linked {
                 return;
             }
         }

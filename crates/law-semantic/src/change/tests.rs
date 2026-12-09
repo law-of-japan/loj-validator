@@ -1061,3 +1061,150 @@ fn without_base_a_first_commit_is_checked_against_no_record() {
     let r = check(&s.bundle_head(&first), Some(&"0".repeat(40)), &first);
     assert_eq!(result(&r), ResultValue::Incomplete, "{:?}", r.diagnostics);
 }
+
+/// CHG-02: a symbolic link or submodule as canonical data fails the commit
+/// that adds or changes it, by its mode alone; it is never followed or
+/// read. Outside the canonical data it does not stop the check. A link the
+/// commit leaves untouched is not failed again, but the data it stands for
+/// cannot be read, so a comparison that reads the data is undetermined.
+#[test]
+fn links_and_submodules_are_judged_by_mode() {
+    let s = Scratch::new();
+    let blob = s.run(&["hash-object", "-w", "--stdin"], Some(b"x\n"));
+    let target = s.run(&["hash-object", "-w", "--stdin"], Some(b"elsewhere"));
+    let other = s.run(&["hash-object", "-w", "--stdin"], Some(b"other"));
+    let root = s.run(
+        &["commit-tree", &s.run(&["mktree"], Some(b"")), "-m", "r"],
+        None,
+    );
+    let tree = |entries: &[(&str, &String)]| {
+        let mut spec = String::new();
+        for (name, entry) in entries {
+            spec.push_str(&format!("{entry}\t{name}\n"));
+        }
+        s.run(&["mktree"], Some(spec.as_bytes()))
+    };
+    let regular = format!("100644 blob {blob}");
+    let link = format!("120000 blob {target}");
+    let relinked = format!("120000 blob {other}");
+    let submodule = format!("160000 commit {root}");
+    let commit = |tree: &str, parent: &str, kind: &str| {
+        let msg = format!("m\n\nLoJ-Change: {kind}\n");
+        s.run(&["commit-tree", tree, "-p", parent, "-m", &msg], None)
+    };
+    let base = s.run(
+        &[
+            "commit-tree",
+            &tree(&[("rebuild.yaml", &regular), ("gen.sh", &regular)]),
+            "-m",
+            "base",
+        ],
+        None,
+    );
+    let mode = |path: &str, m: &str| format!("canonical data file {path} has mode {m}, not 100644");
+    for (kind, entries, expected, message) in [
+        // Added as canonical data: fails, whatever the kind.
+        (
+            "auxiliary",
+            [("rebuild.yaml", &link), ("gen.sh", &regular)],
+            ResultValue::Fail,
+            None,
+        ),
+        (
+            "metadata",
+            [("rebuild.yaml", &link), ("gen.sh", &regular)],
+            ResultValue::Fail,
+            Some(mode("rebuild.yaml", "120000")),
+        ),
+        (
+            "metadata",
+            [("rebuild.yaml", &submodule), ("gen.sh", &regular)],
+            ResultValue::Fail,
+            Some(mode("rebuild.yaml", "160000")),
+        ),
+        // Outside the canonical data: no finding, and the check is made.
+        (
+            "auxiliary",
+            [("rebuild.yaml", &regular), ("gen.sh", &link)],
+            ResultValue::Pass,
+            None,
+        ),
+        (
+            "auxiliary",
+            [("rebuild.yaml", &regular), ("gen.sh", &submodule)],
+            ResultValue::Pass,
+            None,
+        ),
+    ] {
+        let head = commit(&tree(&entries), &base, kind);
+        let r = check(&s.bundle_head(&head), Some(&base), &head);
+        assert_eq!(
+            result(&r),
+            expected,
+            "{kind} {entries:?} {:?}",
+            r.diagnostics
+        );
+        assert!(
+            !r.diagnostics
+                .iter()
+                .any(|d| d.message.contains("tree refused")),
+            "{:?}",
+            r.diagnostics
+        );
+        if let Some(message) = message {
+            assert!(
+                r.diagnostics
+                    .iter()
+                    .any(|d| d.rule == "CHG-02" && d.is_error() && d.message == message),
+                "{:?}",
+                r.diagnostics
+            );
+        }
+    }
+    // A link already in the parent.
+    let linked = commit(
+        &tree(&[("rebuild.yaml", &link), ("gen.sh", &regular)]),
+        &base,
+        "metadata",
+    );
+    for (entries, kind, expected) in [
+        // Untouched: not failed again, but the data cannot be read.
+        (
+            [("rebuild.yaml", &link), ("gen.sh", &link)],
+            "metadata",
+            ResultValue::Incomplete,
+        ),
+        // auxiliary reads nothing and compares the link as an entry.
+        (
+            [("rebuild.yaml", &link), ("gen.sh", &link)],
+            "auxiliary",
+            ResultValue::Pass,
+        ),
+        (
+            [("rebuild.yaml", &relinked), ("gen.sh", &regular)],
+            "auxiliary",
+            ResultValue::Fail,
+        ),
+        // Changed to another target: fails by mode.
+        (
+            [("rebuild.yaml", &relinked), ("gen.sh", &regular)],
+            "metadata",
+            ResultValue::Fail,
+        ),
+        // Back to a regular file: the parent's data cannot be read.
+        (
+            [("rebuild.yaml", &regular), ("gen.sh", &regular)],
+            "metadata",
+            ResultValue::Incomplete,
+        ),
+    ] {
+        let head = commit(&tree(&entries), &linked, kind);
+        let r = check(&s.bundle_head(&head), Some(&linked), &head);
+        assert_eq!(
+            result(&r),
+            expected,
+            "{kind} {entries:?} {:?}",
+            r.diagnostics
+        );
+    }
+}
