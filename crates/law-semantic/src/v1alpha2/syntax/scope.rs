@@ -6,7 +6,9 @@
 //! number (`第三条第二項`, `附則第二条`, `第二章`, `第一号イ`) is turned into
 //! the segments of a node ID and compared with the nodes; a part that names
 //! its target by content, or by forms not handled here (an appendix, a
-//! caption), is undetermined and never fails. A part that starts by number
+//! caption), is undetermined and never fails. An appended material has no
+//! number and TYPE-07 does not compare titles, so whether `別表第一` is named
+//! by number is open (#123). A part that starts by number
 //! and goes on by content (`第二条成人の日の項`) needs a node below its
 //! numbered prefix; the rest is undetermined.
 use super::heading::{bare_article, compare_numbers, number, range_endpoints, SEPARATORS};
