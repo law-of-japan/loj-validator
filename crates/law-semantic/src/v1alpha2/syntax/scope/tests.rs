@@ -127,6 +127,13 @@ fn divisions() {
     // Articles skip divisions in IDs, so a division with an article cannot
     // be checked by the ID.
     assert_eq!(check("第二章第三条", &["article/3"]), Some(Undetermined));
+    assert_eq!(
+        check(
+            "第二章第二条から第四条まで",
+            &["article/2", "article/3", "article/3-2", "article/4"]
+        ),
+        Some(Undetermined)
+    );
 }
 
 #[test]

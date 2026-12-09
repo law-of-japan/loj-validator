@@ -140,6 +140,13 @@ fn subitem(text: &str) -> Option<(String, usize)> {
     Some((n, '（'.len_utf8() + close + '）'.len_utf8()))
 }
 
+/// A division followed by an article: articles skip divisions in IDs, so
+/// the division cannot be checked by the ID.
+fn divided_article(steps: &[Step]) -> bool {
+    steps.iter().any(|s| (1..ARTICLE).contains(&s.level))
+        && steps.iter().any(|s| s.level >= ARTICLE)
+}
+
 fn part(text: &str, previous: &[Step]) -> Part {
     let inherit = |mut own: Vec<Step>| {
         let Some(first) = own.first().map(|s| s.level) else {
@@ -164,6 +171,9 @@ fn part(text: &str, previous: &[Step]) -> Part {
         .or_else(|| text.split_once("乃至"))
     {
         let (own, rest) = steps(start);
+        if divided_article(&own) {
+            return Part::Opaque;
+        }
         let mut prefix = inherit(own);
         let last = prefix.pop();
         return match (last, rest.is_empty(), bare_article(end)) {
@@ -179,10 +189,7 @@ fn part(text: &str, previous: &[Step]) -> Part {
     if own.is_empty() {
         return Part::Opaque;
     }
-    // A division followed by an article: articles skip divisions in IDs,
-    // so the division cannot be checked by the ID.
-    if own.iter().any(|s| (1..ARTICLE).contains(&s.level)) && own.iter().any(|s| s.level >= ARTICLE)
-    {
+    if divided_article(&own) {
         return Part::Opaque;
     }
     let own = inherit(own);
