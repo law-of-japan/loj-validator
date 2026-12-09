@@ -763,8 +763,10 @@ impl Bundle {
         }
         // Names (and directory prefixes) that differ only by case would overwrite
         // each other on a case-insensitive file system.
+        // Listed links count too, so the tree is refused as it was before
+        // they were listed.
         let mut folded = std::collections::BTreeMap::new();
-        for (name, _, _) in &entries {
+        for name in entries.iter().map(|(n, _, _)| n).chain(links.keys()) {
             remaining()?;
             let mut prefix = String::new();
             for part in name.split('/') {
@@ -1386,6 +1388,7 @@ pub(crate) mod tests {
         for entries in [
             &[("120000", "blob", "..")][..],
             &[("120000", "blob", "a:b")][..],
+            &[("120000", "blob", "A.yaml"), ("100644", "blob", "a.yaml")][..],
         ] {
             let s = Scratch::new();
             let Ok(b) = Bundle::open(&s.bundle(entries)) else {
