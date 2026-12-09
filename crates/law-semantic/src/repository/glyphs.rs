@@ -178,6 +178,10 @@ impl Texts {
     pub(crate) fn contains(&self, id: &str) -> bool {
         self.nodes.contains_key(id)
     }
+    /// Every node ID of the version.
+    pub(crate) fn ids(&self) -> Vec<String> {
+        self.nodes.keys().cloned().collect()
+    }
 }
 
 pub(super) fn compat(c: char) -> bool {

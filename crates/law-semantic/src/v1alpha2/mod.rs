@@ -15,7 +15,7 @@ pub(crate) mod l2;
 mod manifest;
 pub(crate) mod marks;
 mod syntax;
-pub(crate) use syntax::article_scope;
+pub(crate) use syntax::align_scope;
 
 use crate::common::{validator, Check, Diagnostic, Report, ResultValue};
 use serde_json::{json, Map, Value};

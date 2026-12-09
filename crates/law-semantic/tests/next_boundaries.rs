@@ -922,6 +922,35 @@ fn scope_labels_require_more_than_existing_nodes() {
     }
 }
 
+/// TYPE-07 aligns each part of a label with the nodes, so a scope with two
+/// or more nodes is no longer undetermined as a whole (#115).
+#[test]
+fn scope_labels_with_several_nodes_are_aligned_by_part() {
+    let source = "第二條及ヒ第三條, nodes: [\"20990101-act-1/main/article/2:3\"]";
+    let two = ", nodes: [\"20990101-act-1/main/article/1\", \"20990101-act-1/main/article/2:3\"]";
+    for (text, nodes, result) in [
+        ("第五条及び第六条", two, ResultValue::Fail),
+        ("第一条及び第二条から第三条まで", two, ResultValue::Pass),
+        ("第一条及び第二条", two, ResultValue::Incomplete),
+        ("第一条及び成人の日の項", two, ResultValue::Incomplete),
+    ] {
+        let dir = fixture("conformance/v1alpha3/valid/pkg-282/repo");
+        let history = std::fs::read_to_string(dir.0.join("history.yaml")).unwrap();
+        assert!(history.contains(source));
+        dir.write(
+            "history.yaml",
+            history.replace(source, &format!("{text}{nodes}")),
+        );
+        let report = repository(&dir);
+        assert_eq!(
+            report.result(Check::EVIDENCE),
+            Some(result),
+            "{text} {:?}",
+            report.diagnostics
+        );
+    }
+}
+
 /// TYPE-07 aligns scope labels for loj/v1alpha4 versions as for loj/v1alpha3,
 /// and reports with common/v1alpha3, the common version of the combinations
 /// with loj/v1alpha4 (CORE-05 combinations 11 to 13).

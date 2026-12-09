@@ -496,45 +496,40 @@ fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Finding
                         continue;
                     }
                 };
-                let v3 = aligned.is_some();
                 let common = aligned.unwrap_or(crate::common::COMMON);
-                if v3 && nodes.len() > 1 {
+                let nodes: Vec<&str> = nodes.iter().filter_map(Value::as_str).collect();
+                let mut present = true;
+                for n in &nodes {
+                    if !ids.contains(n) {
+                        present = false;
+                        f.error(
+                            EVIDENCE,
+                            "TYPE-07",
+                            common,
+                            format!("scope node {n} is not in revision {id}"),
+                            "history.yaml",
+                            &format!("/revisions/{i}/basis"),
+                        );
+                    }
+                }
+                // The label is aligned with the nodes once they all exist.
+                if aligned.is_none() || !present || nodes.is_empty() {
+                    continue;
+                }
+                let label = it["scope"]["text"].as_str().unwrap_or("");
+                if let Some(class) = crate::v1alpha2::align_scope(label, &nodes, &|| ids.ids()) {
                     f.note(
                         EVIDENCE,
-                        Class::Undetermined,
+                        class,
                         "TYPE-07",
                         common,
-                        "Cannot align the scope label with multiple nodes",
+                        format!(
+                            "scope label {label} could not be matched to {}",
+                            nodes.join(", ")
+                        ),
                         "history.yaml",
                         &format!("/revisions/{i}/basis"),
                     );
-                }
-                for n in nodes {
-                    if let Some(n) = n.as_str() {
-                        if !ids.contains(n) {
-                            f.error(
-                                EVIDENCE,
-                                "TYPE-07",
-                                common,
-                                format!("scope node {n} is not in revision {id}"),
-                                "history.yaml",
-                                &format!("/revisions/{i}/basis"),
-                            );
-                        } else if v3 && nodes.len() == 1 {
-                            let label = it["scope"]["text"].as_str().unwrap_or("");
-                            if let Some(class) = crate::v1alpha2::article_scope(label, n) {
-                                f.note(
-                                    EVIDENCE,
-                                    class,
-                                    "TYPE-07",
-                                    common,
-                                    format!("scope label {label} could not be matched to {n}"),
-                                    "history.yaml",
-                                    &format!("/revisions/{i}/basis"),
-                                );
-                            }
-                        }
-                    }
                 }
             }
         }
