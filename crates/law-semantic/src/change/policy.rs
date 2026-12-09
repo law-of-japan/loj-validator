@@ -167,17 +167,79 @@ fn remove(value: &mut Value, keys: &[&str]) {
     }
 }
 
+/// What a canonical data file below `versions/` is to the change policy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Member {
+    /// A file of a version package: its `law.yaml`, or a document that
+    /// `law.yaml` lists before or after the commit.
+    Package,
+    /// The glyph notes of a version (GLYPH-01).
+    Glyphs,
+    /// Any other canonical data file, including a file in a package directory
+    /// that `law.yaml` does not list (MAN-03: not part of the law's input).
+    Other,
+    /// A file in the directory of a package whose `law.yaml` cannot be read,
+    /// so whether it lists the file is unknown.
+    Unknown,
+}
+
+/// MAN-03 / CHG-02: a version package is its `law.yaml` and the documents
+/// that it lists (spec/v1alpha4/01-overview.md, the same in v1alpha2 and
+/// v1alpha3). A file is a package file if it is so in the state before or
+/// in the state after the commit.
+fn member(before: &Snapshot, after: &Snapshot, path: &str) -> Member {
+    let Some((id, file)) = version_file(path) else {
+        return Member::Other;
+    };
+    if file == "glyphs.yaml" {
+        return Member::Glyphs;
+    }
+    let mut unknown = false;
+    for snapshot in [before, after] {
+        let Some(manifest) = snapshot.packages.get(id) else {
+            continue;
+        };
+        if manifest == path {
+            return Member::Package;
+        }
+        let listing = match snapshot.documents.get(manifest) {
+            Some(law) => law["documents"].as_array(),
+            // An absent law.yaml lists nothing; an unreadable one is unknown.
+            None if !snapshot.files.contains_key(manifest) => continue,
+            None => None,
+        };
+        let Some(listing) = listing else {
+            unknown = true;
+            continue;
+        };
+        if listing.iter().any(|d| d["path"].as_str() == Some(file)) {
+            return Member::Package;
+        }
+    }
+    if unknown {
+        Member::Unknown
+    } else {
+        Member::Other
+    }
+}
+
 /// CHG-02: whether a commit of this kind may change the canonical data file
 /// `path`; `affected` are its declared (or, for `revisionAdd`, added) versions.
-fn may_change(change: &Change<'_>, affected: &BTreeSet<String>, path: &str) -> bool {
-    let version = version_file(path);
-    let package = version.is_some_and(|(_, file)| file != "glyphs.yaml");
+/// A file in a package directory that `law.yaml` does not list is neither a
+/// package file nor glyph notes, so only `metadata` may change it.
+fn may_change(
+    change: &Change<'_>,
+    affected: &BTreeSet<String>,
+    path: &str,
+    member: Member,
+) -> bool {
+    let package = member == Member::Package;
     match change.kind {
         "format" => package,
         "metadata" => !package,
         "correction" | "officialCorrection" | "restoration" | "revisionAdd" | "revisionFix" => {
-            match version {
-                Some((id, _)) => affected.contains(id),
+            match version_file(path) {
+                Some((id, _)) => affected.contains(id) && member != Member::Other,
                 None if path == "history.yaml" => true,
                 None if path == "rebuild.yaml" => {
                     matches!(change.kind, "restoration" | "revisionAdd")
@@ -289,7 +351,25 @@ pub(super) fn check(change: &Change<'_>, before: &Snapshot, after: &Snapshot, f:
             // commit of any kind and do not affect its check.
             continue;
         }
-        if !may_change(change, &affected, path) {
+        let allowed = match member(before, after, path) {
+            Member::Unknown => {
+                let package = may_change(change, &affected, path, Member::Package);
+                let other = may_change(change, &affected, path, Member::Other);
+                (package == other).then_some(package)
+            }
+            member => Some(may_change(change, &affected, path, member)),
+        };
+        if allowed.is_none() {
+            f.note(
+                CH,
+                Class::Undetermined,
+                "CHG-02",
+                change.common(),
+                format!("cannot tell whether {path} is a file of its version package: law.yaml is unreadable"),
+                change.at,
+                "",
+            );
+        } else if allowed == Some(false) {
             change.error(f, "CHG-02", format!("{} cannot change {path}", change.kind));
         }
         // A mode-only change keeps the bytes, so there is nothing new to inspect.
@@ -868,9 +948,14 @@ impl Change<'_> {
                 }
                 (Err(e), _) | (_, Some(Err(e))) => {
                     let prefix = format!("versions/{id}/");
+                    // A file that law.yaml does not list is not a file of the
+                    // version (MAN-03); a format commit changing it fails CHG-02.
                     let changed = before.files.keys().chain(after.files.keys()).any(|path| {
                         path.starts_with(&prefix)
-                            && !path.ends_with("/glyphs.yaml")
+                            && matches!(
+                                member(before, after, path),
+                                Member::Package | Member::Unknown
+                            )
                             && before.files.get(path) != after.files.get(path)
                     });
                     if kind == "format" && changed && !self.reviewed {
