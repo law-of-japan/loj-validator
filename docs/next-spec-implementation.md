@@ -292,11 +292,16 @@ subitems (イ, （１）, by depth below the item). A part starting at the artic
 or above is matched from the scope; one starting below it (第二項) may sit
 under any parent. 第N条からM条まで and 乃至 name every article of the version
 in that range, or the deleted range N:M; a two-article 及び label names its
-deleted range when a node is that range. Each numbered part needs a node and
+deleted range when a node is that range. 別表第N (or 別表 alone) names the
+appended material whose declared title (its `display`) starts with that
+number, read with the same glyph and number normalization, as its ID carries
+the manifest key; a part of it named by content (別表第一の表, a row) is
+undetermined, and so is a label that a title with an unreadable number might
+match. Each numbered part needs a node and
 each node needs a part, or the scope fails. A single article inside a deleted
 range node, a part that goes on by content after its number (第二条成人の日の項;
 its node must still be below 第二条), a division with an article, ranges of
-other units, captions, appendices (別表), the supplements of amending laws and
+other units, captions, other appended materials (様式), the supplements of amending laws and
 content descriptions are undetermined; a part named by content may name any
 node. Each supplied ID is checked for existence first, and the label is
 aligned only when all exist. Scope node diagnostics use

@@ -951,6 +951,63 @@ fn scope_labels_with_several_nodes_are_aligned_by_part() {
     }
 }
 
+/// TYPE-07 finds an appendix named by number through its declared title,
+/// as its node ID carries the manifest key (#120).
+#[test]
+fn scope_labels_find_appendices_by_their_title() {
+    let source = "第二條及ヒ第三條, nodes: [\"20990101-act-1/main/article/2:3\"]";
+    let table = ", nodes: [\"20990101-act-1/appendix/t1\"]";
+    for (text, result) in [
+        ("別表第一", ResultValue::Pass),
+        ("別表第二", ResultValue::Fail),
+        ("別表第一の表", ResultValue::Incomplete),
+    ] {
+        let dir = fixture("conformance/v1alpha3/valid/pkg-282/repo");
+        let history = std::fs::read_to_string(dir.0.join("history.yaml")).unwrap();
+        dir.write(
+            "history.yaml",
+            history.replace(source, &format!("{text}{table}")),
+        );
+        let manifest = "versions/d5g8j3m6/law.yaml";
+        let law = std::fs::read_to_string(dir.0.join(manifest)).unwrap();
+        let law = law.replace(
+            "\"parent\": \"main\"
+    }
+  ]",
+            "\"parent\": \"main\"
+    },
+    {
+      \"path\": \"table.md\",
+      \"parent\": \"appendix/t1\"
+    }
+  ],
+  \"appendices\": [{\"key\": \"t1\", \"title\": \"別表第一（第一条関係）\"}]",
+        );
+        assert!(law.contains("appendices"), "{law}");
+        dir.write(manifest, law);
+        dir.write(
+            "versions/d5g8j3m6/table.md",
+            "# 別表第一（第一条関係）
+
+雲の種類
+",
+        );
+        let report = repository(&dir);
+        assert_eq!(
+            report.result(Check::L1),
+            Some(ResultValue::Pass),
+            "{:?}",
+            report.diagnostics
+        );
+        assert_eq!(
+            report.result(Check::EVIDENCE),
+            Some(result),
+            "{text} {:?}",
+            report.diagnostics
+        );
+    }
+}
+
 /// TYPE-07 aligns scope labels for loj/v1alpha4 versions as for loj/v1alpha3,
 /// and reports with common/v1alpha3, the common version of the combinations
 /// with loj/v1alpha4 (CORE-05 combinations 11 to 13).

@@ -28,7 +28,22 @@ const IDS: &[&str] = &[
     "law/supplement/amend-1",
     "law/supplement/amend-1/paragraph/1",
     "law/supplement/amend-1/paragraph/2",
+    "law/appendix/table-1",
+    "law/appendix/table-1/table/1",
+    "law/appendix/table-1/table/1/row/b6gr",
+    "law/appendix/table-2",
+    "law/appendix/form",
 ];
+
+/// The `display` of the appended materials: their declared titles.
+fn display(id: &str) -> &'static str {
+    match id {
+        "law/appendix/table-1" => "別表第一（第三条関係）",
+        "law/appendix/table-2" => "別表第二",
+        "law/appendix/form" => "様式第一",
+        _ => "",
+    }
+}
 
 fn check(label: &str, nodes: &[&str]) -> Option<Class> {
     let nodes: Vec<String> = nodes.iter().map(|n| format!("law/main/{n}")).collect();
@@ -40,7 +55,9 @@ fn check_ids(label: &str, nodes: &[&str]) -> Option<Class> {
         assert!(IDS.contains(n), "{n} is not a node of the fixture");
     }
     align(label, nodes, &|| {
-        IDS.iter().map(|s| (*s).to_owned()).collect()
+        IDS.iter()
+            .map(|s| ((*s).to_owned(), display(s).to_owned()))
+            .collect()
     })
 }
 
@@ -241,8 +258,7 @@ fn numbered_prefix_then_content() {
     assert_eq!(check("第四条成人の日の項", &[paragraph]), Some(Error));
     // A caption is not checked by number.
     assert_eq!(check("第三条（定義）", &["article/3"]), Some(Undetermined));
-    // Appendices are named by content here.
-    assert_eq!(check("別表第一", &["article/1"]), Some(Undetermined));
+    assert_eq!(check("別表第一", &["article/1"]), Some(Error));
 }
 
 #[test]
@@ -268,4 +284,64 @@ fn untrusted_labels_do_not_panic() {
     ] {
         let _ = check(label, &["article/1"]);
     }
+}
+
+/// #120: an appendix is found by the number in its title, as its ID
+/// carries the manifest key.
+#[test]
+fn appendices_by_the_number_in_their_title() {
+    let table1 = "law/appendix/table-1";
+    let table2 = "law/appendix/table-2";
+    assert_eq!(check_ids("別表第一", &[table1]), None);
+    assert_eq!(check_ids("別表第１", &[table1]), None);
+    assert_eq!(check_ids("別表第二", &[table2]), None);
+    assert_eq!(check_ids("別表第一", &[table2]), Some(Error));
+    assert_eq!(check_ids("別表第三", &[table1]), Some(Error));
+    assert_eq!(check_ids("別表第一及び別表第二", &[table1, table2]), None);
+    assert_eq!(check_ids("別表第一及び別表第二", &[table1]), Some(Error));
+    assert_eq!(
+        check_ids("第三条及び別表第一", &["law/main/article/3", table1]),
+        None
+    );
+    // A table or row inside it is named by content.
+    let row = "law/appendix/table-1/table/1/row/b6gr";
+    assert_eq!(check_ids("別表第一の表", &[row]), Some(Undetermined));
+    assert_eq!(
+        check_ids("別表第一成人の日の項", &[row]),
+        Some(Undetermined)
+    );
+    assert_eq!(check_ids("別表第二成人の日の項", &[row]), Some(Error));
+    // The whole appendix is not one of its rows.
+    assert_eq!(check_ids("別表第一", &[row]), Some(Error));
+    // Other appended materials are named by content.
+    assert_eq!(
+        check_ids("様式第一", &["law/appendix/form"]),
+        Some(Undetermined)
+    );
+    // 別表 alone names an appendix titled 別表 alone.
+    assert_eq!(check_ids("別表", &[table1]), Some(Error));
+}
+
+/// A title whose number cannot be read may be the one named, so the label
+/// is undetermined rather than failed.
+#[test]
+fn unreadable_appendix_titles_leave_the_label_undetermined() {
+    let nodes = || {
+        vec![
+            ("law/appendix/a".to_owned(), "別表第一2".to_owned()),
+            ("law/appendix/b".to_owned(), "別表第二".to_owned()),
+        ]
+    };
+    assert_eq!(
+        align("別表第三", &["law/appendix/a"], &nodes),
+        Some(Undetermined)
+    );
+    // Known to be another appendix.
+    assert_eq!(align("別表第三", &["law/appendix/b"], &nodes), Some(Error));
+    assert_eq!(align("別表第二", &["law/appendix/b"], &nodes), None);
+    // An unreadable label is undetermined too.
+    assert_eq!(
+        align("別表第", &["law/appendix/b"], &nodes),
+        Some(Undetermined)
+    );
 }
