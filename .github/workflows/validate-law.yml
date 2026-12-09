@@ -38,21 +38,21 @@ jobs:
           [[ -z "$CHANGE_BASE" || "$CHANGE_BASE" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::change-base must be empty or a full 40-character commit SHA"; exit 2; }
           [[ -z "$LEGACY_BOUNDARY" || "$LEGACY_BOUNDARY" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::legacy-boundary must be empty or a full 40-character commit SHA"; exit 2; }
       - name: Check out law data
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           path: law
           fetch-depth: 0
           persist-credentials: false
       - name: Check out pinned validator
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7.0.1
         with:
           repository: law-of-japan/loj-validator
           ref: ${{ inputs.validator-ref }}
           path: validator
           persist-credentials: false
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        uses: dtolnay/rust-toolchain@master
         with:
           toolchain: '1.88.0'
       - name: Build pinned validator
@@ -66,7 +66,7 @@ jobs:
           python3 validator/scripts/validate_law.py --repository law --validator validator --output reports --change-base "$CHANGE_BASE" --legacy-boundary "$LEGACY_BOUNDARY"
       - name: Upload reports
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ inputs.artifact-name }}
           path: reports/
