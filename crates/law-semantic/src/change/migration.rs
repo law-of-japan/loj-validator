@@ -1,0 +1,370 @@
+//! CHG-02 `migration` (common/v1alpha3): one commit moves every version
+//! package to one specification version along the AST mapping table of the
+//! target version (spec/v1alpha4/06-semantic-model.md「旧版からのASTの対応表」),
+//! and changes no other canonical data file, except the `schemaVersion` of
+//! the rebuild report that the target combination requires.
+use super::{Change, Findings, Snapshot, CH};
+use crate::common::Class;
+use serde_json::Value;
+use std::collections::BTreeSet;
+
+/// The rule version of the migration requirements.
+pub(super) const COMMON: &str = "common/v1alpha3";
+const REBUILD_V1: &str = "loj-rebuild/v1alpha1";
+const REBUILD_V2: &str = "loj-rebuild/v1alpha2";
+
+/// The rows of the mapping table: (from, to, whether the source must hold
+/// no `lojref:`/`lojxref:` link). Every other pair, the reverse ones and
+/// those that keep the version included, has no mapping.
+const TABLE: [(&str, &str, bool); 2] = [
+    ("loj/v1alpha2", "loj/v1alpha4", true),
+    ("loj/v1alpha3", "loj/v1alpha4", false),
+];
+
+fn mapping(from: &str, to: &str) -> Option<bool> {
+    TABLE
+        .iter()
+        .find(|(f, t, _)| *f == from && *t == to)
+        .map(|(_, _, links)| *links)
+}
+
+/// The version package, and the revision, a file under `versions/` is part of
+/// (`None` for a glyph-notes file, which is not part of a package).
+fn package_of(path: &str) -> Option<&str> {
+    let (id, file) = path.strip_prefix("versions/")?.split_once('/')?;
+    (file != "glyphs.yaml").then_some(id)
+}
+
+/// The `schemaVersion` of a YAML document of the snapshot, if it is a string.
+fn version<'a>(snapshot: &'a Snapshot, path: &str) -> Option<&'a str> {
+    snapshot.documents.get(path)?["schemaVersion"].as_str()
+}
+
+/// The document without its top-level `schemaVersion`.
+fn without_version(doc: &Value) -> Value {
+    let mut doc = doc.clone();
+    if let Some(object) = doc.as_object_mut() {
+        object.remove("schemaVersion");
+    }
+    doc
+}
+
+impl Change<'_> {
+    pub(super) fn migration(&self, before: &Snapshot, after: &Snapshot, f: &mut Findings) {
+        let commit = self.commit;
+        // The package of each revision with text: its law.yaml, before and after.
+        let ids: BTreeSet<&String> = before
+            .packages
+            .keys()
+            .chain(after.packages.keys())
+            .collect();
+        let mut sources = BTreeSet::new();
+        let mut targets = BTreeSet::new();
+        let mut pairs = Vec::new();
+        for id in &ids {
+            let (old, new) = (before.packages.get(*id), after.packages.get(*id));
+            let present =
+                |s: &Snapshot, p: Option<&String>| p.is_some_and(|p| s.files.contains_key(p));
+            match (present(before, old), present(after, new)) {
+                (true, true) => {}
+                (false, false) => continue,
+                (false, true) => {
+                    self.error(
+                        f,
+                        "CHG-02",
+                        format!("{commit}: migration adds version package {id}"),
+                    );
+                    continue;
+                }
+                (true, false) => {
+                    self.error(
+                        f,
+                        "CHG-02",
+                        format!("{commit}: migration removes version package {id}"),
+                    );
+                    continue;
+                }
+            }
+            let (Some(old), Some(new)) = (old, new) else {
+                continue;
+            };
+            // A manifest whose version cannot be read has no AST either: the
+            // package cannot be compared (CHG-04), and is never taken as kept.
+            let (Some(from), Some(to)) = (version(before, old), version(after, new)) else {
+                f.incomplete.insert(CH);
+                f.note(
+                    CH,
+                    Class::Undetermined,
+                    "CHG-04",
+                    self.common(),
+                    format!("{commit}: revision {id} not compared: no readable schemaVersion"),
+                    self.at,
+                    "",
+                );
+                continue;
+            };
+            sources.insert(from);
+            targets.insert(to);
+            pairs.push((id.as_str(), from, to));
+        }
+        if sources.len() > 1 {
+            self.error(
+                f,
+                "CHG-02",
+                format!(
+                    "{commit}: migration moves packages of more than one version ({})",
+                    join(&sources)
+                ),
+            );
+        }
+        if targets.len() > 1 {
+            self.error(
+                f,
+                "CHG-02",
+                format!(
+                    "{commit}: migration moves packages to more than one version ({})",
+                    join(&targets)
+                ),
+            );
+        }
+        let unmapped: BTreeSet<(&str, &str)> = pairs
+            .iter()
+            .filter(|(_, from, to)| mapping(from, to).is_none())
+            .map(|(_, from, to)| (*from, *to))
+            .collect();
+        for (from, to) in &unmapped {
+            self.error(
+                f,
+                "CHG-02",
+                format!("{commit}: no AST mapping table from {from} to {to}"),
+            );
+        }
+        for (id, from, to) in &pairs {
+            self.migrated_ast(before, after, id, from, to, f);
+        }
+        self.migration_scope(before, after, &ids, f);
+        self.migration_combination(after, f);
+    }
+
+    /// The mapped AST of one package is the AST after the commit. Without an
+    /// AST on either side, the package is not compared (CHG-04).
+    fn migrated_ast(
+        &self,
+        before: &Snapshot,
+        after: &Snapshot,
+        id: &str,
+        from: &str,
+        to: &str,
+        f: &mut Findings,
+    ) {
+        let commit = self.commit;
+        let Some(no_links) = mapping(from, to) else {
+            return; // reported once per pair
+        };
+        // The precondition reads the package before the move only, so it is
+        // checked whenever that package passes L1, whatever the other side.
+        if no_links && matches!(before.asts.get(id), Some(Ok(_))) {
+            match before.reference_links(id) {
+                Ok(false) => {}
+                Ok(true) => {
+                    self.error(
+                        f,
+                        "CHG-02",
+                        format!("{commit}: revision {id} has a lojref: or lojxref: link, which the {from} mapping does not allow"),
+                    );
+                    return;
+                }
+                Err(e) => {
+                    f.incomplete.insert(CH);
+                    f.note(
+                        CH,
+                        Class::Undetermined,
+                        "CHG-02",
+                        self.common(),
+                        format!("{commit}: links of revision {id} not checked: {e}"),
+                        self.at,
+                        "",
+                    );
+                    return;
+                }
+            }
+        }
+        let (old, new) = match (before.asts.get(id), after.asts.get(id)) {
+            (Some(Ok(old)), Some(Ok(new))) => (old, new),
+            (old, new) => {
+                let why = [old, new]
+                    .into_iter()
+                    .find_map(|ast| match ast {
+                        Some(Err(e)) => Some(e.as_str()),
+                        _ => None,
+                    })
+                    .unwrap_or("no AST");
+                f.incomplete.insert(CH);
+                f.note(
+                    CH,
+                    Class::Undetermined,
+                    "CHG-04",
+                    self.common(),
+                    format!("{commit}: revision {id} not compared: {why}"),
+                    self.at,
+                    "",
+                );
+                return;
+            }
+        };
+        let mut mapped = old.clone();
+        mapped["schemaVersion"] = Value::String(to.to_owned());
+        if &mapped != new {
+            self.error(
+                f,
+                "CHG-02",
+                format!(
+                    "{commit}: the AST of revision {id} after the migration is not the mapped AST"
+                ),
+            );
+        }
+    }
+
+    /// The files a migration may change: the files of the version packages
+    /// (compared through their ASTs), and the top-level `schemaVersion` of
+    /// the rebuild report (v1alpha1 to v1alpha2). The glyph notes keep every
+    /// value: no glyph-notes version declares that its values keep their
+    /// meaning under an earlier version. The history manifest and every other
+    /// canonical data file are outside the migration.
+    fn migration_scope(
+        &self,
+        before: &Snapshot,
+        after: &Snapshot,
+        packages: &BTreeSet<&String>,
+        f: &mut Findings,
+    ) {
+        let commit = self.commit;
+        let paths: BTreeSet<&String> = before
+            .files
+            .keys()
+            .chain(after.files.keys())
+            .filter(|p| super::policy::canonical(p) && before.files.get(*p) != after.files.get(*p))
+            .collect();
+        for path in paths {
+            if package_of(path).is_some_and(|id| packages.iter().any(|p| p.as_str() == id)) {
+                continue; // compared through the ASTs (and added/removed packages above)
+            }
+            let rebuild = path == crate::rebuild::FILE;
+            let glyphs = path.starts_with("versions/") && path.ends_with("/glyphs.yaml");
+            if !rebuild && !glyphs {
+                self.error(
+                    f,
+                    "CHG-02",
+                    format!("{commit}: migration cannot change {path}"),
+                );
+                continue;
+            }
+            let (Some(old), Some(new)) = (before.documents.get(path), after.documents.get(path))
+            else {
+                if before.files.contains_key(path) && after.files.contains_key(path) {
+                    f.incomplete.insert(CH);
+                    f.note(
+                        CH,
+                        Class::Undetermined,
+                        "CHG-02",
+                        self.common(),
+                        format!("cannot inspect changed YAML {path}"),
+                        self.at,
+                        "",
+                    );
+                } else {
+                    let what = if after.files.contains_key(path) {
+                        "adds"
+                    } else {
+                        "removes"
+                    };
+                    self.error(f, "CHG-02", format!("{commit}: migration {what} {path}"));
+                }
+                continue;
+            };
+            if without_version(old) != without_version(new) {
+                self.error(
+                    f,
+                    "CHG-02",
+                    format!(
+                        "{commit}: migration changes values of {path} other than schemaVersion"
+                    ),
+                );
+            }
+            let (from, to) = (&old["schemaVersion"], &new["schemaVersion"]);
+            let permitted = from == to || (rebuild && from == REBUILD_V1 && to == REBUILD_V2);
+            if !permitted {
+                self.error(
+                    f,
+                    "CHG-02",
+                    format!("{commit}: migration cannot change the schemaVersion of {path} from {from} to {to}"),
+                );
+            }
+        }
+    }
+
+    /// CORE-05: the files after the migration are of one combination of the
+    /// table. An intermediate commit that fits none is a violation even when a
+    /// later commit completes the move.
+    fn migration_combination(&self, after: &Snapshot, f: &mut Findings) {
+        let Some(history) = &after.history else {
+            return;
+        };
+        match crate::repository::versions(&after.directory, history) {
+            Ok(versions) => {
+                if let Some(why) = versions.misfit() {
+                    self.error(
+                        f,
+                        "CHG-02",
+                        format!("{}: after the migration, {why}", self.commit),
+                    );
+                }
+            }
+            Err(why) => {
+                f.incomplete.insert(CH);
+                f.note(
+                    CH,
+                    Class::Undetermined,
+                    "CHG-02",
+                    self.common(),
+                    format!("{}: {why}", self.commit),
+                    self.at,
+                    "",
+                );
+            }
+        }
+    }
+}
+
+fn join(versions: &BTreeSet<&str>) -> String {
+    versions.iter().copied().collect::<Vec<_>>().join(", ")
+}
+
+impl Snapshot {
+    /// Whether a Markdown document of the package of revision `id` holds a
+    /// `lojref:` or `lojxref:` link. The documents are those of its
+    /// `law.yaml`, resolved as the package check resolves them; it is asked
+    /// only of a package whose AST was built, so each can be read.
+    fn reference_links(&self, id: &str) -> Result<bool, String> {
+        let manifest = self.directory.join(format!("versions/{id}/law.yaml"));
+        let law = self
+            .documents
+            .get(&format!("versions/{id}/law.yaml"))
+            .ok_or("law.yaml is not readable")?;
+        let mut paths = crate::common::documents::DocumentPaths::new(&manifest)
+            .map_err(|e| format!("package paths cannot be resolved: {e}"))?;
+        for document in crate::repository::history::list(&law["documents"]) {
+            let name = document["path"].as_str().ok_or("document without a path")?;
+            let path = paths.resolve(name).map_err(|e| e.message)?;
+            let bytes = std::fs::read(&path).map_err(|e| format!("{name}: {e}"))?;
+            let text = crate::common::strict_text(bytes).map_err(|e| format!("{name}: {e}"))?;
+            if crate::v1alpha2::marks::has_reference_link(&text) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+}
+
+#[cfg(test)]
+mod tests;

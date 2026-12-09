@@ -228,7 +228,7 @@ loj-validator check BUNDLE --registry DIR --reference REF
 ```
 
 Package reports for `loj/v1alpha3` use `schemas/common/v1alpha2/report.schema.json`
-(CORE-05 rows 3, 5 and 6). Rows 1, 2 and 4 retain `common/v1alpha1`.
+(CORE-05 rows 3, 5, 6 and 8–10). Rows 1, 2, 4 and 7 retain `common/v1alpha1`.
 `law.yaml` and directories now default to the next specification; v1alpha1 is selected
 with `--profile v1alpha1`. Exit codes: 0 pass, 1 fail, 2 usage/tool error, 3 incomplete
 or nothing passed.
@@ -253,7 +253,7 @@ or nothing passed.
 | loj/v1alpha2 | 232 | 232 | 1 (pkg-026, L2) |
 | loj/v1alpha3 | 284 | 284 | 0 |
 | loj/v1alpha4 | 14 | 14 | 0 |
-| common/v1alpha3 (records) | 13 | 13 | 0 |
+| common/v1alpha3 | 20 | 20 | 0 |
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
 | loj-glyphs/v1alpha1 | 34 | 34 | 0 |
@@ -263,6 +263,7 @@ or nothing passed.
 | loj-registry/v1alpha1 | 16 | 16 | 0 |
 | loj-registry/v1alpha2 | 30 | 30 | 0 |
 | loj-rebuild/v1alpha1 | 7 | 7 | 0 |
+| loj-rebuild/v1alpha2 | 8 | 8 | 0 |
 
 `loj/v1alpha3` shares the `loj/v1alpha2` pipeline. The manifest's `schemaVersion`
 selects the schemas and is carried by every diagnostic and the AST. One difference
@@ -325,12 +326,16 @@ version, regenerate it from that version's Unihan archive and update the recorde
 
 ### Version combinations (CORE-05)
 
-`common/combination.rs` supports rows 1–6, 11 and 13 of the table in `spec/README.md`. A check
+`common/combination.rs` supports rows 1–13 of the table in `spec/README.md`. A check
 is run only when the versions of the files it reads fit one row; otherwise it is
 unprocessable (VAL-04): `incomplete`, with one `CORE-05` diagnostic of class
 `undetermined` (rule of `common/v1alpha1`), and no other finding of that check. A
-kind with no file fits any row, and a `loj-rebuild` version fits only rows 1, 2 and 4
-(rows 3, 5 and 6 have none). Files that cannot be read or declare an unknown version
+kind with no file fits any row. `loj-rebuild/v1alpha1` fits only rows 1, 2, 4 and 7
+(`loj/v1alpha2`), `loj-rebuild/v1alpha2` only rows 8–10 (`loj/v1alpha3`) and 12
+(`loj/v1alpha4`); rows 3, 5, 6, 11 and 13 have none. For a `loj-rebuild/v1alpha2`
+report, the rebuild check states the reason with an error-class `REBR-01`
+diagnostic of that version (coded `/unprocessable`, so still `incomplete`)
+instead of `CORE-05`, as its REBR-01 requires. Files that cannot be read or declare an unknown version
 are left out; their own checks report them as unprocessable.
 
 - A law repository's versions are those of `history.yaml`, every version package
@@ -353,7 +358,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 830 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 845 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are
@@ -401,7 +406,22 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   or `LoJ-Revisions` trailers are rejected without comparison, for every kind.
   CHG-04 reports each uncomparable AST, even when a format violation also exists.
   A review trailer removes only the automatic-format violation, not incompleteness.
-  No normative migration mapping exists for this specification pair.
+  `migration` (`change/migration.rs`) follows common/v1alpha3, and its
+  diagnostics carry that version; the other kinds keep common/v1alpha1. The
+  mapping table is that of loj/v1alpha4: from loj/v1alpha2 (no link whose
+  destination starts with `lojref:`/`lojxref:` in any ASCII case, found with
+  CommonMark so code spans, images and unused definitions do not count) or
+  loj/v1alpha3, replacing the top-level AST `schemaVersion` only. Each
+  package must exist before and after, all must come from one version and go
+  to one version along a table row, and the mapped AST must equal the new AST.
+  The precondition is checked whenever the old package passes L1; when either
+  AST cannot be built, the package is CHG-04 undetermined. `rebuild.yaml` and
+  every `glyphs.yaml` keep their presence and every YAML value except the
+  top-level `schemaVersion`; only the rebuild report may change it, from
+  v1alpha1 to v1alpha2 (no glyph-notes version declares that its values keep
+  their meaning). Any other canonical data file, `history.yaml` included, may
+  not change. The versions after the commit must fit a row, so an
+  intermediate commit that moves only the report fails.
   The law layout checks `history.yaml`, `rebuild.yaml` and `versions/**`.
   The registry layout checks `space.yaml` and `records/**` (CHG-01); other files may change under any kind
   and are not checked. `auxiliary` requires every canonical data file to keep its

@@ -13,7 +13,7 @@ mod directives;
 mod kind;
 pub(crate) mod l2;
 mod manifest;
-mod marks;
+pub(crate) mod marks;
 mod syntax;
 pub(crate) use syntax::article_scope;
 

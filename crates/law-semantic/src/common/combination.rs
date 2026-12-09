@@ -19,7 +19,7 @@ struct Combination {
     registry: &'static str,
 }
 
-const TABLE: [Combination; 8] = [
+const TABLE: [Combination; 13] = [
     row(
         1,
         "loj/v1alpha2",
@@ -63,10 +63,45 @@ const TABLE: [Combination; 8] = [
         "loj-registry/v1alpha2",
     ),
     row(
+        7,
+        "loj/v1alpha2",
+        "loj-glyphs/v1alpha2",
+        Some(REBUILD),
+        "loj-registry/v1alpha2",
+    ),
+    row(
+        8,
+        "loj/v1alpha3",
+        "loj-glyphs/v1alpha1",
+        Some(REBUILD_V2),
+        "loj-registry/v1alpha1",
+    ),
+    row(
+        9,
+        "loj/v1alpha3",
+        "loj-glyphs/v1alpha2",
+        Some(REBUILD_V2),
+        "loj-registry/v1alpha1",
+    ),
+    row(
+        10,
+        "loj/v1alpha3",
+        "loj-glyphs/v1alpha2",
+        Some(REBUILD_V2),
+        "loj-registry/v1alpha2",
+    ),
+    row(
         11,
         "loj/v1alpha4",
         "loj-glyphs/v1alpha2",
         None,
+        "loj-registry/v1alpha2",
+    ),
+    row(
+        12,
+        "loj/v1alpha4",
+        "loj-glyphs/v1alpha2",
+        Some(REBUILD_V2),
         "loj-registry/v1alpha2",
     ),
     Combination {
@@ -79,7 +114,8 @@ const TABLE: [Combination; 8] = [
     },
 ];
 const HISTORY: &str = "loj-history/v1alpha1";
-const REBUILD: &str = "loj-rebuild/v1alpha1";
+const REBUILD: &str = crate::rebuild::REBUILD;
+const REBUILD_V2: &str = crate::rebuild::REBUILD_V2;
 
 const fn row(
     number: u8,
@@ -168,20 +204,30 @@ mod tests {
         rebuild: bool,
         registry: &[&'static str],
     ) -> Versions {
+        with_rebuild(
+            loj,
+            glyphs,
+            if rebuild { &[REBUILD] } else { &[] },
+            registry,
+        )
+    }
+    fn with_rebuild(
+        loj: &[&'static str],
+        glyphs: &[&'static str],
+        rebuild: &[&'static str],
+        registry: &[&'static str],
+    ) -> Versions {
         Versions {
             loj: loj.iter().copied().collect(),
             history: [HISTORY].into(),
             glyphs: glyphs.iter().copied().collect(),
-            rebuild: if rebuild {
-                [REBUILD].into()
-            } else {
-                BTreeSet::new()
-            },
+            rebuild: rebuild.iter().copied().collect(),
             registry: registry.iter().copied().collect(),
         }
     }
     const L2: &str = "loj/v1alpha2";
     const L3: &str = "loj/v1alpha3";
+    const L4: &str = "loj/v1alpha4";
     const G1: &str = "loj-glyphs/v1alpha1";
     const G2: &str = "loj-glyphs/v1alpha2";
     const R1: &str = "loj-registry/v1alpha1";
@@ -196,8 +242,16 @@ mod tests {
             (4, versions(&[L2], &[G2], true, &[R1])),
             (5, versions(&[L3], &[G2], false, &[R1])),
             (6, versions(&[L3], &[G2], false, &[R2])),
+            (7, versions(&[L2], &[G2], true, &[R2])),
+            (8, with_rebuild(&[L3], &[G1], &[REBUILD_V2], &[R1])),
+            (9, with_rebuild(&[L3], &[G2], &[REBUILD_V2], &[R1])),
+            (10, with_rebuild(&[L3], &[G2], &[REBUILD_V2], &[R2])),
+            (11, versions(&[L4], &[G2], false, &[R2])),
+            (12, with_rebuild(&[L4], &[G2], &[REBUILD_V2], &[R2])),
         ] {
-            assert_eq!(v.fitting(), [expected], "{v:?}");
+            // Without a rebuild report, a row also fits the row that differs
+            // from it only by the report (3 and 8, 5 and 9, 6 and 10, 11 and 12).
+            assert!(v.fitting().contains(&expected), "{v:?}");
             assert!(v.misfit().is_none());
         }
     }
@@ -206,12 +260,19 @@ mod tests {
     fn absent_kinds_fit_every_row_that_matches_the_others() {
         assert_eq!(
             versions(&[], &[], false, &[]).fitting(),
-            [1, 2, 3, 4, 5, 6, 11]
+            [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
         );
-        assert_eq!(versions(&[L3], &[], false, &[]).fitting(), [3, 5, 6]);
-        // Without rebuild.yaml, a v1alpha2 repository fits 1, 2 and 4 as well.
-        assert_eq!(versions(&[L2], &[], false, &[]).fitting(), [1, 2, 4]);
-        assert_eq!(versions(&[], &[G2], false, &[R2]).fitting(), [6, 11]);
+        assert_eq!(
+            versions(&[L3], &[], false, &[]).fitting(),
+            [3, 5, 6, 8, 9, 10]
+        );
+        // Without rebuild.yaml, a v1alpha2 repository fits 1, 2, 4 and 7 as well.
+        assert_eq!(versions(&[L2], &[], false, &[]).fitting(), [1, 2, 4, 7]);
+        assert_eq!(
+            versions(&[], &[G2], false, &[R2]).fitting(),
+            [6, 7, 10, 11, 12]
+        );
+        assert_eq!(with_rebuild(&[L4], &[], &[REBUILD_V2], &[]).fitting(), [12]);
     }
 
     #[test]
@@ -225,8 +286,14 @@ mod tests {
             versions(&[L2], &[G1, G2], false, &[]),
             versions(&[L2], &[], false, &[R1, R2]),
             // Pairs no row holds.
-            versions(&[L2], &[G2], false, &[R2]),
             versions(&[L3], &[G1], false, &[R2]),
+            versions(&[L4], &[G1], false, &[]),
+            with_rebuild(&[L3], &[G1], &[REBUILD_V2], &[R2]),
+            // A rebuild report v1alpha2 goes with loj/v1alpha3 or v1alpha4
+            // only, and v1alpha1 with loj/v1alpha2 only (REB-01).
+            with_rebuild(&[L2], &[], &[REBUILD_V2], &[]),
+            versions(&[L4], &[], true, &[]),
+            with_rebuild(&[L3], &[], &[REBUILD, REBUILD_V2], &[]),
         ] {
             let why = v.misfit().unwrap_or_else(|| panic!("{v:?} fits"));
             assert!(why.contains("CORE-05"), "{why}");

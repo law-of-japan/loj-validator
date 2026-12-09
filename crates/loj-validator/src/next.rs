@@ -29,6 +29,8 @@ pub const USAGE: &str =
   no default is inferred from space.yaml. --record ID selects a repository/records report.
   --ast is package-only; --registration-space requires a registry input.
   Checks: L0, L1, L2 (loj/v1alpha3 or loj/v1alpha4 package), L3[/category], L4[/category], registry, rebuild, change, reference.
+  rebuild reads loj-rebuild/v1alpha1 and loj-rebuild/v1alpha2. A migration commit is
+  checked by common/v1alpha3 (loj/v1alpha2 or loj/v1alpha3 packages to loj/v1alpha4).
   Select --check L4/clauseReference explicitly for loj/v1alpha4 (clauseReferences).
   Select --check L3/sourceMatch for collation.yaml and artifacts/<sha256>.bin.
   --artifact-base HTTPS_URL enables fetching missing artifacts with curl (default offline).

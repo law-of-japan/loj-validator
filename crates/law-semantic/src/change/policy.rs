@@ -69,7 +69,7 @@ fn version_file(path: &str) -> Option<(&str, &str)> {
 /// The change-check loader filters snapshots to the selected layout before
 /// applying this policy. Fixed-reference resolution uses an unfiltered snapshot
 /// and never applies change policy.
-fn canonical(path: &str) -> bool {
+pub(super) fn canonical(path: &str) -> bool {
     use crate::checks::RepositoryKind;
     RepositoryKind::Law.canonical(path) || RepositoryKind::Registry.canonical(path)
 }
@@ -148,7 +148,7 @@ pub(super) fn processable(change: &Change<'_>, snapshot: &Snapshot, f: &mut Find
                 CH,
                 Class::Undetermined,
                 "CHG-02",
-                COMMON,
+                change.common(),
                 format!("cannot compare ambiguous or malformed {field} IDs"),
                 change.at,
                 "",
@@ -721,8 +721,19 @@ pub(super) fn declared_change(
 }
 
 impl Change<'_> {
-    fn error(&self, f: &mut Findings, rule: &str, message: String) {
-        f.error(CH, rule, COMMON, message, self.at, "");
+    /// The rule version of the change requirements this commit is checked
+    /// by: `migration` is defined by common/v1alpha3 (the loj/v1alpha4 AST
+    /// mapping table); every other kind keeps common/v1alpha1.
+    pub(super) fn common(&self) -> &'static str {
+        if self.kind == "migration" {
+            super::migration::COMMON
+        } else {
+            COMMON
+        }
+    }
+
+    pub(super) fn error(&self, f: &mut Findings, rule: &str, message: String) {
+        f.error(CH, rule, self.common(), message, self.at, "");
     }
 
     /// Check modes even if a manifest is unusable. Only auxiliary changes can
@@ -751,7 +762,7 @@ impl Change<'_> {
                             CH,
                             Class::Undetermined,
                             "CHG-02",
-                            COMMON,
+                            self.common(),
                             format!("{commit}: tree refused: {error}"),
                             self.at,
                             "",
@@ -770,11 +781,9 @@ impl Change<'_> {
     pub(super) fn compare(&self, before: &Snapshot, after: &Snapshot, f: &mut Findings) {
         let (commit, kind) = (self.commit, self.kind);
         if kind == "migration" {
-            self.error(
-                f,
-                "CHG-02",
-                "this specification provides no normative AST migration mapping".into(),
-            );
+            if processable(self, before, f) && processable(self, after, f) {
+                self.migration(before, after, f);
+            }
             return;
         }
         if kind == "auxiliary" {
@@ -872,7 +881,7 @@ impl Change<'_> {
                         CH,
                         Class::Undetermined,
                         "CHG-04",
-                        COMMON,
+                        self.common(),
                         format!("{commit}: revision {id} not compared: {e}"),
                         self.at,
                         "",
