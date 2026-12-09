@@ -672,3 +672,52 @@ fn unreadable_package_manifest_leaves_the_range_undetermined() {
         .iter()
         .any(|(_, d)| d.class == Class::Undetermined && d.message.contains(notes)));
 }
+
+/// CHG-04: a `format` commit without a review record fails only for a change
+/// to a file known to be in the uncomparable version's package. A file whose
+/// listing is unknown (unreadable `law.yaml`) or that is not listed is no
+/// CHG-04 failure; the AST is still undetermined.
+#[test]
+fn format_on_an_uncomparable_version_fails_chg04_only_for_its_package_files() {
+    let manifest = "versions/b7k2m9qd/law.yaml";
+    let change = Change {
+        initial: false,
+        commit: "c",
+        at: "c",
+        kind: "format",
+        declared: &[],
+        reviewed: false,
+    };
+    let uncomparable = |readable: bool, path: &str, bytes: u8| {
+        let mut s = with_packages(Snapshot::default());
+        if !readable {
+            s.documents.remove(manifest);
+            s.files.insert(manifest.into(), [9; 32]);
+        }
+        s.files.insert(path.into(), [bytes; 32]);
+        s.asts.insert(
+            "b7k2m9qd".into(),
+            Err("the package does not pass L1".into()),
+        );
+        s
+    };
+    for (readable, path, fails) in [
+        (true, "versions/b7k2m9qd/main.md", true),
+        (true, "versions/b7k2m9qd/notes.md", false),
+        (false, "versions/b7k2m9qd/notes.md", false),
+    ] {
+        let mut f = Findings::default();
+        change.kept_asts(
+            &uncomparable(readable, path, 1),
+            &uncomparable(readable, path, 2),
+            &mut f,
+        );
+        let chg04 = |class: Class| {
+            f.items
+                .iter()
+                .any(|(_, d)| d.rule == "CHG-04" && d.class == class)
+        };
+        assert_eq!(chg04(Class::Error), fails, "{readable} {path}");
+        assert!(f.incomplete.contains(&CH), "{readable} {path}");
+    }
+}

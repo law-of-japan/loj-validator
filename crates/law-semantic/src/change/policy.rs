@@ -950,12 +950,11 @@ impl Change<'_> {
                     let prefix = format!("versions/{id}/");
                     // A file that law.yaml does not list is not a file of the
                     // version (MAN-03); a format commit changing it fails CHG-02.
+                    // A file whose listing is unknown is left to the CHG-02
+                    // undetermined note, never failed here.
                     let changed = before.files.keys().chain(after.files.keys()).any(|path| {
                         path.starts_with(&prefix)
-                            && matches!(
-                                member(before, after, path),
-                                Member::Package | Member::Unknown
-                            )
+                            && member(before, after, path) == Member::Package
                             && before.files.get(path) != after.files.get(path)
                     });
                     if kind == "format" && changed && !self.reviewed {
