@@ -415,7 +415,9 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   package must exist before and after, all must come from one version and go
   to one version along a table row, and the mapped AST must equal the new AST.
   The precondition is checked whenever the old package passes L1; when either
-  AST cannot be built, the package is CHG-04 undetermined. `rebuild.yaml` and
+  AST cannot be built, the package is CHG-04 undetermined. A package is its `law.yaml` and
+  the documents it lists (before or after the commit); any other file in a
+  package directory is outside the migration. `rebuild.yaml` and
   every `glyphs.yaml` keep their presence, Git file mode and every YAML value except the
   top-level `schemaVersion`; only the rebuild report may change it, from
   v1alpha1 to v1alpha2 (no glyph-notes version declares that its values keep

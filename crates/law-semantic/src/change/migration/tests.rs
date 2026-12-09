@@ -453,3 +453,53 @@ fn the_report_and_the_glyph_notes_keep_their_file_mode() {
         assert!(messages.contains(&expected), "{messages:?}");
     }
 }
+
+#[test]
+fn files_a_package_does_not_list_are_outside_the_migration() {
+    let repo = Repo::new("common-014");
+    let notes = "versions/98mj5vgx/notes.md";
+    // Added: the AST is kept, the file is outside the package.
+    let r = repo.migrate(
+        C014_BASE,
+        &repo.moved(
+            C014_BASE,
+            vec![(
+                notes,
+                Some(
+                    "note
+"
+                    .to_owned(),
+                ),
+            )],
+        ),
+    );
+    let (value, messages) = errors(&r);
+    assert_eq!(value, ResultValue::Fail);
+    assert_eq!(messages, [format!("migration cannot change {notes}")]);
+    // Changed and removed, when an earlier commit put it there.
+    let parent = repo.commit(
+        C014_BASE,
+        &[(
+            notes,
+            Some(
+                "note
+"
+                .to_owned(),
+            ),
+        )],
+        "auxiliary",
+    );
+    for text in [
+        Some(
+            "other
+"
+            .to_owned(),
+        ),
+        None,
+    ] {
+        let r = repo.migrate(&parent, &repo.moved(&parent, vec![(notes, text.clone())]));
+        let (value, messages) = errors(&r);
+        assert_eq!(value, ResultValue::Fail, "{text:?}");
+        assert_eq!(messages, [format!("migration cannot change {notes}")]);
+    }
+}

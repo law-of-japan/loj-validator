@@ -28,11 +28,25 @@ fn mapping(from: &str, to: &str) -> Option<bool> {
         .map(|(_, _, links)| *links)
 }
 
-/// The version package, and the revision, a file under `versions/` is part of
-/// (`None` for a glyph-notes file, which is not part of a package).
-fn package_of(path: &str) -> Option<&str> {
-    let (id, file) = path.strip_prefix("versions/")?.split_once('/')?;
-    (file != "glyphs.yaml").then_some(id)
+/// The files of the version packages of `packages` in one snapshot: each
+/// `law.yaml` and the documents it lists (spec/v1alpha4/01-overview.md: a
+/// version package is `law.yaml` and the Markdown it lists). Other files in
+/// a package directory are not part of the package (MAN-03).
+fn package_files(snapshot: &Snapshot, packages: &BTreeSet<&String>, out: &mut BTreeSet<String>) {
+    for id in packages {
+        let Some(manifest) = snapshot.packages.get(*id) else {
+            continue;
+        };
+        out.insert(manifest.clone());
+        let Some(law) = snapshot.documents.get(manifest) else {
+            continue;
+        };
+        for document in crate::repository::history::list(&law["documents"]) {
+            if let Some(path) = document["path"].as_str() {
+                out.insert(format!("versions/{id}/{path}"));
+            }
+        }
+    }
 }
 
 /// The `schemaVersion` of a YAML document of the snapshot, if it is a string.
@@ -226,7 +240,8 @@ impl Change<'_> {
     }
 
     /// The files a migration may change: the files of the version packages
-    /// (compared through their ASTs), and the top-level `schemaVersion` of
+    /// (`law.yaml` and the documents it lists before or after the commit,
+    /// compared through their ASTs), and the top-level `schemaVersion` of
     /// the rebuild report (v1alpha1 to v1alpha2). The glyph notes keep every
     /// value: no glyph-notes version declares that its values keep their
     /// meaning under an earlier version. Both keep their Git file mode. The
@@ -240,6 +255,9 @@ impl Change<'_> {
         f: &mut Findings,
     ) {
         let commit = self.commit;
+        let mut files = BTreeSet::new();
+        package_files(before, packages, &mut files);
+        package_files(after, packages, &mut files);
         let paths: BTreeSet<&String> = before
             .files
             .keys()
@@ -251,7 +269,7 @@ impl Change<'_> {
             })
             .collect();
         for path in paths {
-            if package_of(path).is_some_and(|id| packages.iter().any(|p| p.as_str() == id)) {
+            if files.contains(path.as_str()) {
                 continue; // compared through the ASTs (and added/removed packages above)
             }
             let rebuild = path == crate::rebuild::FILE;
