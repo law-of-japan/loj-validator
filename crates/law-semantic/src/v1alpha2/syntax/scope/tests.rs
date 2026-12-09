@@ -244,7 +244,7 @@ fn numbered_prefix_then_content() {
     assert_eq!(check("第四条成人の日の項", &[paragraph]), Some(Error));
     // A caption is not checked by number.
     assert_eq!(check("第三条（定義）", &["article/3"]), Some(Undetermined));
-    assert_eq!(check("別表第一", &["article/1"]), Some(Error));
+    assert_eq!(check("別表第一", &["article/1"]), Some(Undetermined));
 }
 
 #[test]
@@ -272,14 +272,21 @@ fn untrusted_labels_do_not_panic() {
     }
 }
 
-/// #120: an appended material has no number to compare (TYPE-07 compares
-/// node numbers, not titles), so a label naming an appendix is undetermined
-/// when its node is an appended material, and fails when none is.
+/// #120: an appended material has no number to compare and TYPE-07 does
+/// not compare titles, so whether a label naming an appendix is named by
+/// number is open (#123). Until then it is undetermined whatever its nodes,
+/// including a table under a supplement or an article.
 #[test]
-fn appendices_are_undetermined_unless_no_node_is_one() {
+fn appendix_labels_stay_undetermined() {
     let table1 = "law/appendix/table-1";
     let row = "law/appendix/table-1/table/1/row/b6gr";
-    for nodes in [&[table1][..], &[row], &["law/appendix/table-2"]] {
+    for nodes in [
+        &[table1][..],
+        &[row],
+        &["law/appendix/table-2"],
+        &["law/supplement/original/article/1"],
+        &["law/main/article/1"],
+    ] {
         for label in ["別表第一", "別表", "別表第一の表"] {
             assert_eq!(
                 check_ids(label, nodes),
@@ -288,11 +295,7 @@ fn appendices_are_undetermined_unless_no_node_is_one() {
             );
         }
     }
-    assert_eq!(check_ids("別表第一", &["law/main/article/1"]), Some(Error));
-    assert_eq!(
-        check_ids("別表第一", &[table1, "law/main/article/1"]),
-        Some(Error)
-    );
+    // Other numbered parts of the label are still aligned.
     assert_eq!(
         check_ids("第一条及び別表第一", &["law/main/article/1", table1]),
         Some(Undetermined)

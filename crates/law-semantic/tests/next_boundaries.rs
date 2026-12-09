@@ -953,10 +953,10 @@ fn scope_labels_with_several_nodes_are_aligned_by_part() {
 
 /// TYPE-07 cannot compare an appendix by number (an appended material has
 /// none, and the title is not compared), so a label naming one is
-/// undetermined when its node is an appended material and fails when it is
-/// not (#120).
+/// undetermined whatever its nodes until the specification decides (#120,
+/// #123).
 #[test]
-fn scope_labels_naming_appendices_need_an_appended_material() {
+fn scope_labels_naming_appendices_are_undetermined() {
     let source = "第二條及ヒ第三條, nodes: [\"20990101-act-1/main/article/2:3\"]";
     let table = ", nodes: [\"20990101-act-1/appendix/t1\"]";
     let article = ", nodes: [\"20990101-act-1/main/article/1\"]";
@@ -964,7 +964,7 @@ fn scope_labels_naming_appendices_need_an_appended_material() {
         ("別表第一", table, ResultValue::Incomplete),
         ("別表第二", table, ResultValue::Incomplete),
         ("別表第一の表", table, ResultValue::Incomplete),
-        ("別表第一", article, ResultValue::Fail),
+        ("別表第一", article, ResultValue::Incomplete),
     ] {
         let dir = fixture("conformance/v1alpha3/valid/pkg-282/repo");
         let history = std::fs::read_to_string(dir.0.join("history.yaml")).unwrap();

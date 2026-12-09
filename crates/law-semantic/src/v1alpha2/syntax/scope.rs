@@ -5,11 +5,10 @@
 //! `並びに`, `、` and their older forms). A part that names its target by
 //! number (`第三条第二項`, `附則第二条`, `第二章`, `第一号イ`) is turned into
 //! the segments of a node ID and compared with the nodes; a part that names
-//! its target by content, or by forms not handled here (a caption), is
-//! undetermined and never fails. An appendix (`別表第一`) is named by number,
-//! but an appended material has no number to compare (its ID carries the
-//! manifest key), so it is undetermined unless no node is an appended
-//! material at all. A part that starts by number
+//! its target by content, or by forms not handled here (an appendix, a
+//! caption), is undetermined and never fails. An appended material has no
+//! number and TYPE-07 does not compare titles, so whether `別表第一` is named
+//! by number is open (#123). A part that starts by number
 //! and goes on by content (`第二条成人の日の項`) needs a node below its
 //! numbered prefix; the rest is undetermined.
 use super::heading::{bare_article, compare_numbers, number, range_endpoints, SEPARATORS};
@@ -48,9 +47,6 @@ enum Part {
     },
     /// Named by number, then by content: a node below these segments.
     Within(Vec<Step>),
-    /// An appendix (`別表…`): a node must be an appended material or below
-    /// one; which one cannot be compared by number.
-    Appendix,
     /// Named by content, or in a form not handled: undetermined.
     Opaque,
 }
@@ -154,9 +150,6 @@ fn divided_article(steps: &[Step]) -> bool {
 }
 
 fn part(text: &str, previous: &[Step]) -> Part {
-    if text.starts_with("別表") {
-        return Part::Appendix;
-    }
     let inherit = |mut own: Vec<Step>| {
         let Some(first) = own.first().map(|s| s.level) else {
             return own;
@@ -330,8 +323,6 @@ pub(crate) fn align(label: &str, nodes: &[&str], ids: &dyn Fn() -> Vec<String>) 
                             segments: vec!["article".into(), start.clone()],
                         });
                     }
-                    // Nothing below an appendix is read by number.
-                    Part::Appendix => previous.clear(),
                     Part::Opaque => {}
                 }
                 parts.push(part);
@@ -404,20 +395,6 @@ pub(crate) fn align(label: &str, nodes: &[&str], ids: &dyn Fn() -> Vec<String>) 
                 let mut found = false;
                 for (i, node) in nodes.iter().enumerate() {
                     if matches(steps, node, true) {
-                        named[i] = true;
-                        found = true;
-                    }
-                }
-                error |= !found;
-            }
-            Part::Appendix => {
-                // TYPE-07 compares node numbers, not the title (`display`),
-                // and an appended material has none: which appendix cannot be
-                // decided. A node that is no appended material is not it.
-                unknown = true;
-                let mut found = false;
-                for (i, node) in nodes.iter().enumerate() {
-                    if node_segments(node).first() == Some(&"appendix") {
                         named[i] = true;
                         found = true;
                     }
