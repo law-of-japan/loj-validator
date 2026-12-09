@@ -429,7 +429,11 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   documents it lists before or after the commit (MAN-03). Any other file under
   `versions/` (other than `glyphs.yaml`), such as an unlisted `notes.md` in a
   package directory, is canonical data outside every package, so only
-  `metadata` may change it. When a package's `law.yaml` cannot be read, and
+  `metadata` may change it. A version without text (`text.status` neither
+  `complete` nor `partial`) has no package, and a package whose `law.yaml` is
+  absent both before and after lists nothing, so the other files in such a
+  directory are such data too (the missing `law.yaml` itself fails L1
+  separately). When a package's `law.yaml` exists but cannot be read, and
   the kind's range depends on whether it lists a changed file, the range check
   for that file is CHG-02 undetermined.
   The registry layout checks `space.yaml` and `records/**` (CHG-01); other files may change under any kind
