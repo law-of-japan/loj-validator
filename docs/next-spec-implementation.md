@@ -416,7 +416,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   to one version along a table row, and the mapped AST must equal the new AST.
   The precondition is checked whenever the old package passes L1; when either
   AST cannot be built, the package is CHG-04 undetermined. `rebuild.yaml` and
-  every `glyphs.yaml` keep their presence and every YAML value except the
+  every `glyphs.yaml` keep their presence, Git file mode and every YAML value except the
   top-level `schemaVersion`; only the rebuild report may change it, from
   v1alpha1 to v1alpha2 (no glyph-notes version declares that its values keep
   their meaning). Any other canonical data file, `history.yaml` included, may

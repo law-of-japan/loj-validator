@@ -53,6 +53,17 @@ impl Repo {
 
     /// A commit on `parent` with the edits applied and the declared kind.
     fn commit(&self, parent: &str, edits: &[Edit<'_>], kind: &str) -> String {
+        self.commit_with_mode(parent, edits, &[], kind)
+    }
+
+    /// The same, with the Git file mode of each of `modes` set (`+x`/`-x`).
+    fn commit_with_mode(
+        &self,
+        parent: &str,
+        edits: &[Edit<'_>],
+        modes: &[(&str, &str)],
+        kind: &str,
+    ) -> String {
         let s = &self.0;
         s.run(&["read-tree", parent], None);
         for (path, text) in edits {
@@ -73,6 +84,19 @@ impl Repo {
                     s.run(&["update-index", "--force-remove", path], None);
                 }
             }
+        }
+        for (path, mode) in modes {
+            // The index entry only: the scratch repository has no work tree files.
+            let blob = s.run(&["rev-parse", &format!(":{path}")], None);
+            let mode = if *mode == "+x" { "100755" } else { "100644" };
+            s.run(
+                &[
+                    "update-index",
+                    "--cacheinfo",
+                    &format!("{mode},{blob},{path}"),
+                ],
+                None,
+            );
         }
         let tree = s.run(&["write-tree"], None);
         let message = format!("m\n\nLoJ-Change: {kind}\n");
@@ -409,4 +433,23 @@ fn the_other_canonical_files_keep_their_values() {
         "{:?}",
         r.diagnostics
     );
+}
+
+#[test]
+fn the_report_and_the_glyph_notes_keep_their_file_mode() {
+    let repo = Repo::new("common-014");
+    let glyphs = "versions/98mj5vgx/glyphs.yaml";
+    let moved = repo.moved(C014_BASE, Vec::new());
+    for path in [glyphs, "rebuild.yaml"] {
+        let head = repo.commit_with_mode(C014_BASE, &moved, &[(path, "+x")], "migration");
+        let (value, messages) = errors(&repo.check(C014_BASE, &head));
+        assert_eq!(value, ResultValue::Fail, "{path}");
+        let expected = format!("migration changes the file mode of {path}");
+        assert!(messages.contains(&expected), "{messages:?}");
+        // Back to 100644: modes() has nothing to report, the scope still does.
+        let back = repo.commit_with_mode(&head, &[], &[(path, "-x")], "migration");
+        let (value, messages) = errors(&repo.check(&head, &back));
+        assert_eq!(value, ResultValue::Fail, "{path}");
+        assert!(messages.contains(&expected), "{messages:?}");
+    }
 }

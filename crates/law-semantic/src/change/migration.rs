@@ -229,8 +229,9 @@ impl Change<'_> {
     /// (compared through their ASTs), and the top-level `schemaVersion` of
     /// the rebuild report (v1alpha1 to v1alpha2). The glyph notes keep every
     /// value: no glyph-notes version declares that its values keep their
-    /// meaning under an earlier version. The history manifest and every other
-    /// canonical data file are outside the migration.
+    /// meaning under an earlier version. Both keep their Git file mode. The
+    /// history manifest and every other canonical data file are outside the
+    /// migration.
     fn migration_scope(
         &self,
         before: &Snapshot,
@@ -243,7 +244,11 @@ impl Change<'_> {
             .files
             .keys()
             .chain(after.files.keys())
-            .filter(|p| super::policy::canonical(p) && before.files.get(*p) != after.files.get(*p))
+            .filter(|p| {
+                super::policy::canonical(p)
+                    && (before.files.get(*p) != after.files.get(*p)
+                        || before.executable.contains(*p) != after.executable.contains(*p))
+            })
             .collect();
         for path in paths {
             if package_of(path).is_some_and(|id| packages.iter().any(|p| p.as_str() == id)) {
@@ -257,6 +262,20 @@ impl Change<'_> {
                     "CHG-02",
                     format!("{commit}: migration cannot change {path}"),
                 );
+                continue;
+            }
+            if before.files.contains_key(path)
+                && after.files.contains_key(path)
+                && before.executable.contains(path) != after.executable.contains(path)
+            {
+                // The values may be kept, but the file is changed (CHG-02).
+                self.error(
+                    f,
+                    "CHG-02",
+                    format!("{commit}: migration changes the file mode of {path}"),
+                );
+            }
+            if before.files.get(path) == after.files.get(path) {
                 continue;
             }
             let (Some(old), Some(new)) = (before.documents.get(path), after.documents.get(path))
@@ -356,7 +375,7 @@ impl Snapshot {
         for document in crate::repository::history::list(&law["documents"]) {
             let name = document["path"].as_str().ok_or("document without a path")?;
             let path = paths.resolve(name).map_err(|e| e.message)?;
-            let bytes = std::fs::read(&path).map_err(|e| format!("{name}: {e}"))?;
+            let bytes = crate::common::read_limited(&path).map_err(|e| format!("{name}: {e}"))?;
             let text = crate::common::strict_text(bytes).map_err(|e| format!("{name}: {e}"))?;
             if crate::v1alpha2::marks::has_reference_link(&text) {
                 return Ok(true);
