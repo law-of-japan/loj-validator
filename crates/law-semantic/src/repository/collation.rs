@@ -254,7 +254,7 @@ impl Comparison<'_> {
                     if let Some(n) = note.filter(|n| {
                         ch != '〓' && n["kind"] == "illegible" && n["basis"] == "otherSource"
                     }) {
-                        let support = if glyphs::other_source_evidence(n, self.kinds) {
+                        let support = if glyphs::other_source_roles(n, self.kinds) {
                             store.evidence(self.history, &n["evidence"])
                         } else {
                             Reason::Unfixed
