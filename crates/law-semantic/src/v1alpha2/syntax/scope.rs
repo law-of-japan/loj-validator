@@ -8,10 +8,18 @@
 //! its target by content, or by forms not handled here (an appendix, a
 //! caption), is undetermined and never fails. An appended material has no
 //! number and TYPE-07 does not compare titles, so `別表第一` is not named by
-//! number: the specification makes it undetermined (law-of-japan/loj-spec#260,
-//! newer than the pinned copy; #131). A part that starts by number and goes
-//! on by content (`第二条成人の日の項`) needs a node below its
-//! numbered prefix; the rest is undetermined.
+//! number and is undetermined. A part that starts by number and goes on by
+//! content (`第二条成人の日の項`) needs a node at or below its numbered
+//! prefix; the rest is undetermined.
+//!
+//! common/v1alpha3 reads the label as the original text with the amending
+//! instruction ([`Rules::V3`]): quoted words (`「雲」`) are not compared, the
+//! words of the amending action after a numbered part (`中`, `を削る`) are
+//! not content, `又は` and `若しくは` also join parts, a part starting with
+//! `附則` is undetermined when the version has two or more supplements, and a
+//! numbered part matches when a node has its path, without requiring that
+//! every node is named by some part. A range matches its range node or nodes
+//! of both of its ends.
 use super::heading::{bare_article, compare_numbers, number, range_endpoints, SEPARATORS};
 use crate::common::{number::Digits, Class};
 use regex::Regex;
@@ -19,6 +27,66 @@ use std::sync::LazyLock;
 
 const IROHA: &str = "イロハニホヘトチリヌルヲワカヨタレソツネナラムウヰノオクヤマケフコエテアサキユメミシヱヒモセス";
 const ARTICLE: usize = 6;
+
+/// The version of the rules of TYPE-07.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Rules {
+    /// common/v1alpha2.
+    V2,
+    /// common/v1alpha3.
+    V3,
+}
+
+/// Stands for a quoted passage, which is never compared (common/v1alpha3).
+const QUOTED: char = '\u{FFFC}';
+
+/// `label` with each quoted passage (`「…」`, with the brackets and double
+/// brackets nested in it) replaced by [`QUOTED`]; `None` when the brackets
+/// do not pair.
+fn unquote(label: &str) -> Option<String> {
+    let mut out = String::with_capacity(label.len());
+    let mut open: Vec<char> = Vec::new();
+    for c in label.chars() {
+        match c {
+            '「' => open.push('」'),
+            '『' if !open.is_empty() => open.push('』'),
+            '」' | '』' if !open.is_empty() => {
+                if open.pop() != Some(c) {
+                    return None;
+                }
+                if open.is_empty() {
+                    out.push(QUOTED);
+                }
+                continue;
+            }
+            '」' => return None,
+            _ => {}
+        }
+        if open.is_empty() {
+            out.push(c);
+        }
+    }
+    open.is_empty().then_some(out)
+}
+
+/// Words of the amending action that follow a numbered part (common/v1alpha3):
+/// they are not compared and do not name content.
+fn action(rest: &str) -> bool {
+    rest.is_empty()
+        || rest.starts_with(QUOTED)
+        || [
+            "中", "を", "に", "の次に", "の前に", "の後に", "と", "は", "が", "。", "ヲ", "ノ次ニ",
+            "ノ前ニ", "ノ後ニ",
+        ]
+        .iter()
+        .any(|w| rest.starts_with(w))
+}
+
+/// A numbered label anywhere in a text.
+static ANY_STEP: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("第[〇一二三四五六七八九十百千0-9０-９]+[編章節款目条條項号號]")
+        .expect("constant regex")
+});
 
 /// `第` + a number + a unit, with branch numbers (`第十二条の二`).
 static STEP: LazyLock<Regex> = LazyLock::new(|| {
@@ -150,7 +218,27 @@ fn divided_article(steps: &[Step]) -> bool {
         && steps.iter().any(|s| s.level >= ARTICLE)
 }
 
-fn part(text: &str, previous: &[Step]) -> Part {
+/// The part of one joined piece of a label. With [`Rules::V3`], the second
+/// value is set when the piece goes on after the amending action with
+/// another numbered label, which is not read here and so is undetermined.
+fn part(text: &str, previous: &[Step], rules: Rules) -> (Part, bool) {
+    if rules == Rules::V2 {
+        return (part_v2(text, previous), false);
+    }
+    // A range followed by the amending action: `第二条から第四条までを削る`.
+    let text = match text.find("まで") {
+        Some(i) if action(&text[i + "まで".len()..]) => &text[..i + "まで".len()],
+        _ => text,
+    };
+    let (_, rest) = steps(text);
+    match part_v2(text, previous) {
+        Part::Within(s) if action(rest) => (Part::Path(s), ANY_STEP.is_match(rest)),
+        p @ Part::Within(_) => (p, ANY_STEP.is_match(rest)),
+        p => (p, false),
+    }
+}
+
+fn part_v2(text: &str, previous: &[Step]) -> Part {
     let inherit = |mut own: Vec<Step>| {
         let Some(first) = own.first().map(|s| s.level) else {
             return own;
@@ -290,10 +378,39 @@ fn within_range(n: &str, start: &str, end: &str) -> bool {
 }
 
 /// TYPE-07: whether `label` names the `nodes` (which all exist in the
-/// version, whose node IDs `ids` gives). `None` when they align, `Error`
-/// when a part named by number has no node or a node is named by no part,
-/// `Undetermined` when that cannot be decided by number.
-pub(crate) fn align(label: &str, nodes: &[&str], ids: &dyn Fn() -> Vec<String>) -> Option<Class> {
+/// version, whose node IDs `ids` gives). Empty when they align; `Error` when
+/// a part named by number has no node (common/v1alpha2: or a node is named
+/// by no part); `Undetermined` when that cannot be decided by number. Under
+/// common/v1alpha2 an error hides the undetermined parts; common/v1alpha3
+/// reports both.
+pub(crate) fn align(
+    label: &str,
+    nodes: &[&str],
+    ids: &dyn Fn() -> Vec<String>,
+    rules: Rules,
+) -> Vec<Class> {
+    let unquoted;
+    let label = if rules == Rules::V3 {
+        match unquote(label) {
+            Some(l) => {
+                unquoted = l;
+                unquoted.as_str()
+            }
+            None => return vec![Class::Undetermined],
+        }
+    } else {
+        label
+    };
+    let supplements = || {
+        ids()
+            .iter()
+            .filter_map(|id| {
+                let mut s = id.split('/').skip(1);
+                (s.next() == Some("supplement")).then(|| s.next().map(str::to_owned))?
+            })
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+    };
     // A deleted range written with `及び` (HEAD-04) is one range, not two
     // parts, when a node is that range.
     let whole =
@@ -313,8 +430,19 @@ pub(crate) fn align(label: &str, nodes: &[&str], ids: &dyn Fn() -> Vec<String>) 
         _ => {
             let mut parts = Vec::new();
             let mut previous: Vec<Step> = Vec::new();
-            for text in split(label) {
-                let part = part(text, &previous);
+            for text in split(label, rules) {
+                let (mut part, later) = part(text, &previous, rules);
+                if later {
+                    parts.push(Part::Opaque);
+                }
+                // Which supplement `附則` names is not decided when the
+                // version has two or more (common/v1alpha3).
+                if rules == Rules::V3
+                    && matches!(&part, Part::Path(s) | Part::Within(s) if s.first().is_some_and(|s| s.level == 0))
+                    && supplements() >= 2
+                {
+                    part = Part::Opaque;
+                }
                 match &part {
                     Part::Path(s) | Part::Within(s) => previous.clone_from(s),
                     Part::Range { prefix, start, .. } => {
@@ -376,6 +504,23 @@ pub(crate) fn align(label: &str, nodes: &[&str], ids: &dyn Fn() -> Vec<String>) 
                     }
                     continue;
                 }
+                if rules == Rules::V3 {
+                    // The nodes of both ends of the range.
+                    let ends: Vec<usize> = (0..nodes.len())
+                        .filter(|i| {
+                            article_below(prefix, nodes[*i]).is_some_and(|a| a == start || a == end)
+                        })
+                        .collect();
+                    let both = [start, end].iter().all(|n| {
+                        ends.iter()
+                            .any(|i| article_below(prefix, nodes[*i]) == Some(n.as_str()))
+                    });
+                    for i in ends {
+                        named[i] = true;
+                    }
+                    error |= !both;
+                    continue;
+                }
                 let expected: Vec<String> = ids()
                     .into_iter()
                     .filter(|id| {
@@ -408,22 +553,29 @@ pub(crate) fn align(label: &str, nodes: &[&str], ids: &dyn Fn() -> Vec<String>) 
     // A node that no part names by number may be named by content. A part
     // that starts by number names only nodes below that number.
     let opaque = parts.iter().any(|p| matches!(p, Part::Opaque));
-    if named.iter().any(|n| !n) && !opaque {
+    if rules == Rules::V2 && named.iter().any(|n| !n) && !opaque {
         error = true;
     }
-    if error {
-        Some(Class::Error)
-    } else if unknown {
-        Some(Class::Undetermined)
-    } else {
-        None
+    unknown |= opaque;
+    match (error, unknown) {
+        (true, true) if rules == Rules::V3 => vec![Class::Error, Class::Undetermined],
+        (true, _) => vec![Class::Error],
+        (false, true) => vec![Class::Undetermined],
+        (false, false) => Vec::new(),
     }
 }
 
 /// The parts of a label, split at the words that join them.
-fn split(label: &str) -> Vec<&str> {
+fn split(label: &str, rules: Rules) -> Vec<&str> {
     let mut parts = vec![label];
-    for joiner in ["並びに", "並ニ", "及び", "及ヒ", "、"] {
+    let joiners: &[&str] = match rules {
+        Rules::V2 => &["並びに", "並ニ", "及び", "及ヒ", "、"],
+        Rules::V3 => &[
+            "並びに", "並ニ", "竝ニ", "竝びに", "及び", "及ヒ", "若しくは", "若シクハ", "若クハ",
+            "又は", "又ハ", "、",
+        ],
+    };
+    for joiner in joiners {
         parts = parts.into_iter().flat_map(|p| p.split(joiner)).collect();
     }
     parts

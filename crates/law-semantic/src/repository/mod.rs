@@ -517,7 +517,12 @@ fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Finding
                     continue;
                 }
                 let label = it["scope"]["text"].as_str().unwrap_or("");
-                if let Some(class) = crate::v1alpha2::align_scope(label, &nodes, &|| ids.ids()) {
+                let rules = if common == "common/v1alpha2" {
+                    crate::v1alpha2::ScopeRules::V2
+                } else {
+                    crate::v1alpha2::ScopeRules::V3
+                };
+                for class in crate::v1alpha2::align_scope(label, &nodes, &|| ids.ids(), rules) {
                     f.note(
                         EVIDENCE,
                         class,

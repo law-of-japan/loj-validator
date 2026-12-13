@@ -17,7 +17,7 @@ mod heading;
 mod scope;
 mod validation;
 
-pub(crate) use scope::align as align_scope;
+pub(crate) use scope::{align as align_scope, Rules as ScopeRules};
 
 use heading::{
     bare_article, caption_ok, compare_numbers, number, range_endpoints, subitem_number,

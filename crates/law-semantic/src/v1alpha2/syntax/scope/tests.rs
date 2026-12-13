@@ -39,12 +39,36 @@ fn check(label: &str, nodes: &[&str]) -> Option<Class> {
 }
 
 fn check_ids(label: &str, nodes: &[&str]) -> Option<Class> {
+    let classes = align_with(label, nodes, Rules::V2);
+    assert!(classes.len() <= 1);
+    classes.first().copied()
+}
+
+fn align_with(label: &str, nodes: &[&str], rules: Rules) -> Vec<Class> {
     for n in nodes {
         assert!(IDS.contains(n), "{n} is not a node of the fixture");
     }
-    align(label, nodes, &|| {
-        IDS.iter().map(|s| (*s).to_owned()).collect()
-    })
+    align(
+        label,
+        nodes,
+        &|| IDS.iter().map(|s| (*s).to_owned()).collect(),
+        rules,
+    )
+}
+
+/// common/v1alpha3, with node IDs below `law/main` unless they start with `law/`.
+fn v3(label: &str, nodes: &[&str]) -> Vec<Class> {
+    let nodes: Vec<String> = nodes
+        .iter()
+        .map(|n| {
+            if n.starts_with("law/") {
+                (*n).to_owned()
+            } else {
+                format!("law/main/{n}")
+            }
+        })
+        .collect();
+    align_with(label, &nodes.iter().map(String::as_str).collect::<Vec<_>>(), Rules::V3)
 }
 
 #[test]
@@ -303,5 +327,69 @@ fn appendix_labels_stay_undetermined() {
     assert_eq!(
         check_ids("第二条及び別表第一", &["law/main/article/1", table1]),
         Some(Error)
+    );
+}
+
+/// common/v1alpha3 reads the label with its amending instruction.
+#[test]
+fn v3_skips_quotes_and_amending_actions() {
+    let none: Vec<Class> = Vec::new();
+    assert_eq!(v3("第二条中「雲」を「霧」に改める。", &["article/2"]), none);
+    assert_eq!(v3("第二条を削る。", &["article/2"]), none);
+    assert_eq!(v3("第二条ヲ削ル", &["article/2"]), none);
+    assert_eq!(v3("第二条の次に次の一条を加える。", &["article/2"]), none);
+    // A quoted number is not compared.
+    assert_eq!(v3("第一条中「第二条」を「第三条」に改める。", &["article/2"]), [Error]);
+    // Quotes nest; unpaired brackets leave the whole label undetermined.
+    assert_eq!(v3("第二条中「『雲』と「霞」」を削る。", &["article/2"]), none);
+    assert_eq!(v3("第二条中「雲を削る。", &["article/2"]), [Undetermined]);
+    assert_eq!(v3("第二条中雲」を削る。", &["article/2"]), [Undetermined]);
+    // Content after a number still needs a node at or below it.
+    assert_eq!(v3("第三条成人の日の項を削る。", &["article/3/paragraph/2"]), [Undetermined]);
+    assert_eq!(v3("第三条成人の日の項を削る。", &["article/3"]), [Undetermined]);
+    // A later part inherits the upper levels across new joiners.
+    for label in ["第三条第二項又は第三項", "第三条第二項若しくは第三項"] {
+        assert_eq!(
+            v3(label, &["article/3/paragraph/2", "article/3/paragraph/3"]),
+            none,
+            "{label}"
+        );
+    }
+    // Another numbered label after the action is not read here.
+    assert_eq!(v3("第二条を第一条とする。", &["article/2"]), [Undetermined]);
+    // 同条 and 全部 are not named by number.
+    assert_eq!(v3("同条第一項中「雲」を「霧」に改める。", &["article/1"]), [Undetermined]);
+    assert_eq!(v3("全部", &["article/1"]), [Undetermined]);
+}
+
+/// common/v1alpha3: a part matches when a node has its path; a node named by
+/// no part is not an error. A mismatch and an undetermined part are both
+/// reported.
+#[test]
+fn v3_matches_each_numbered_part() {
+    let none: Vec<Class> = Vec::new();
+    assert_eq!(v3("第一条", &["article/1", "article/2"]), none);
+    assert_eq!(v3("第一条及び第二条", &["article/1"]), [Error]);
+    assert_eq!(
+        v3("第二条及び別表第一", &["article/1", "law/appendix/table-1"]),
+        [Error, Undetermined]
+    );
+    // A range matches its range node or nodes of both ends.
+    assert_eq!(v3("第五条から第六条までを削る。", &["article/5:6"]), none);
+    assert_eq!(v3("第二条から第四条まで", &["article/2", "article/4"]), none);
+    assert_eq!(v3("第二条から第四条まで", &["article/2", "article/3"]), [Error]);
+}
+
+/// common/v1alpha3: which supplement `附則` names is undetermined when the
+/// version has two or more.
+#[test]
+fn v3_supplement_with_two_supplements() {
+    assert_eq!(
+        v3("附則第二条", &["law/supplement/original/article/2"]),
+        [Undetermined]
+    );
+    assert_eq!(
+        v3("第一条及び附則第二条", &["article/1", "law/supplement/original/article/2"]),
+        [Undetermined]
     );
 }
