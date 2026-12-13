@@ -1,7 +1,3 @@
-// Legacy pipeline: its unwraps read an AST that the entry points have
-// checked against the schema. law-of-japan/loj-validator#127 tracks
-// replacing them with reads that do not rely on that check.
-#![allow(clippy::unwrap_used)]
 use pulldown_cmark::{Event, Options, Parser, Tag};
 use regex::Regex;
 use serde_json::{json, Value};
@@ -113,6 +109,27 @@ fn parse(source: &str) -> Vec<Block> {
 
 /// A named group from a profile regex. The group is known to exist (checked at
 /// profile load) but may be optional in the pattern; absent reads as empty.
+/// Append `items` to the list `field` of `node`. Every node comes from
+/// [`Mapper::node`], which creates the list fields; a field that is missing or
+/// not a list is replaced by a new list, so a mapping never panics.
+fn append(node: &mut Value, field: &str, items: impl IntoIterator<Item = Value>) {
+    if let Some(Value::Array(list)) = node.get_mut(field) {
+        list.extend(items);
+    } else if let Some(object) = node.as_object_mut() {
+        object.insert(field.into(), Value::Array(items.into_iter().collect()));
+    }
+}
+
+/// The `id` of a node from [`Mapper::node`], which always sets it.
+fn node_id(node: &Value) -> String {
+    node["id"].as_str().unwrap_or_default().to_owned()
+}
+
+/// The first byte of the first block and the end of the last, if any.
+fn extent(blocks: &[Block]) -> Option<(usize, usize)> {
+    Some((blocks.first()?.start, blocks.last()?.end))
+}
+
 fn group<'t>(caps: &regex::Captures<'t>, name: &str) -> &'t str {
     caps.name(name).map_or("", |m| m.as_str())
 }
@@ -216,9 +233,10 @@ impl<'a> Mapper<'a> {
         let candidates: Vec<_> = self
             .rules
             .iter()
-            .filter(|r| r.levels.contains(&s.heading.level) && r.pattern.is_match(&text))
+            .filter(|r| r.levels.contains(&s.heading.level))
+            .filter_map(|r| r.pattern.captures(&text).map(|caps| (r, caps)))
             .collect();
-        if candidates.len() != 1 {
+        let [(rule, caps)] = candidates.as_slice() else {
             let code = if candidates.is_empty() {
                 "UNMAPPED"
             } else {
@@ -232,9 +250,7 @@ impl<'a> Mapper<'a> {
                 s.heading.end,
             );
             return None;
-        }
-        let rule = candidates[0];
-        let caps = rule.pattern.captures(&text).unwrap();
+        };
         let kind = rule.kind.clone();
         let id = rule.id.clone();
         let title = caps
@@ -318,10 +334,10 @@ impl<'a> Mapper<'a> {
     }
     fn attach_content(&mut self, node: &mut Value, b: &Block) {
         let v = self.content(b);
-        node["content"].as_array_mut().unwrap().push(v);
+        append(node, "content", [v]);
         let mut refs = vec![];
         self.refs(b, &mut refs);
-        node["references"].as_array_mut().unwrap().extend(refs);
+        append(node, "references", refs);
     }
     fn fill_paragraph(&mut self, node: &mut Value, blocks: &[Block]) {
         let mut plain_item_seen = false;
@@ -334,11 +350,11 @@ impl<'a> Mapper<'a> {
                     if let Some(number) =
                         self.numbering(&display, "mapping/plain-item", b.start, b.end)
                     {
-                        let id = format!("{}/item/{}", node["id"].as_str().unwrap(), key(&number));
+                        let id = format!("{}/item/{}", node_id(node), key(&number));
                         let mut item = self.node("Item", id, number, String::new(), b.start, b.end);
                         self.attach_content(&mut item, b);
                         item["content"][0]["text"] = json!(body);
-                        node["children"].as_array_mut().unwrap().push(item);
+                        append(node, "children", [item]);
                         plain_item_seen = true;
                         continue;
                     }
@@ -372,13 +388,16 @@ impl<'a> Mapper<'a> {
                 if !matches.is_empty() && matches.iter().all(|x| *x) {
                     for item in &b.children {
                         let plain = item.plain();
-                        let captures = self.item.captures(&plain).unwrap();
+                        let Some(captures) = self.item.captures(&plain) else {
+                            self.attach_content(node, item);
+                            continue;
+                        };
                         let display = group(&captures, "number").to_owned();
                         let body = group(&captures, "body").to_owned();
                         if let Some(num) =
                             self.numbering(&display, "mapping/item", item.start, item.end)
                         {
-                            let id = format!("{}/item/{}", node["id"].as_str().unwrap(), key(&num));
+                            let id = format!("{}/item/{}", node_id(node), key(&num));
                             let mut n =
                                 self.node("Item", id, num, String::new(), item.start, item.end);
                             let paragraphs: Vec<_> = item
@@ -387,7 +406,13 @@ impl<'a> Mapper<'a> {
                                 .filter(|c| c.kind == "paragraph")
                                 .collect();
                             if paragraphs.is_empty() {
-                                n["content"].as_array_mut().unwrap().push(json!({"kind":"paragraph","text":body,"origins":[self.span(item.start,item.end)]}));
+                                append(
+                                    &mut n,
+                                    "content",
+                                    [
+                                        json!({"kind":"paragraph","text":body,"origins":[self.span(item.start,item.end)]}),
+                                    ],
+                                );
                             } else {
                                 for (index, p) in paragraphs.iter().enumerate() {
                                     let mut block = self.content(p);
@@ -397,7 +422,7 @@ impl<'a> Mapper<'a> {
                                             block["text"] = json!(group(&c, "body"));
                                         }
                                     }
-                                    n["content"].as_array_mut().unwrap().push(block);
+                                    append(&mut n, "content", [block]);
                                 }
                             }
                             let mut refs = vec![];
@@ -416,7 +441,7 @@ impl<'a> Mapper<'a> {
                                     );
                                 }
                             }
-                            node["children"].as_array_mut().unwrap().push(n);
+                            append(node, "children", [n]);
                         } else {
                             self.attach_content(node, item);
                         }
@@ -435,17 +460,17 @@ impl<'a> Mapper<'a> {
         start: usize,
         end: usize,
     ) {
-        let id = format!("{}/paragraph/{}", parent["id"].as_str().unwrap(), key(&num));
+        let id = format!("{}/paragraph/{}", node_id(parent), key(&num));
         let mut n = self.node("Paragraph", id, num, String::new(), start, end);
         self.fill_paragraph(&mut n, blocks);
-        parent["children"].as_array_mut().unwrap().push(n);
+        append(parent, "children", [n]);
     }
     fn bodies(&mut self, parent: &mut Value, blocks: &[Block]) {
-        if blocks.is_empty() {
+        let Some((start, end)) = extent(blocks) else {
             return;
-        }
-        if self.mode == "bare" {
-            let rule = self.bare_paragraph.clone().unwrap();
+        };
+        // `read_profile` sets the pattern exactly in bare mode.
+        if let Some(rule) = self.bare_paragraph.clone() {
             let mut pending: Vec<Block> = vec![];
             let mut number = json!({"display":null,"parts":[1],"implicit":true});
             for b in blocks {
@@ -457,18 +482,16 @@ impl<'a> Mapper<'a> {
                 {
                     self.diagnostic("AMBIGUOUS","bare markers inside one Markdown paragraph require explicit block boundaries".into(),"mapping/bare-paragraph",b.start,b.end);
                 }
-                if b.kind == "paragraph" && rule.is_match(&text) {
-                    if !pending.is_empty() {
-                        self.paragraph(
-                            parent,
-                            &pending,
-                            number.clone(),
-                            pending[0].start,
-                            pending.last().unwrap().end,
-                        );
+                let caps = if b.kind == "paragraph" {
+                    rule.captures(&text)
+                } else {
+                    None
+                };
+                if let Some(caps) = caps {
+                    if let Some((first, last)) = extent(&pending) {
+                        self.paragraph(parent, &pending, number.clone(), first, last);
                         pending.clear();
                     }
-                    let caps = rule.captures(&text).unwrap();
                     let display = group(&caps, "number");
                     if let Some(n) =
                         self.numbering(display, "mapping/bare-paragraph", b.start, b.end)
@@ -498,14 +521,8 @@ impl<'a> Mapper<'a> {
                     pending.push(b.clone());
                 }
             }
-            if !pending.is_empty() {
-                self.paragraph(
-                    parent,
-                    &pending,
-                    number,
-                    pending[0].start,
-                    pending.last().unwrap().end,
-                );
+            if let Some((first, last)) = extent(&pending) {
+                self.paragraph(parent, &pending, number, first, last);
             }
             return;
         }
@@ -514,8 +531,8 @@ impl<'a> Mapper<'a> {
                 "UNMAPPED",
                 "body requires a paragraph heading in this profile".into(),
                 "mapping/paragraph",
-                blocks[0].start,
-                blocks.last().unwrap().end,
+                start,
+                end,
             );
             for b in blocks {
                 self.attach_content(parent, b);
@@ -526,15 +543,13 @@ impl<'a> Mapper<'a> {
         let mut explicit_seen = false;
         for b in blocks {
             if b.kind == "list" && b.ordered {
-                if !implicit.is_empty() {
-                    let first: &Block = &implicit[0];
-                    let last = implicit.last().unwrap();
+                if let Some((first, last)) = extent(&implicit) {
                     self.paragraph(
                         parent,
                         &implicit,
                         json!({"display":null,"parts":[1],"implicit":true}),
-                        first.start,
-                        last.end,
+                        first,
+                        last,
                     );
                     implicit.clear();
                 }
@@ -580,13 +595,13 @@ impl<'a> Mapper<'a> {
                 implicit.push(b.clone());
             }
         }
-        if !implicit.is_empty() {
+        if let Some((first, last)) = extent(&implicit) {
             self.paragraph(
                 parent,
                 &implicit,
                 json!({"display":null,"parts":[1],"implicit":true}),
-                implicit[0].start,
-                implicit.last().unwrap().end,
+                first,
+                last,
             );
         }
     }
@@ -626,13 +641,10 @@ impl<'a> Mapper<'a> {
                 );
             }
             parent["title"] = json!(title);
-            self.bind_anchor(s.heading.start, parent["id"].as_str().unwrap());
+            self.bind_anchor(s.heading.start, &node_id(parent));
             let mut heading_refs = vec![];
             self.refs(&s.heading, &mut heading_refs);
-            parent["references"]
-                .as_array_mut()
-                .unwrap()
-                .extend(heading_refs);
+            append(parent, "references", heading_refs);
             for b in &s.blocks {
                 self.attach_content(parent, b);
             }
@@ -642,9 +654,9 @@ impl<'a> Mapper<'a> {
             return;
         }
         let owner = if kind == "Article" {
-            scope
+            scope.to_owned()
         } else {
-            parent["id"].as_str().unwrap()
+            node_id(parent)
         };
         let id = if kind == "Supplement" {
             self.serial += 1;
@@ -685,7 +697,7 @@ impl<'a> Mapper<'a> {
         for child in &s.sections {
             self.section(child, &mut n, child_scope);
         }
-        parent["children"].as_array_mut().unwrap().push(n);
+        append(parent, "children", [n]);
     }
 }
 fn key(n: &Value) -> String {
@@ -898,7 +910,7 @@ pub fn map(source: &str, path: &str, law_id: &str, profile: &Value) -> Result<Va
     for s in &roots {
         m.section(s, &mut law, law_id);
     }
-    if law["title"].as_str().unwrap().is_empty() {
+    if law["title"].as_str().is_none_or(str::is_empty) {
         m.diagnostic(
             "LAW_TITLE_MISSING",
             "no law title".into(),
@@ -932,19 +944,23 @@ pub fn merge(parts: &[Value]) -> Result<Value, String> {
     for mapped in parts {
         for field in ["sources", "diagnostics", "anchors"] {
             let items = list(mapped, field)?.clone();
-            combined[field].as_array_mut().unwrap().extend(items);
+            append(&mut combined, field, items);
         }
         let n = list(mapped, "laws")?
             .first()
             .ok_or("mapped document has no law")?;
-        let existing = combined["laws"]
-            .as_array()
-            .unwrap()
+        let existing = list(&combined, "laws")?
             .iter()
             .position(|l| l["id"] == n["id"]);
         if let Some(i) = existing {
             if combined["laws"][i]["title"] != n["title"] {
-                combined["diagnostics"].as_array_mut().unwrap().push(json!({"code":"LAW_TITLE_MISMATCH","severity":"error","message":"same law identity has different titles","rule_id":"mapping/law-set","node_id":n["id"],"primary_span":n["origins"][0],"related_spans":[]}));
+                append(
+                    &mut combined,
+                    "diagnostics",
+                    [
+                        json!({"code":"LAW_TITLE_MISMATCH","severity":"error","message":"same law identity has different titles","rule_id":"mapping/law-set","node_id":n["id"],"primary_span":n["origins"][0],"related_spans":[]}),
+                    ],
+                );
             }
             for field in ["origins", "children", "content", "references"] {
                 let items = list(n, field)?.clone();
@@ -954,7 +970,7 @@ pub fn merge(parts: &[Value]) -> Result<Value, String> {
                     .extend(items);
             }
         } else {
-            combined["laws"].as_array_mut().unwrap().push(n.clone());
+            append(&mut combined, "laws", [n.clone()]);
         }
     }
     Ok(combined)
