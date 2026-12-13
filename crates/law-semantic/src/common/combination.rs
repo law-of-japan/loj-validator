@@ -182,6 +182,21 @@ impl Versions {
             .collect()
     }
 
+    /// CORE-05 (common/v1alpha3): the combination of one Record, from the
+    /// versions of its files and of the registry. Of the combinations it
+    /// fits, the one with the newest common version (that of its `loj`
+    /// version), then the one with the smallest number.
+    pub(crate) fn record_combination(&self) -> Option<u8> {
+        let common = |n: u8| match TABLE[usize::from(n) - 1].loj {
+            "loj/v1alpha2" => 1,
+            "loj/v1alpha3" => 2,
+            _ => 3,
+        };
+        self.fitting()
+            .into_iter()
+            .max_by_key(|n| (common(*n), std::cmp::Reverse(*n)))
+    }
+
     /// `None` when the versions fit a combination, otherwise why they do not.
     pub(crate) fn misfit(&self) -> Option<String> {
         if !self.fitting().is_empty() {
@@ -243,6 +258,31 @@ mod tests {
     const G2: &str = "loj-glyphs/v1alpha2";
     const R1: &str = "loj-registry/v1alpha1";
     const R2: &str = "loj-registry/v1alpha2";
+
+    /// CORE-05: a Record's combination is the fitting one with the newest
+    /// common version, then the smallest number.
+    #[test]
+    fn a_record_takes_the_newest_fitting_combination() {
+        // A history-only Record of loj-history/v1alpha1 fits 1-12.
+        let history_only = Versions {
+            history: [HISTORY].into(),
+            registry: [R2].into(),
+            ..Default::default()
+        };
+        assert_eq!(history_only.record_combination(), Some(11));
+        let v2 = Versions {
+            history: ["loj-history/v1alpha2"].into(),
+            ..Default::default()
+        };
+        assert_eq!(v2.record_combination(), Some(13));
+        let misfit = Versions {
+            loj: [L3].into(),
+            history: ["loj-history/v1alpha2"].into(),
+            ..Default::default()
+        };
+        assert_eq!(misfit.record_combination(), None);
+        assert_eq!(versions(&[L3], &[G2], false, &[R2]).record_combination(), Some(6));
+    }
 
     #[test]
     fn the_history_version_selects_a_glyph_version_only_when_unique() {

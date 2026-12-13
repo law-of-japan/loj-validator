@@ -109,6 +109,66 @@ pub fn check_with_space(
     } else {
         Some(unread.join("; "))
     };
+    // CORE-05 of common/v1alpha3: when the inputs fit no one combination but
+    // every Record that fits one has a combination of common/v1alpha3 (11-13),
+    // the combination is decided per Record. A Record that fits none is
+    // unprocessable alone: its own judgments are left undetermined and the
+    // others go on, reading it neither as a counterpart nor as a target.
+    let mut misfits = Vec::new();
+    // The common version of the diagnostics of a Record judged by its own
+    // combination (11-13). With one combination of all inputs, the
+    // diagnostics keep the common version they have always had.
+    let mut commons: BTreeMap<String, &'static str> = BTreeMap::new();
+    let why = match why {
+        Some(why) if unread.is_empty() => {
+            let mut per_record = Vec::new();
+            for (id, (path, h)) in &manifests {
+                let Ok(mut v) = crate::repository::versions(Path::new(path), h) else {
+                    per_record.clear();
+                    break;
+                };
+                v.registry.clone_from(&reg.versions);
+                let combination = v.record_combination();
+                if combination.is_some() {
+                    commons.insert(id.clone(), "common/v1alpha3");
+                }
+                per_record.push((id.clone(), combination));
+            }
+            if !per_record.is_empty()
+                && per_record
+                    .iter()
+                    .all(|(_, c)| c.is_none_or(|c| c >= 11))
+            {
+                misfits = per_record
+                    .into_iter()
+                    .filter_map(|(id, c)| c.is_none().then_some(id))
+                    .collect();
+                None
+            } else {
+                Some(why)
+            }
+        }
+        why => why,
+    };
+    for id in &misfits {
+        if let Some((path, _)) = manifests.remove(id) {
+            for c in categories() {
+                f.incomplete.insert(c);
+            }
+            if let Some(c) = categories().next() {
+                f.unprocessable(
+                    c,
+                    crate::common::Diagnostic::error(
+                        "CORE-05",
+                        "common/v1alpha3",
+                        format!(
+                            "the files of Record {id} ({path}) fit no combination of the CORE-05 table"
+                        ),
+                    ),
+                );
+            }
+        }
+    }
     if let Some(why) = why {
         for c in categories() {
             f.incomplete.insert(c);
@@ -141,6 +201,7 @@ pub fn check_with_space(
             this,
             file: format!("{path}/history.yaml"),
             h,
+            common: commons.get(this.as_str()).copied().unwrap_or(COMMON),
         };
         subject.endpoints(&mut local, &mut references);
         subject.total_revision_origins(&mut local);
@@ -369,6 +430,8 @@ struct Subject<'a> {
     /// Path of this manifest, for diagnostics.
     file: String,
     h: &'a Value,
+    /// The common version of the rules this Record is judged by (CORE-05).
+    common: &'static str,
 }
 
 impl Subject<'_> {
@@ -419,7 +482,7 @@ impl Subject<'_> {
                     RES,
                     Class::Undetermined,
                     "XREF-01",
-                    COMMON,
+                    self.common,
                     "registration space is needed to serialize the reference",
                     file,
                     &ptr,
@@ -433,7 +496,7 @@ impl Subject<'_> {
                         RES,
                         Class::Undetermined,
                         "XREF-01",
-                        COMMON,
+                        self.common,
                         format!("{rref} resolves to split Record candidates"),
                         file,
                         &ptr,
@@ -445,7 +508,7 @@ impl Subject<'_> {
                         RES,
                         Class::Undetermined,
                         "XREF-01",
-                        COMMON,
+                        self.common,
                         format!("{rref} not fetched: {why}"),
                         file,
                         &ptr,
@@ -456,7 +519,7 @@ impl Subject<'_> {
                         f.error(
                             RES,
                             "XREF-01",
-                            COMMON,
+                            self.common,
                             format!("confirmed relation refers to {rref} confirmed nonexistent"),
                             file,
                             &ptr,
@@ -481,7 +544,7 @@ impl Subject<'_> {
                 CON,
                 Class::Undetermined,
                 "XREF-02",
-                COMMON,
+                self.common,
                 format!("history of {id} not given"),
                 &self.file,
                 ptr,
@@ -512,7 +575,7 @@ impl Subject<'_> {
                     CON,
                     Class::Undetermined,
                     "XREF-02",
-                    COMMON,
+                    self.common,
                     "relation endpoint is not fetched",
                     &self.file,
                     &ptr,
@@ -528,7 +591,7 @@ impl Subject<'_> {
                 f.error(
                     CON,
                     "XREF-02",
-                    COMMON,
+                    self.common,
                     format!(
                         "{old} has no totallyRevises relation {} from {}",
                         v["totallyRevises"]["relation"], self.this
@@ -559,7 +622,7 @@ impl Subject<'_> {
                     TIME,
                     Class::Undetermined,
                     "XREF-03",
-                    COMMON,
+                    self.common,
                     "registration space is needed to serialize the reference",
                     file,
                     &ptr,
@@ -581,7 +644,7 @@ impl Subject<'_> {
                     TIME,
                     Class::Undetermined,
                     "XREF-03",
-                    COMMON,
+                    self.common,
                     format!("{target} not fetched"),
                     file,
                     &ptr,
@@ -595,7 +658,7 @@ impl Subject<'_> {
                 f.error(
                     TIME,
                     "XREF-03",
-                    COMMON,
+                    self.common,
                     format!("{target}: no such revision"),
                     file,
                     &ptr,
@@ -609,7 +672,7 @@ impl Subject<'_> {
                 (Some(a), Some(b)) if a != b => f.error(
                     TIME,
                     "XREF-03",
-                    COMMON,
+                    self.common,
                     format!(
                         "{} differs from {target} effective {}",
                         a.to_iso(),
@@ -623,7 +686,7 @@ impl Subject<'_> {
                     TIME,
                     Class::Undetermined,
                     "XREF-03",
-                    COMMON,
+                    self.common,
                     format!("{target}: not both fixed dates"),
                     file,
                     &ptr,

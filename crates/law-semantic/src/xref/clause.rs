@@ -417,6 +417,7 @@ fn split_outcomes_do_not_warn_and_unknown_upper_bounds_stop_later_checks() {
             this: "S",
             file: String::new(),
             h: &h,
+            common: COMMON,
         };
         let mut out = Outcome::default();
         assert_eq!(
