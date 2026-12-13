@@ -156,9 +156,10 @@ fn windows_reserved(component: &str) -> bool {
 }
 
 const MAX_FILE: u64 = 16 * 1024 * 1024;
-/// The largest input bundle. This does not bound the fetch's peak disk use.
+/// The largest input bundle.
 const MAX_BUNDLE: u64 = 1024 * 1024 * 1024;
-/// The largest object store accepted after fetch, including packed history.
+/// The largest object store a fetch may write, including packed history. It
+/// is checked before the fetch starts (`fetch_bound`) and again after it ends.
 const MAX_OBJECT_STORE: u64 = 1024 * 1024 * 1024;
 const MAX_TOTAL: u64 = 128 * 1024 * 1024;
 const MAX_ENTRIES: usize = 100_000;
@@ -290,7 +291,8 @@ fn terminate(child: &mut std::process::Child) -> Result<(), GitError> {
     Ok(())
 }
 
-/// Check stored bytes, not decompressed object sizes or peak fetch disk usage.
+/// Check the bytes stored after a fetch. `fetch_bound` has already bounded what
+/// the fetch could write; this checks the result independently of git's import.
 fn check_object_store(root: &Path, limit: u64) -> Result<(), GitError> {
     let start = std::time::Instant::now();
     let io = |e: std::io::Error| {
@@ -348,6 +350,71 @@ fn check_object_store(root: &Path, limit: u64) -> Result<(), GitError> {
         }
     }
     Ok(())
+}
+
+/// Pack index bytes per object at most: the object name (up to SHA-256), the
+/// CRC32, the 32-bit and 64-bit offsets, and the reverse-index entry.
+const INDEX_PER_OBJECT: u64 = 32 + 4 + 4 + 8 + 4;
+/// Pack index bytes independent of the object count (headers, the fan-out
+/// table, trailers), with slack.
+const INDEX_FIXED: u64 = 8 * 1024;
+/// The longest bundle header line read: an object name and a ref name.
+const MAX_HEADER_LINE: u64 = 64 * 1024;
+
+/// The most bytes fetching `bundle` (of `size` bytes) can add to an empty object
+/// store, read from the bundle header and the pack header before git runs.
+///
+/// git imports a bundle with `index-pack --fix-thin --stdin`, whatever the
+/// object count: it copies the pack as it is (an empty repository has no bases
+/// to complete a thin pack with), and writes an index and a reverse index sized
+/// by the object count. Objects are inflated and deltas resolved only in memory
+/// to name them, so a highly compressible pack never expands on disk; the bound
+/// is the pack's bytes plus the index for the declared object count. A pack
+/// whose declared count differs from its content is refused by index-pack.
+fn fetch_bound(bundle: &Path, size: u64) -> Result<u64, GitError> {
+    use std::io::{BufRead, Read};
+    let unreadable = |e: std::io::Error| GitError::Bundle(format!("bundle unreadable: {e}"));
+    let invalid = |why: &str| GitError::Bundle(format!("not a git bundle: {why}"));
+    let mut reader = std::io::BufReader::new(std::fs::File::open(bundle).map_err(unreadable)?);
+    let mut header = 0u64;
+    let mut line = Vec::new();
+    let mut first = true;
+    loop {
+        line.clear();
+        let n = (&mut reader)
+            .take(MAX_HEADER_LINE + 1)
+            .read_until(b'\n', &mut line)
+            .map_err(unreadable)?;
+        if line.last() != Some(&b'\n') {
+            return Err(invalid(if n as u64 > MAX_HEADER_LINE {
+                "header line too long"
+            } else {
+                "header ends early"
+            }));
+        }
+        header += n as u64;
+        if first {
+            if line != b"# v2 git bundle\n" && line != b"# v3 git bundle\n" {
+                return Err(invalid("unknown signature"));
+            }
+            first = false;
+        } else if line == b"\n" {
+            break;
+        }
+    }
+    let mut pack = [0u8; 12];
+    reader
+        .read_exact(&mut pack)
+        .map_err(|_| invalid("no pack header"))?;
+    let version = u32::from_be_bytes([pack[4], pack[5], pack[6], pack[7]]);
+    if &pack[..4] != b"PACK" || !matches!(version, 2 | 3) {
+        return Err(invalid("no pack header"));
+    }
+    let objects = u64::from(u32::from_be_bytes([pack[8], pack[9], pack[10], pack[11]]));
+    Ok(size
+        .saturating_sub(header)
+        .saturating_add(objects.saturating_mul(INDEX_PER_OBJECT))
+        .saturating_add(INDEX_FIXED))
 }
 
 /// Why a git command that ran to the end failed.
@@ -461,6 +528,13 @@ impl Bundle {
         if size > MAX_BUNDLE {
             return Err(GitError::Bundle(format!(
                 "bundle is larger than {MAX_BUNDLE} bytes"
+            )));
+        }
+        // Refuse before git writes anything, so a fetch never fills the disk.
+        let bound = fetch_bound(&bundle, size)?;
+        if bound > store_limit {
+            return Err(GitError::Bundle(format!(
+                "bundle may import up to {bound} bytes, more than {store_limit}"
             )));
         }
         let b = Bundle {
@@ -1183,6 +1257,174 @@ pub(crate) mod tests {
                 Err(GitError::Io(_))
             ));
         }
+    }
+
+    /// Bytes stored under the object store, as `check_object_store` counts them.
+    fn stored(b: &Bundle) -> u64 {
+        let mut total = 0;
+        let mut pending = vec![b.dir.join("objects")];
+        while let Some(dir) = pending.pop() {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let entry = entry.unwrap();
+                let metadata = entry.metadata().unwrap();
+                if metadata.is_dir() {
+                    pending.push(entry.path());
+                } else {
+                    total += metadata.len();
+                }
+            }
+        }
+        total
+    }
+
+    /// Deterministic bytes that zlib cannot compress.
+    fn noise(len: usize, mut seed: u64) -> Vec<u8> {
+        (0..len)
+            .map(|_| {
+                seed = seed
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                (seed >> 56) as u8
+            })
+            .collect()
+    }
+
+    #[test]
+    fn compressible_and_delta_packs_never_expand_on_disk() {
+        // 64 MiB of zeros compresses to a small pack; twenty versions of an
+        // incompressible 1 MiB file are stored as one base and small deltas.
+        // Inflated, either would be tens of MiB; the store stays within the bound.
+        let s = Scratch::new();
+        let zeros = s.bundle_with(&vec![0u8; 64 << 20], &[("100644", "blob", "z")]);
+        let size = std::fs::metadata(&zeros).unwrap().len();
+        let bound = fetch_bound(&zeros, size).unwrap();
+        assert!(bound < 1 << 20, "{bound}");
+        let b = Bundle::open_with_store_limit(&zeros, bound).unwrap();
+        assert!(stored(&b) <= bound, "{} > {bound}", stored(&b));
+
+        let s = Scratch::new();
+        let mut content = noise(1 << 20, 7);
+        let mut parent: Option<String> = None;
+        for i in 0..20u8 {
+            content[usize::from(i) * 4096] = i;
+            let blob = s.run(&["hash-object", "-w", "--stdin"], Some(&content));
+            let spec = format!("100644 blob {blob}\tf\n");
+            let tree = s.run(&["mktree"], Some(spec.as_bytes()));
+            let mut args = vec!["commit-tree", tree.as_str(), "-m", "t"];
+            if let Some(p) = &parent {
+                args.extend(["-p", p.as_str()]);
+            }
+            parent = Some(s.run(&args, None));
+        }
+        let deltas = s.bundle_head(parent.as_deref().unwrap());
+        let size = std::fs::metadata(&deltas).unwrap().len();
+        let bound = fetch_bound(&deltas, size).unwrap();
+        assert!(bound < 2 << 20, "{bound}");
+        let b = Bundle::open_with_store_limit(&deltas, bound).unwrap();
+        assert!(stored(&b) <= bound, "{} > {bound}", stored(&b));
+    }
+
+    #[test]
+    fn bundles_over_the_store_bound_are_refused_before_fetch() {
+        let s = Scratch::new();
+        let bundle = s.bundle_with(&vec![b'a'; 8 << 20], &[("100644", "blob", "a")]);
+        let size = std::fs::metadata(&bundle).unwrap().len();
+        let bound = fetch_bound(&bundle, size).unwrap();
+        // Three objects: blob, tree, commit.
+        assert!(bound >= size + 3 * INDEX_PER_OBJECT, "{bound}");
+        match Bundle::open_with_store_limit(&bundle, bound - 1) {
+            Err(GitError::Bundle(e)) => assert!(e.starts_with("bundle may import up to "), "{e}"),
+            other => panic!("{:?}", other.err()),
+        }
+        assert!(Bundle::open_with_store_limit(&bundle, bound).is_ok());
+
+        // A pack header declaring more objects than the store can index is
+        // refused whatever the bundle's size.
+        let dir = s.0.join("forged");
+        std::fs::create_dir_all(&dir).unwrap();
+        let forged = dir.join("many.bundle");
+        let mut bytes = b"# v2 git bundle\n".to_vec();
+        bytes.extend(format!("{} refs/heads/main\n\n", "1".repeat(40)).bytes());
+        bytes.extend(b"PACK\0\0\0\x02\xff\xff\xff\xff");
+        std::fs::write(&forged, &bytes).unwrap();
+        match Bundle::open(&forged) {
+            Err(GitError::Bundle(e)) => assert!(e.starts_with("bundle may import up to "), "{e}"),
+            other => panic!("{:?}", other.err()),
+        }
+    }
+
+    #[test]
+    fn bundle_headers_are_read_like_git() {
+        let s = Scratch::new();
+        let dir = s.0.join("headers");
+        std::fs::create_dir_all(&dir).unwrap();
+        let bound = |name: &str, bytes: &[u8]| {
+            let path = dir.join(name);
+            std::fs::write(&path, bytes).unwrap();
+            fetch_bound(&path, bytes.len() as u64)
+        };
+        let pack = b"PACK\0\0\0\x02\0\0\0\x05trailing";
+        let oid = "1".repeat(40);
+        for (name, head) in [
+            ("v2", format!("# v2 git bundle\n{oid} refs/heads/main\n\n")),
+            (
+                "v3",
+                format!(
+                    "# v3 git bundle\n@object-format=sha1\n-{oid} c\n{oid} refs/heads/main\n\n"
+                ),
+            ),
+        ] {
+            let mut bytes = head.clone().into_bytes();
+            bytes.extend(pack);
+            assert_eq!(
+                bound(name, &bytes),
+                Ok(pack.len() as u64 + 5 * INDEX_PER_OBJECT + INDEX_FIXED),
+                "{name}"
+            );
+        }
+        let refused = |name: &str, bytes: Vec<u8>, why: &str| match bound(name, &bytes) {
+            Err(GitError::Bundle(e)) => assert_eq!(e, format!("not a git bundle: {why}")),
+            other => panic!("{name}: {other:?}"),
+        };
+        let mut long = format!("# v2 git bundle\n{oid} refs/heads/").into_bytes();
+        long.extend(vec![b'a'; usize::try_from(MAX_HEADER_LINE).unwrap()]);
+        long.extend(b"\n\n");
+        long.extend(pack);
+        refused("long", long, "header line too long");
+        refused(
+            "sig",
+            b"# v4 git bundle\n\nPACK".to_vec(),
+            "unknown signature",
+        );
+        refused(
+            "crlf",
+            b"# v2 git bundle\r\n\r\nPACK".to_vec(),
+            "unknown signature",
+        );
+        refused(
+            "open",
+            format!("# v2 git bundle\n{oid} m\n").into_bytes(),
+            "header ends early",
+        );
+        refused(
+            "nopack",
+            b"# v2 git bundle\n\nPACX\0\0\0\x02\0\0\0\x01".to_vec(),
+            "no pack header",
+        );
+        refused(
+            "short",
+            b"# v2 git bundle\n\nPACK\0\0".to_vec(),
+            "no pack header",
+        );
+        refused(
+            "v4",
+            b"# v2 git bundle\n\nPACK\0\0\0\x04\0\0\0\x01".to_vec(),
+            "no pack header",
+        );
+        assert!(matches!(
+            fetch_bound(&dir.join("absent"), 0),
+            Err(GitError::Bundle(e)) if e.starts_with("bundle unreadable: ")
+        ));
     }
 
     #[test]
