@@ -273,9 +273,9 @@ fn untrusted_labels_do_not_panic() {
 }
 
 /// #120: an appended material has no number to compare and TYPE-07 does
-/// not compare titles, so whether a label naming an appendix is named by
-/// number is open (#123). Until then it is undetermined whatever its nodes,
-/// including a table under a supplement or an article.
+/// not compare titles, so a label naming an appendix is not named by number
+/// and is undetermined whatever its nodes, including a table under a
+/// supplement or an article (law-of-japan/loj-spec#260; #131).
 #[test]
 fn appendix_labels_stay_undetermined() {
     let table1 = "law/appendix/table-1";
