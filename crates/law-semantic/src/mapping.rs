@@ -107,8 +107,6 @@ fn parse(source: &str) -> Vec<Block> {
     roots
 }
 
-/// A named group from a profile regex. The group is known to exist (checked at
-/// profile load) but may be optional in the pattern; absent reads as empty.
 /// Append `items` to the list `field` of `node`. Every node comes from
 /// [`Mapper::node`], which creates the list fields; a field that is missing or
 /// not a list is replaced by a new list, so a mapping never panics.
@@ -130,6 +128,8 @@ fn extent(blocks: &[Block]) -> Option<(usize, usize)> {
     Some((blocks.first()?.start, blocks.last()?.end))
 }
 
+/// A named group from a profile regex. The group is known to exist (checked at
+/// profile load) but may be optional in the pattern; absent reads as empty.
 fn group<'t>(caps: &regex::Captures<'t>, name: &str) -> &'t str {
     caps.name(name).map_or("", |m| m.as_str())
 }
