@@ -1,0 +1,13 @@
+schemaVersion: loj-registry/v1alpha2
+id: 5jr8n3y2qe
+status: active
+identity:
+  evidence: [{source: sample, locator: 一頁}]
+  verification: {state: confirmed}
+collection: {state: collected}
+repository: {location: "https://example.org/5jr8n3y2qe", canonicalBranch: main}
+sources:
+  - {id: sample, kind: other, title: 架空資料, glyphPreservation: preserved}
+numbers: []
+externalIds: []
+names: []

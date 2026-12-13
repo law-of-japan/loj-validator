@@ -586,13 +586,19 @@ fn package_v1alpha2() {
 }
 
 #[test]
-fn draft_sources() {
+fn glyphs_v1alpha3() {
     suite("loj-glyphs/v1alpha3");
+}
+#[test]
+fn collation_v1alpha1() {
     suite("loj-collation/v1alpha1");
 }
 #[test]
-fn draft_clauses() {
+fn package_v1alpha4() {
     suite("v1alpha4");
+}
+#[test]
+fn common_v1alpha3() {
     suite("common/v1alpha3");
 }
 #[test]

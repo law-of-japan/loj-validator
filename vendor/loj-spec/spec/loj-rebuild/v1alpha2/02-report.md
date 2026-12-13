@@ -5,7 +5,7 @@
 - 再構築報告は、法令リポジトリの最上位の`rebuild.yaml`とする。一つのRecordにつき一つとし、再構築を進めるたびに同じファイルを更新する。過去の内容は、正本のGit履歴で追う。
 - 旧リポジトリから移していないRecord（新しく登録したRecord）には、再構築報告を置かない。
 - `schemaVersion`は厳密に`loj-rebuild/v1alpha2`でなければならない（MUST）。ほかの値（知らない版を含む）のファイルは、処理不能として未完了とし、不合格にしない（[VAL-04](../../common/v1alpha2/03-validation.md)）。YAMLのデータモデルは[CORE-03](../../common/v1alpha2/01-overview.md)に従う。ファイルは、その`schemaVersion`のschemaに合わなければならない（MUST）。schemaは閉じており、未知のフィールドを拒否する。schemaに合わない箇所の診断の規則は、[VAL-07](../../common/v1alpha2/03-validation.md)による。
-- 再構築報告の検査では、版パッケージと本報告の版が[REB-01](01-rebuild.md)の組に当たらない場合、[VAL-04](../../common/v1alpha2/03-validation.md)の処理不能の理由を本報告の版の診断（REBR-01）で示す。
+- 再構築報告の検査では、Recordのファイルの版が対応表のどの組にも当たらない場合（版パッケージと本報告の版が[REB-01](01-rebuild.md)の組に当たらない場合を含む）、[VAL-04](../../common/v1alpha2/03-validation.md)の処理不能の理由を本報告の版の診断（REBR-01）で示す。この診断は、本報告ごとに一件とし、位置は定めない。`rebuild.yaml`の`schemaVersion`が知らない値の場合は、上の知らない版の処理不能による。組に当たらない入力では、どの共通の型の版の規則を適用するかが決まらないが、再構築報告の検査の対象の`rebuild.yaml`の版は決まるためである。共通の型v1alpha3が組に当たらない理由を示すCORE-05の診断（[VAL-04](../../common/v1alpha3/03-validation.md)）は、再構築報告の検査には使わない。
 - 再構築報告は正本に属するが、法令の状態のデータではない（REB-06）。
 - 再構築報告だけを変える変更の種類は`metadata`とする（[CHG-01](../../common/v1alpha2/07-changes.md)）。
 - 再構築報告の検査（schema、Revision・Source・ノードIDの解決、旧commitの存在（旧リポジトリを取得できる場合））は、適合レベルの外で行う。その結果を、法令データの適合として主張してはならない（MUST NOT）。

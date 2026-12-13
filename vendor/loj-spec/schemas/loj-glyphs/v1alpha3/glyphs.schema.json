@@ -86,7 +86,10 @@
             ]
           },
           "evidence": {
-            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList"
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/GlyphEvidence"
+            }
           },
           "verification": {
             "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Verification"
@@ -183,7 +186,7 @@
             }
           },
           {
-            "$comment": "GLYPH-05: illegible takes basis otherSource or undetermined (omitted = undetermined). Without otherSource the recorded text is 〓. With otherSource it has no 〓 and two or more evidence entries; that they point to distinct Sources, one of kind promulgation or officialCorrection and another not of kind egov or index, is checked by the validator.",
+            "$comment": "GLYPH-05: illegible takes basis otherSource or undetermined (omitted = undetermined). Without otherSource the recorded text is 〓. With otherSource it has no 〓 and two or more evidence entries; that they point to distinct Sources, one of kind promulgation or officialCorrection and another not of kind egov or index, is checked by the validator. With otherSource every evidence entry has a role (GLYPH-05); that each role occurs at least once, that the illegible ones point to a promulgation or officialCorrection Source and the readable ones to a Source not of kind egov or index is checked by the validator.",
             "if": {
               "properties": {
                 "kind": {
@@ -216,7 +219,12 @@
                     "pattern": "^[^〓]+$"
                   },
                   "evidence": {
-                    "minItems": 2
+                    "minItems": 2,
+                    "items": {
+                      "required": [
+                        "role"
+                      ]
+                    }
                   }
                 }
               },
@@ -224,6 +232,15 @@
                 "properties": {
                   "recorded": {
                     "const": "〓"
+                  },
+                  "evidence": {
+                    "items": {
+                      "not": {
+                        "required": [
+                          "role"
+                        ]
+                      }
+                    }
                   }
                 }
               }
@@ -264,6 +281,32 @@
                 }
               }
             }
+          },
+          {
+            "$comment": "GLYPH-05: only an illegible note with basis otherSource gives its evidence entries a role.",
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "illegible"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "else": {
+              "properties": {
+                "evidence": {
+                  "items": {
+                    "not": {
+                      "required": [
+                        "role"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         ]
       },
@@ -275,5 +318,39 @@
     "schemaVersion",
     "revision",
     "notes"
-  ]
+  ],
+  "$defs": {
+    "GlyphEvidence": {
+      "$comment": "GLYPH-05: an Evidence (TYPE-03) of a glyph note, with the role of the place in an illegible note supplied from another source.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/localId"
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/digest"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "role": {
+          "enum": [
+            "illegible",
+            "readable"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "locator"
+      ]
+    }
+  }
 }

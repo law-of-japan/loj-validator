@@ -7,9 +7,9 @@
 
   | マーカー | 必須の属性 | 任意の属性 | 要件 |
   |---|---|---|---|
-  | `paragraph` | `number` | `numbering`（`explicit`／`implicit`）、`caption`（`present`） | [PARA-01](09-structures.md)、[PARA-02](09-structures.md) |
-  | `item` | `number` | — | |
-  | `subitem` | `level`、`number` | — | |
+  | `paragraph` | `number` | `numbering`（`explicit`／`implicit`）、`caption`（`present`）、`display-length` | [PARA-01](09-structures.md)、[PARA-02](09-structures.md)、[DISP-01](#disp-01-表示番号) |
+  | `item` | `number` | `display-length` | [DISP-01](#disp-01-表示番号) |
+  | `subitem` | `level`、`number` | `display-length` | [DISP-01](#disp-01-表示番号) |
   | `list` | `number` | — | [LIST-01](09-structures.md) |
   | `table` | `number` | — | [TABLE-01](09-structures.md) |
   | `row` | `key` | `role`（`header`） | [TABLE-02](09-structures.md) |
@@ -19,9 +19,10 @@
   | `toc` | — | — | [TOC-01](09-structures.md) |
   | `amendment` | `number` | `instruction`（`implicit`） | [AMEND-01](09-structures.md) |
   | `amendment-content` | — | — | [AMEND-01](09-structures.md)、[AMEND-02](09-structures.md) |
+  | `heading` | `kind`（`part`／`chapter`／`section`／`subsection`／`division`／`article`）、`number` | — | [HEAD-05](04-headings.md#head-05-底本の誤りのある見出し)。終了のマーカーを持たない |
 
 - `<!--`の直後、マーカーの名前と最初の属性の間、属性の間、最後の属性（属性がなければ名前）と`-->`の間には、ASCII空白をちょうど1個置く。タブ、改行、引用符、2個以上の連続した空白、末尾の空白を禁止する。属性の順は任意とする。
-- 未知の属性、属性の重複・欠落、未知のマーカーは違反とする。終了のマーカーは属性を持たない。
+- 未知の属性、属性の重複・欠落、未知のマーカーは違反とする。終了のマーカーは属性を持たない。`end-heading`は未知のマーカーである。
 
 ```markdown
 <!-- loj:paragraph number=1 -->
@@ -37,7 +38,7 @@
 
 ## DIR-02 対応・入れ子・空の禁止
 
-- すべての開始のマーカーは、同じファイルの中に、明示的に対応する終了のマーカーを持たなければならない（MUST）。最も内側を、同じ種類の終了で閉じる。省略、交差、余分な終了、見出しやEOFを越える未閉鎖は違反とする。改正内容の直下の見出しは、改正内容とそれを囲むマーカーを閉じないので、これを越える未閉鎖に当たらない（[AMEND-02](09-structures.md)）。
+- `heading`を除くすべての開始のマーカーは、同じファイルの中に、明示的に対応する終了のマーカーを持たなければならない（MUST）。最も内側を、同じ種類の終了で閉じる。省略、交差、余分な終了、見出しやEOFを越える未閉鎖は違反とする。改正内容の直下の見出しは、改正内容とそれを囲むマーカーを閉じないので、これを越える未閉鎖に当たらない（[AMEND-02](09-structures.md)）。
 - 親は次のとおりでなければならない（MUST）。
 
   | マーカー | 親 |
@@ -51,6 +52,7 @@
   | `amendment-content` | Amendment |
   | `row` | Table |
   | `cell` | Row |
+  | `heading` | なし（文書の直下）、または改正内容。開いているほかのコンテナの中に置けない（[HEAD-05](04-headings.md#head-05-底本の誤りのある見出し)） |
   | `enact-statement`、`toc`、`preamble` | なし（文書の直下。位置は[PRE-01](09-structures.md)・[PRE-02](09-structures.md)・[TOC-01](09-structures.md)） |
 
 - 兄弟の同じ種類・同じlevelの`number`は一意とする。
@@ -60,6 +62,11 @@
 ## DISP-01 表示番号
 
 - 表示番号は、本文の最初の空でない行の先頭のtoken（ASCII空白または全角空白で終わる）で検査する。`caption=present`の項では、見出しの行を除き、その次の空でない行で検査する（[PARA-02](09-structures.md)）。
+- マーカーに`display-length`（1〜99の十進。字句は[マーカーの文法](../../grammar/v1alpha4/directives.ebnf)による）があるときは、上の箇条で検査する行（`caption=present`の項では見出しの行の次の空でない行）の先頭から`display-length`の値の数のコードポイントを表示番号とし、空白で終わることを求めない。原典で表示番号と本文の間に区切りがない場合（『法令全書』の「一重罪」等）は、空白を加えずに原文のまま書き、`display-length`に表示番号の字数を書かなければならない（MUST）。漢数字の表示番号に漢字の本文が続くと、区切りなしでは表示番号の終わりが決まらない（「十一人ノ…」は、表示番号が「十一」とも「十」とも読める）ためである。
+  - 表示番号の直後の字がASCII空白または全角空白である場合は、`display-length`を書いてはならない（MUST NOT）。区切りのある表示番号は、先頭のtokenで読む。
+  - `display-length`の字数の表示番号の後にも、同じ行に空でない本文を置く規則（下の「番号に続く同じ行に、空でない本文を置く」）が及ぶ。字数が行の長さ以上であれば、その規則の違反となる。
+  - `numbering=implicit`の項には、`display-length`を書いてはならない（MUST NOT）。`display-length`を書いた第1項は、先頭の字を表示番号として置く項であり、その字は下の字種と番号の規則で検査する。
+  - 原典に区切りがあるかどうかは、原典と比べて確かめる。区切りの空白を加えて書いた本文は、原典の字の列と一致しない。
 - 表示番号の字種は、種類ごとに次のとおりとする。本文の枝番号は`の`または`ノ`で区切る。
 
   | 種類 | 許す字種 |

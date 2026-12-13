@@ -71,6 +71,58 @@ pub(crate) fn other_source_evidence(note: &Value, kinds: &SourceKinds) -> bool {
     promulgated && non_draft.len() >= 2
 }
 
+/// GLYPH-05 of loj-glyphs/v1alpha3 (`true` for a note it does not concern):
+/// every evidence entry of an `illegible` note with `basis: otherSource` has a
+/// `role`; each role occurs at least once; a `role: illegible` entry points to
+/// the promulgated text (`promulgation` or `officialCorrection`), and a
+/// `role: readable` entry points to a Source that is none of the illegible
+/// entries' Sources and is not of kind `egov` or `index`. Sources that are not
+/// in `kinds` or have no single kind satisfy neither role.
+pub(crate) fn other_source_roles(note: &Value, kinds: &SourceKinds) -> bool {
+    if note["kind"] != "illegible" || note["basis"] != "otherSource" {
+        return true;
+    }
+    let evidence = list(&note["evidence"]);
+    let kind = |e: &Value| match e["source"].as_str().and_then(|s| kinds.get(s)) {
+        Some(Some(k)) => Some(k.as_str()),
+        _ => None,
+    };
+    let illegible: HashSet<&str> = evidence
+        .iter()
+        .filter(|e| e["role"] == "illegible")
+        .filter_map(|e| e["source"].as_str())
+        .collect();
+    let (mut seen_illegible, mut seen_readable) = (false, false);
+    for e in evidence {
+        let ok = match e["role"].as_str() {
+            Some("illegible") => {
+                seen_illegible = true;
+                matches!(kind(e), Some("promulgation" | "officialCorrection"))
+            }
+            Some("readable") => {
+                seen_readable = true;
+                e["source"].as_str().is_some_and(|s| !illegible.contains(s))
+                    && kind(e).is_some_and(|k| !matches!(k, "egov" | "index"))
+            }
+            _ => false,
+        };
+        if !ok {
+            return false;
+        }
+    }
+    seen_illegible && seen_readable
+}
+
+/// GLYPH-05 for an `illegible` note read in another source, under the rule of
+/// the version of its notes file.
+pub(crate) fn other_source_supported(version: &str, note: &Value, kinds: &SourceKinds) -> bool {
+    if version == GLYPHS_V3 {
+        other_source_roles(note, kinds)
+    } else {
+        other_source_evidence(note, kinds)
+    }
+}
+
 pub const SCHEMA: &str =
     include_str!("../../../../vendor/loj-spec/schemas/loj-glyphs/v1alpha1/glyphs.schema.json");
 pub const SCHEMA_V2: &str =
@@ -113,8 +165,17 @@ fn classify(
     instance: &str,
     glyphs: &'static str,
 ) -> (Check, &'static str, &'static str) {
-    if glyphs == GLYPHS_V3 && instance.contains("/evidence/") {
-        return (EV, "TYPE-03", super::collation::COMMON);
+    if glyphs == GLYPHS_V3 {
+        // GLYPH-05 gives the evidence of a note read in another source a
+        // `role`; the other errors in an evidence entry are TYPE-03.
+        if schema_path.starts_with("/properties/notes/items/allOf/")
+            || instance.rsplit('/').next() == Some("role")
+        {
+            return (EV, "GLYPH-05", glyphs);
+        }
+        if instance.contains("/evidence/") {
+            return (EV, "TYPE-03", super::collation::COMMON);
+        }
     }
     if let Some((check, rule)) = common_type_rule(schema_path) {
         if !schema_path.contains("/$defs/revisionId") {
@@ -174,6 +235,10 @@ impl Texts {
         let mut nodes = HashMap::new();
         walk(&ast["root"], &mut nodes);
         Texts { nodes }
+    }
+    /// The own text, display and heading flag of a node.
+    pub(crate) fn get(&self, id: &str) -> Option<&(String, String, bool)> {
+        self.nodes.get(id)
     }
     pub(crate) fn contains(&self, id: &str) -> bool {
         self.nodes.contains_key(id)
@@ -376,12 +441,16 @@ fn document(
                 );
             }
         }
-        if !other_source_evidence(n, sources) {
+        if !other_source_supported(sv, n, sources) {
             f.error(
                 EV,
                 "GLYPH-05",
                 sv,
-                "an illegible note read in another source needs the promulgated text and a distinct non-draft source",
+                if sv == GLYPHS_V3 {
+                    "an illegible note read in another source needs an illegible place in the promulgated text and a readable place in a distinct non-draft source"
+                } else {
+                    "an illegible note read in another source needs the promulgated text and a distinct non-draft source"
+                },
                 file,
                 &format!("{p}/evidence"),
             );
@@ -731,6 +800,68 @@ mod tests {
         ] {
             assert!(other_source_evidence(&other, &kinds), "{other}");
         }
+    }
+
+    /// GLYPH-05 (loj-glyphs/v1alpha3): each evidence entry of a note read in
+    /// another source says which place it shows.
+    #[test]
+    fn a_glyph_read_in_another_source_gives_each_place_a_role() {
+        let kinds: SourceKinds = [
+            ("kanpo", "promulgation"),
+            ("seigo", "officialCorrection"),
+            ("kanpo2", "promulgation"),
+            ("original", "other"),
+            ("egov", "egov"),
+            ("index", "index"),
+        ]
+        .into_iter()
+        .map(|(a, b)| (a.to_owned(), Some(b.to_owned())))
+        .collect();
+        let note = |entries: &[(&str, Option<&str>)]| {
+            let evidence: Vec<_> = entries
+                .iter()
+                .map(|(s, r)| match r {
+                    Some(r) => json!({"source": s, "role": r}),
+                    None => json!({"source": s}),
+                })
+                .collect();
+            json!({"kind": "illegible", "basis": "otherSource", "evidence": evidence})
+        };
+        let (i, r) = (Some("illegible"), Some("readable"));
+        for ok in [
+            &[("kanpo", i), ("original", r)][..],
+            &[("seigo", i), ("kanpo", r)],
+            &[("kanpo", i), ("kanpo2", r)],
+            &[("kanpo", i), ("seigo", i), ("original", r), ("kanpo2", r)],
+        ] {
+            assert!(other_source_roles(&note(ok), &kinds), "{ok:?}");
+        }
+        for bad in [
+            // A role is missing.
+            &[("kanpo", None), ("original", r)][..],
+            &[("kanpo", i), ("original", r), ("egov", None)],
+            // The roles are swapped: the readable place is a draft.
+            &[("original", i), ("kanpo", r)],
+            &[("kanpo", i), ("egov", r)],
+            &[("kanpo", i), ("index", r)],
+            // No illegible place, or no readable place.
+            &[("kanpo", r), ("original", r)],
+            &[("kanpo", i), ("seigo", i)],
+            // The readable place is the illegible Source.
+            &[("kanpo", i), ("kanpo", r)],
+            &[("kanpo", i), ("unknown", r)],
+            &[],
+        ] {
+            assert!(!other_source_roles(&note(bad), &kinds), "{bad:?}");
+        }
+        assert!(other_source_roles(
+            &json!({"kind": "illegible", "basis": "undetermined", "evidence": [{"source": "egov"}]}),
+            &kinds
+        ));
+        // Earlier versions keep the rule without roles.
+        let old = note(&[("kanpo", None), ("original", None)]);
+        assert!(other_source_supported(GLYPHS_V2, &old, &kinds));
+        assert!(!other_source_supported(GLYPHS_V3, &old, &kinds));
     }
 
     #[test]

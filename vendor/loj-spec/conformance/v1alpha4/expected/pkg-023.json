@@ -1,0 +1,113 @@
+{
+  "ast": {
+    "schemaVersion": "loj/v1alpha4",
+    "law": {
+      "id": "20990101-act-1",
+      "title": "架空の法令",
+      "type": "act",
+      "number": "架空法律第一号",
+      "promulgatedAt": "1880-07-17",
+      "language": "ja"
+    },
+    "root": {
+      "kind": "Law",
+      "id": "20990101-act-1",
+      "number": null,
+      "display": "架空の法令",
+      "content": [
+        {
+          "kind": "MainProvision",
+          "id": "20990101-act-1/main",
+          "number": null,
+          "display": "",
+          "content": [
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/119",
+              "number": "119",
+              "display": "第百十九條",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/119/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "甲ヲ罰ス\n"
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            },
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/120",
+              "number": "120",
+              "display": "第百二十條",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/120/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "乙ヲ罰ス\n"
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            },
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/121",
+              "number": "121",
+              "display": "第百二十條",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/121/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "丙ヲ罰ス\n"
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            },
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/122",
+              "number": "122",
+              "display": "第百二十二條",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/122/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "丁ヲ罰ス\n"
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

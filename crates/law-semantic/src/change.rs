@@ -295,6 +295,7 @@ fn check_bundle(
                 kind: &kind,
                 declared: &declared,
                 reviewed: reviewed(&message),
+                common: COMMON,
             };
             for c in parent.into_iter().chain(std::iter::once(&commit)) {
                 if let Err(why) = load_snapshot(b, c, repository, &change, &mut cache, &mut f) {
@@ -311,6 +312,10 @@ fn check_bundle(
             };
             let Some(Some(after)) = cache.get(&commit) else {
                 break 'commit;
+            };
+            let change = Change {
+                common: policy::common_of(before, after),
+                ..change
             };
             change.check_snapshots(
                 parent.map(String::as_str),
@@ -384,6 +389,10 @@ struct Change<'a> {
     /// `LoJ-Revisions`.
     declared: &'a [String],
     reviewed: bool,
+    /// The common version of the diagnostics of the commit: common/v1alpha3
+    /// when either side reads a history manifest of loj-history/v1alpha2
+    /// (combination 13), else common/v1alpha1. `migration` has its own.
+    common: &'static str,
 }
 
 #[cfg(test)]

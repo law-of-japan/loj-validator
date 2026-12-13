@@ -11,21 +11,32 @@ pub(super) enum Marker {
     EnactStatement,
     Toc,
     Open(Container),
+    /// HEAD-05 (loj/v1alpha4): the kind and canonical number of the heading
+    /// on the next line, whose label is not read. It has no closing marker.
+    Heading {
+        kind: Kind,
+        number: String,
+    },
 }
 
 /// An opening marker of a container, with the attributes its kind requires.
 pub(super) enum Container {
+    /// `display_length` (loj/v1alpha4 DISP-01): the code points of a display
+    /// number with no separator after it.
     Paragraph {
         number: String,
         implicit: bool,
         caption: bool,
+        display_length: Option<usize>,
     },
     Item {
         number: String,
+        display_length: Option<usize>,
     },
     Subitem {
         number: String,
         level: usize,
+        display_length: Option<usize>,
     },
     /// LIST-01: one line of an unnumbered enumeration.
     List {
@@ -112,12 +123,22 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
     {
         return Err(invalid());
     }
+    if let Some(attributes) = inner.strip_prefix("heading ") {
+        if version != super::Version::V1alpha4 {
+            return Err(invalid());
+        }
+        return heading(attributes);
+    }
     let mut words = inner.split(' ').filter(|s| !s.is_empty());
     let kind = Kind::from_marker(words.next().ok_or_else(invalid)?).ok_or_else(invalid)?;
+    let v4 = version == super::Version::V1alpha4;
     let allowed: &[&str] = match kind {
+        Kind::Paragraph if v4 => &["number", "numbering", "caption", "display-length"],
         Kind::Paragraph => &["number", "numbering", "caption"],
+        Kind::Item if v4 => &["number", "display-length"],
         Kind::Item | Kind::List | Kind::Table => &["number"],
         Kind::Amendment => &["number", "instruction"],
+        Kind::Subitem if v4 => &["number", "level", "display-length"],
         Kind::Subitem => &["number", "level"],
         Kind::Row if version != super::Version::V1alpha2 => &["key", "role"],
         Kind::Row => &["key"],
@@ -129,6 +150,7 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
     let mut header = false;
     let mut caption = false;
     let mut instruction_implicit = false;
+    let mut display_length = None;
     let mut error: Option<Invalid> = None;
     let mut seen = std::collections::HashSet::new();
     for word in words {
@@ -172,6 +194,14 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
                 }
                 key = Some(v.to_owned());
             }
+            // DISP-01 (loj/v1alpha4): 1 to 99 in decimal, no leading zero.
+            "display-length" => {
+                let n = v.parse::<usize>().ok().ok_or_else(invalid)?;
+                if !(1..=99).contains(&n) || n.to_string() != v {
+                    return Err(invalid());
+                }
+                display_length = Some(n);
+            }
             "rowspan" | "colspan" => match span(v) {
                 Ok(n) if k == "rowspan" => rowspan = Some(n),
                 Ok(n) => colspan = Some(n),
@@ -193,13 +223,18 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
             number: number?,
             implicit: numbering.unwrap_or(false),
             caption,
+            display_length,
         }),
-        Kind::Item => Marker::Open(Container::Item { number: number? }),
+        Kind::Item => Marker::Open(Container::Item {
+            number: number?,
+            display_length,
+        }),
         Kind::List => Marker::Open(Container::List { number: number? }),
         Kind::Table => Marker::Open(Container::Table { number: number? }),
         Kind::Subitem => Marker::Open(Container::Subitem {
             number: number?,
             level: level.ok_or_else(invalid)?,
+            display_length,
         }),
         Kind::Row => Marker::Open(Container::Row {
             header,
@@ -218,9 +253,109 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
     })
 }
 
+/// The attributes of a `heading` marker: `kind` and `number`, each once.
+fn heading(attributes: &str) -> Result<Marker, Invalid> {
+    let (mut kind, mut num) = (None, None);
+    for word in attributes.split(' ') {
+        let (k, v) = word.split_once('=').ok_or_else(invalid)?;
+        match k {
+            "kind" if kind.is_none() => {
+                kind = Some(match v {
+                    "part" => Kind::Part,
+                    "chapter" => Kind::Chapter,
+                    "section" => Kind::Section,
+                    "subsection" => Kind::Subsection,
+                    "division" => Kind::Division,
+                    "article" => Kind::Article,
+                    _ => return Err(invalid()),
+                });
+            }
+            "number" if num.is_none() => {
+                num = Some(number(v, &['-'], Digits::Ascii).ok_or_else(invalid)?);
+            }
+            _ => return Err(invalid()),
+        }
+    }
+    Ok(Marker::Heading {
+        kind: kind.ok_or_else(invalid)?,
+        number: num.ok_or_else(invalid)?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// HEAD-05 (loj/v1alpha4): a `heading` marker gives a kind and a number
+    /// and has no closing marker.
+    #[test]
+    fn heading_markers() {
+        let v4 = |s: &str| parse_marker(s, super::super::Version::V1alpha4);
+        assert!(matches!(
+            v4("<!-- loj:heading kind=section number=4 -->"),
+            Ok(Marker::Heading { kind: Kind::Section, number }) if number == "4"
+        ));
+        assert!(matches!(
+            v4("<!-- loj:heading number=12-2 kind=article -->"),
+            Ok(Marker::Heading { kind: Kind::Article, number }) if number == "12-2"
+        ));
+        for bad in [
+            "<!-- loj:heading -->",
+            "<!-- loj:heading kind=section -->",
+            "<!-- loj:heading number=4 -->",
+            "<!-- loj:heading kind=paragraph number=4 -->",
+            "<!-- loj:heading kind=section number=4 kind=section -->",
+            "<!-- loj:heading kind=section number=04 -->",
+            "<!-- loj:heading kind=section  number=4 -->",
+            "<!-- loj:heading kind=section number=4 caption=present -->",
+            "<!-- loj:end-heading -->",
+        ] {
+            assert!(v4(bad).is_err(), "{bad}");
+        }
+        assert!(parse_marker(
+            "<!-- loj:heading kind=section number=4 -->",
+            super::super::Version::V1alpha3
+        )
+        .is_err());
+    }
+
+    /// DISP-01 (loj/v1alpha4): `display-length` is 1 to 99 without a leading
+    /// zero, on paragraphs, items and subitems, and unknown before v1alpha4.
+    #[test]
+    fn display_length_is_lexical_in_v1alpha4_only() {
+        let v4 = |s: &str| parse_marker(s, super::super::Version::V1alpha4);
+        for ok in [
+            "<!-- loj:item number=1 display-length=1 -->",
+            "<!-- loj:item display-length=99 number=1 -->",
+            "<!-- loj:paragraph number=2 display-length=3 caption=present -->",
+            "<!-- loj:subitem level=1 number=1 display-length=2 -->",
+        ] {
+            assert!(v4(ok).is_ok(), "{ok}");
+        }
+        assert!(matches!(
+            v4("<!-- loj:item number=1 display-length=12 -->"),
+            Ok(Marker::Open(Container::Item {
+                display_length: Some(12),
+                ..
+            }))
+        ));
+        for bad in [
+            "<!-- loj:item number=1 display-length=0 -->",
+            "<!-- loj:item number=1 display-length=01 -->",
+            "<!-- loj:item number=1 display-length=100 -->",
+            "<!-- loj:item number=1 display-length= -->",
+            "<!-- loj:item number=1 display-length=1 display-length=1 -->",
+            "<!-- loj:list number=1 display-length=1 -->",
+        ] {
+            assert!(v4(bad).is_err(), "{bad}");
+        }
+        assert!(marker("<!-- loj:item number=1 display-length=1 -->").is_err());
+        assert!(parse_marker(
+            "<!-- loj:item number=1 display-length=1 -->",
+            super::super::Version::V1alpha3
+        )
+        .is_err());
+    }
     #[test]
     fn grammar() {
         assert!(matches!(

@@ -421,6 +421,623 @@
       },
       "expected": "conformance/common/v1alpha3/expected/common-020.json",
       "success": false
+    },
+    {
+      "id": "common-021",
+      "title": "別表を指す部分を附属資料のノードで指す",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-021/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-021.json",
+      "success": true
+    },
+    {
+      "id": "common-022",
+      "title": "別表を指す部分を附則の項の中の表で指す",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-022/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-022.json",
+      "success": true
+    },
+    {
+      "id": "common-023",
+      "title": "条と別表を指す部分の条の番号が一致する",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-023/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-023.json",
+      "success": true
+    },
+    {
+      "id": "common-024",
+      "title": "条と別表を指す部分の条の番号が一致しない",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-024/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-024.json",
+      "success": false
+    },
+    {
+      "id": "common-025",
+      "title": "番号で指す部分の後の改正の動作と引いた字句を照合しない",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-025/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-025.json",
+      "success": true
+    },
+    {
+      "id": "common-026",
+      "title": "引いた字句の中の番号で照合しない",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-026/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-026.json",
+      "success": false
+    },
+    {
+      "id": "common-027",
+      "title": "附則の項を並べた下の階層に上の階層を補う",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-027/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-027.json",
+      "success": true
+    },
+    {
+      "id": "common-028",
+      "title": "補った附則の第二項に当たるノードがない",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-028/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-028.json",
+      "success": false
+    },
+    {
+      "id": "common-029",
+      "title": "番号で指す部分に続く内容で指す部分を子孫のノードで指す",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-029/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-029.json",
+      "success": true
+    },
+    {
+      "id": "common-030",
+      "title": "内容で指す部分の前の番号で指す部分が一致しない",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-030/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-030.json",
+      "success": false
+    },
+    {
+      "id": "common-031",
+      "title": "ほかの条項を受けて指す語を判定不能とする",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-031/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-031.json",
+      "success": true
+    },
+    {
+      "id": "common-032",
+      "title": "全部を判定不能とする",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-032/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-032.json",
+      "success": true
+    },
+    {
+      "id": "common-033",
+      "title": "番号で指す部分を含みnodesのないScopeを照合しない",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-033/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-033.json",
+      "success": true
+    },
+    {
+      "id": "common-034",
+      "title": "附則が二つ以上の版で附則で始まる列を判定不能とする",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-034/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-034.json",
+      "success": true
+    },
+    {
+      "id": "common-035",
+      "title": "かぎ括弧の対応が取れないtextを判定不能とする",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-035/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-035.json",
+      "success": true
+    },
+    {
+      "id": "common-036",
+      "title": "訂正で前に字を加え、後ろの注記の位置を直し忘れる",
+      "requirements": [
+        "CHG-02",
+        "GLYPH-04"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/valid/common-036/repo.bundle",
+        "base": "4f6f40b545150e3521902578fde9bd0ad71a20e5",
+        "head": "89a83dbdaadb629db03799262fcbb8a54f07b5e3"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-036.json",
+      "success": true
+    },
+    {
+      "id": "common-037",
+      "title": "訂正で前に字を加え、後ろの注記の位置を直す",
+      "requirements": [
+        "CHG-02",
+        "GLYPH-04"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/valid/common-037/repo.bundle",
+        "base": "4f6f40b545150e3521902578fde9bd0ad71a20e5",
+        "head": "01ec8f2d5dde1fca99b6ba10ba5c4422ae886733"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-037.json",
+      "success": true
+    },
+    {
+      "id": "common-038",
+      "title": "訂正で変わった部分にかかる注記を付け替える",
+      "requirements": [
+        "CHG-02",
+        "GLYPH-04"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/valid/common-038/repo.bundle",
+        "base": "4f6f40b545150e3521902578fde9bd0ad71a20e5",
+        "head": "7338c6e0fc67eae62bbf3fdd64b899ea01b1cfe0"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-038.json",
+      "success": true
+    },
+    {
+      "id": "common-039",
+      "title": "訂正で後ろに字を加え、前の注記の位置を誤って動かす",
+      "requirements": [
+        "CHG-02",
+        "GLYPH-04"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/valid/common-039/repo.bundle",
+        "base": "4f6f40b545150e3521902578fde9bd0ad71a20e5",
+        "head": "dde18a2259c51a7735f4adb7ea2cde25c9e262ce"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-039.json",
+      "success": true
+    },
+    {
+      "id": "common-040",
+      "title": "組13のRecordが組11・12のRecordを起点とする関係を記録する",
+      "requirements": [
+        "CORE-05",
+        "XREF-01",
+        "VAL-03",
+        "VAL-04"
+      ],
+      "check": "L4",
+      "category": "relationResolution",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-040/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-040/a",
+          "conformance/common/v1alpha3/valid/common-040/b"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-040.json",
+      "success": true
+    },
+    {
+      "id": "common-041",
+      "title": "組に当たらないRecordを読まない判定を続ける",
+      "requirements": [
+        "CORE-05",
+        "XREF-01",
+        "VAL-03",
+        "VAL-04"
+      ],
+      "check": "L4",
+      "category": "relationResolution",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/invalid/common-041/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/invalid/common-041/a",
+          "conformance/common/v1alpha3/invalid/common-041/b"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-041.json",
+      "success": false
+    },
+    {
+      "id": "common-042",
+      "title": "組に当たらないRecordがあっても、ほかの関係の違反で不合格",
+      "requirements": [
+        "CORE-05",
+        "XREF-01",
+        "VAL-03",
+        "VAL-04"
+      ],
+      "check": "L4",
+      "category": "relationResolution",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/invalid/common-042/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/invalid/common-042/a",
+          "conformance/common/v1alpha3/invalid/common-042/b"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-042.json",
+      "success": false
+    },
+    {
+      "id": "common-043",
+      "title": "月の精度の施行時点が基礎状態の確定日より前の月",
+      "requirements": [
+        "HIST-06",
+        "TIME-03",
+        "VAL-04"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-043/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-043.json",
+      "success": true
+    },
+    {
+      "id": "common-044",
+      "title": "月の精度の施行時点が基礎状態の確定日と同じ月",
+      "requirements": [
+        "HIST-06",
+        "TIME-03",
+        "VAL-04"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-044/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-044.json",
+      "success": true
+    },
+    {
+      "id": "common-045",
+      "title": "月の精度の終了の時点より後の月に施行される版",
+      "requirements": [
+        "HIST-12",
+        "TIME-03",
+        "VAL-04"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-045/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-045.json",
+      "success": true
+    },
+    {
+      "id": "common-046",
+      "title": "訂正と同じcommitで、宣言した版の照合記録を直す",
+      "requirements": [
+        "CHG-02",
+        "COLL-01"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/valid/common-046/repo.bundle",
+        "base": "4f6af542760629bad47d582c2d3acbb8614f109b",
+        "head": "790d68aa6b6d59099cb3221b44c4fc5061523aa6"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-046.json",
+      "success": true
+    },
+    {
+      "id": "common-047",
+      "title": "版を加えるcommitで、加えた版の照合記録を加える",
+      "requirements": [
+        "CHG-02",
+        "COLL-01"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/valid/common-047/repo.bundle",
+        "base": "fe9c39c6710ca4d0007f66e124cfdfdaed261ea3",
+        "head": "fe4649d7603acc887dd17aacb84d3149c9dfcb3d"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-047.json",
+      "success": true
+    },
+    {
+      "id": "common-048",
+      "title": "訂正で、宣言していない版の照合記録を変える",
+      "requirements": [
+        "CHG-02",
+        "COLL-01"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/invalid/common-048/repo.bundle",
+        "base": "4f6af542760629bad47d582c2d3acbb8614f109b",
+        "head": "3a6de3f5dbbacc9751f731c71aab365c97c05038"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-048.json",
+      "success": false
+    },
+    {
+      "id": "common-049",
+      "title": "施行時点が不明な収録開始の起点の後の版が施行済み",
+      "requirements": [
+        "XREF-04",
+        "XREF-07",
+        "XREF-08",
+        "XREF-09"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-049/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-049/source",
+          "conformance/common/v1alpha3/valid/common-049/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-049.json",
+      "success": true
+    },
+    {
+      "id": "common-050",
+      "title": "施行日が未定の改正の版がある",
+      "requirements": [
+        "XREF-04",
+        "XREF-07",
+        "XREF-08",
+        "XREF-09"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-050/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-050/source",
+          "conformance/common/v1alpha3/valid/common-050/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-050.json",
+      "success": true
+    },
+    {
+      "id": "common-051",
+      "title": "精度が月の施行時点の版がTより後",
+      "requirements": [
+        "XREF-04",
+        "XREF-07",
+        "XREF-08",
+        "XREF-09"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-051/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-051/source",
+          "conformance/common/v1alpha3/valid/common-051/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-051.json",
+      "success": true
+    },
+    {
+      "id": "common-052",
+      "title": "精度が月の施行時点の版の区間がTを含む",
+      "requirements": [
+        "XREF-04",
+        "XREF-07",
+        "XREF-08"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-052/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-052/source",
+          "conformance/common/v1alpha3/valid/common-052/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-052.json",
+      "success": true
+    },
+    {
+      "id": "common-053",
+      "title": "施行時点が不明な改正の版がある",
+      "requirements": [
+        "XREF-04",
+        "XREF-07",
+        "XREF-08"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-053/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-053/source",
+          "conformance/common/v1alpha3/valid/common-053/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-053.json",
+      "success": true
     }
   ]
 }

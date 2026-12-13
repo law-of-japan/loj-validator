@@ -1927,3 +1927,66 @@ fn unsupported_glyph_alone_is_uncertain_but_a_separate_difference_fails() {
         }
     }
 }
+
+/// HEAD-05 (loj/v1alpha4): a `heading` marker applies to the heading on its
+/// very next line, at a place where a structural heading may stand.
+#[test]
+fn heading_markers_attach_to_the_next_line_only() {
+    let dir = Scratch::new();
+    let article = |n: &str| {
+        format!("<!-- loj:paragraph number=1 -->\n{n}を罰する。\n<!-- loj:end-paragraph -->\n")
+    };
+    let check = |text: &str| package_version(&dir, "loj/v1alpha4", text);
+    // Attached, also in CRLF, the AST takes the marker's number.
+    for eol in ["\n", "\r\n"] {
+        let text = format!(
+            "# 第一条\n{}<!-- loj:heading kind=article number=2 -->\n# 弟二条\n{}",
+            article("甲"),
+            article("乙")
+        )
+        .replace('\n', eol);
+        let result = check(&text);
+        assert!(rules(&result).is_empty(), "{:?}", result.report.diagnostics);
+        let ast = result.ast.unwrap().to_string();
+        assert!(ast.contains("\"synthetic/main/article/2\""), "{ast}");
+        assert!(ast.contains("弟二条"), "{ast}");
+    }
+    // Followed by the end of the file, by text, or by another marker.
+    for text in [
+        format!("# 第一条\n{}<!-- loj:heading kind=article number=2 -->\n", article("甲")),
+        format!(
+            "# 第一条\n{}<!-- loj:heading kind=article number=2 -->\n<!-- loj:heading kind=article number=2 -->\n# 弟二条\n{}",
+            article("甲"),
+            article("乙")
+        ),
+    ] {
+        let found = rules(&check(&text));
+        assert!(found.contains(&"HEAD-05".to_owned()), "{text}: {found:?}");
+    }
+    // A supplement heading cannot take a marker.
+    dir.write("law.yaml", serde_json::json!({"schemaVersion":"loj/v1alpha4","law":{"id":"synthetic","title":"Synthetic law","type":"act","number":null,"promulgatedAt":null,"language":"ja"},"documents":[{"path":"main.md","parent":"main"},{"path":"s.md","parent":"supplement/s1"}],"supplements":[{"key":"s1","title":"附則"}]}).to_string());
+    dir.write("main.md", format!("# 第一条\n{}", article("甲")));
+    dir.write(
+        "s.md",
+        format!(
+            "<!-- loj:heading kind=article number=1 -->\n# 附則\n{}",
+            article("乙")
+        ),
+    );
+    let result = law_semantic::v1alpha2::check(&dir.0, &[Check::L0, Check::L1]);
+    assert!(
+        rules(&result).contains(&"HEAD-05".to_owned()),
+        "{:?}",
+        result.report.diagnostics
+    );
+    // Directly in an amendment content, a marker is allowed.
+    let text = format!(
+        "# 第一条\n<!-- loj:paragraph number=1 -->\n甲法の一部を次のように改正する。\n\
+<!-- loj:amendment number=1 -->\n第四条を次のように改める。\n<!-- loj:amendment-content -->\n\
+<!-- loj:heading kind=article number=4 -->\n# 弟四条\n{}<!-- loj:end-amendment-content -->\n\
+<!-- loj:end-amendment -->\n<!-- loj:end-paragraph -->\n",
+        article("丙")
+    );
+    let result = check(&text);
+    assert!(rules(&result).is_empty(), "{:?}", result.report.diagnostics);
+}

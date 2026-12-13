@@ -385,6 +385,7 @@
                 "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/evidenceList"
               },
               "glyphCheck": {
+                "$comment": "HIST-08, GLYPH-10: verified requires text.sources to point to a Source with glyphPreservation: preserved and one with kind: promulgation (checked by the validator).",
                 "enum": [
                   "verified",
                   "unverified"

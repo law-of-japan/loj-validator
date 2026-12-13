@@ -1,0 +1,10 @@
+schemaVersion: loj/v1alpha3
+law:
+  id: 5jr8n3y2qe
+  title: 架空雲改正法
+  type: act
+  number: 架空法律第二号
+  promulgatedAt: "2099-02-01"
+  language: ja
+documents:
+  - {path: main.md, parent: main}

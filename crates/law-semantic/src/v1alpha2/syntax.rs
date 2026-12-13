@@ -17,7 +17,7 @@ mod heading;
 mod scope;
 mod validation;
 
-pub(crate) use scope::align as align_scope;
+pub(crate) use scope::{align as align_scope, Rules as ScopeRules};
 
 use heading::{
     bare_article, caption_ok, compare_numbers, number, range_endpoints, subitem_number,
@@ -110,6 +110,9 @@ struct Node {
     rank: usize,
     implicit: bool,
     caption_present: bool,
+    /// DISP-01 (loj/v1alpha4): the code points of a display number written
+    /// without a separator.
+    display_length: Option<usize>,
     caption: Option<String>,
     key: Option<String>,
     header: bool,
@@ -139,6 +142,7 @@ impl Node {
             rank: 0,
             implicit: false,
             caption_present: false,
+            display_length: None,
             caption: None,
             key: None,
             header: false,
@@ -421,10 +425,35 @@ fn close(nodes: &mut [Node], index: usize, ctx: &mut Context) {
             p.end,
         );
     }
+    // DISP-01 (loj/v1alpha4): a display number written without a separator
+    // is its first `display-length` code points; it is never on an implicit
+    // paragraph, and never before a separator.
+    let line_at = |ctx: &mut Context, message: &str| {
+        let pos = positions.locate(offset, first_line_bytes);
+        ctx.diag("DISP-01", message, &pos.path, pos.start, pos.end);
+    };
     if n.implicit {
+        if n.display_length.is_some() {
+            line_at(ctx, "display-length on an implicitly numbered paragraph");
+        }
         return;
     }
-    let token = first_line.split([' ', '　']).next().unwrap_or("");
+    let token = match n.display_length {
+        Some(length) => {
+            let end = first_line
+                .char_indices()
+                .nth(length)
+                .map_or(first_line.len(), |(i, _)| i);
+            if first_line[end..].starts_with([' ', '　']) {
+                line_at(
+                    ctx,
+                    "display-length on a display number followed by a separator",
+                );
+            }
+            &first_line[..end]
+        }
+        None => first_line.split([' ', '　']).next().unwrap_or(""),
+    };
     let digits = match kind {
         Kind::Paragraph => Digits::Arabic,
         Kind::Subitem => Digits::Ascii,
@@ -444,7 +473,11 @@ fn close(nodes: &mut [Node], index: usize, ctx: &mut Context) {
     } else {
         number(token, SEPARATORS, digits)
     };
-    let omitted = kind == Kind::Paragraph && n.number.as_deref() == Some("1") && parsed.is_none();
+    // A first paragraph with `display-length` places its display number.
+    let omitted = kind == Kind::Paragraph
+        && n.number.as_deref() == Some("1")
+        && parsed.is_none()
+        && n.display_length.is_none();
     if !omitted {
         n.display = token.into();
     }
@@ -518,6 +551,21 @@ struct Document<'a> {
     frames: Vec<Frame>,
     /// End of the last structural line that was handled.
     cursor: usize,
+    /// HEAD-05: a `heading` marker waiting for the heading on its next line.
+    heading_marker: Option<HeadingMarker>,
+}
+
+/// HEAD-05: the kind and number that a `heading` marker gives, and its line.
+struct HeadingMarker {
+    kind: Kind,
+    number: String,
+    span: Range<usize>,
+}
+
+impl HeadingMarker {
+    fn violation(&self, message: &str, path: &str, ctx: &mut Context) {
+        ctx.diag("HEAD-05", message, path, self.span.start, self.span.end);
+    }
 }
 
 /// AMEND-02: an open amendment content is a scope of its own for its
@@ -719,6 +767,7 @@ impl<'a> Builder<'a> {
             stack: Vec::new(),
             frames: Vec::new(),
             cursor: 0,
+            heading_marker: None,
         };
         let tokens = tokens(source);
         let continued = documents
@@ -748,6 +797,21 @@ impl<'a> Builder<'a> {
             }
             if span.start < doc.cursor {
                 continue;
+            }
+            // HEAD-05: a `heading` marker applies only to a heading on the
+            // very next line.
+            if let Some(marker) = doc.heading_marker.take() {
+                // The marker's span is its line without the terminator.
+                let gap = &source[marker.span.end..span.start];
+                if token.heading && matches!(gap, "\n" | "\r\n" | "\r") {
+                    doc.heading_marker = Some(marker);
+                } else {
+                    marker.violation(
+                        "heading marker must be followed by a heading on the next line",
+                        path,
+                        ctx,
+                    );
+                }
             }
             let before = doc.cursor..span.start;
             if let Some(frame) = doc
@@ -802,6 +866,13 @@ impl<'a> Builder<'a> {
     /// The text after the last structural line, and what the file left open.
     fn end_of_file(&mut self, doc: Document, ctx: &mut Context) {
         let (path, source) = (doc.path, doc.source);
+        if let Some(marker) = &doc.heading_marker {
+            marker.violation(
+                "heading marker must be followed by a heading on the next line",
+                path,
+                ctx,
+            );
+        }
         let rest = doc.cursor..source.len();
         if let Some(&i) = doc.stack.last() {
             text(&mut self.nodes, i, source, path, rest, ctx);
@@ -833,7 +904,14 @@ impl<'a> Builder<'a> {
     /// A heading line (HEAD-01, HEAD-03, MD-03).
     fn heading(&mut self, doc: &mut Document, token: &Token, ctx: &mut Context) {
         let (path, source, span) = (doc.path, doc.source, &token.span);
+        let marker = doc.heading_marker.take();
+        let unattached = |marker: Option<HeadingMarker>, why: &str, ctx: &mut Context| {
+            if let Some(m) = marker {
+                m.violation(why, path, ctx);
+            }
+        };
         if doc.appendix && (!doc.first || doc.special_heading) {
+            unattached(marker, "heading marker on a heading of appendix text", ctx);
             // An additional heading is text, but cannot cross an open table.
             for i in doc.stack.drain(..) {
                 ctx.diag(
@@ -878,6 +956,11 @@ impl<'a> Builder<'a> {
             .map(|m| m.as_str())
             .filter(|l| token.plain && !l.ends_with(char::is_whitespace) && plain_heading(raw, l));
         let Some(label) = label else {
+            unattached(
+                marker,
+                "heading marker on a line that is not a structural heading",
+                ctx,
+            );
             ctx.diag(
                 "HEAD-01",
                 "Expected strict plain ATX heading",
@@ -888,6 +971,32 @@ impl<'a> Builder<'a> {
             return;
         };
         let supplement = supplement_label(label);
+        if doc.appendix || !matches!(supplement, Supplement::No) {
+            unattached(
+                marker,
+                "heading marker on the first heading of a supplement or an appendix",
+                ctx,
+            );
+            return self.special_heading(doc, label, span, supplement, ctx);
+        }
+        if in_content {
+            self.content_heading(doc, label, span, marker, ctx);
+            return;
+        }
+        self.structural_heading(doc, label, span, marker, ctx);
+    }
+
+    /// A supplement heading, or the first heading of an appendix (HEAD-03).
+    fn special_heading(
+        &mut self,
+        doc: &mut Document,
+        label: &str,
+        span: &Range<usize>,
+        supplement: Supplement,
+        ctx: &mut Context,
+    ) {
+        let path = doc.path;
+        let in_content = doc.content_frame(&self.nodes).is_some();
         if in_content {
             if !matches!(supplement, Supplement::No) {
                 // AMEND-02/03: a supplement heading in a content is unrecognized.
@@ -900,7 +1009,7 @@ impl<'a> Builder<'a> {
                 );
                 return;
             }
-            self.content_heading(doc, label, span, ctx);
+            self.content_heading(doc, label, span, None, ctx);
             return;
         }
         if matches!(supplement, Supplement::BadSpacing) {
@@ -925,7 +1034,7 @@ impl<'a> Builder<'a> {
                 span.end,
             );
         } else {
-            self.structural_heading(doc, label, span, ctx);
+            self.structural_heading(doc, label, span, None, ctx);
         }
     }
 
@@ -966,6 +1075,7 @@ impl<'a> Builder<'a> {
         doc: &mut Document,
         label: &str,
         span: &Range<usize>,
+        marker: Option<HeadingMarker>,
         ctx: &mut Context,
     ) {
         let Some(mut frame) = doc.frames.pop() else {
@@ -982,7 +1092,7 @@ impl<'a> Builder<'a> {
         let scope = std::mem::replace(&mut doc.scope, frame.content);
         std::mem::swap(&mut doc.article, &mut frame.article);
         std::mem::swap(&mut self.groups, &mut frame.groups);
-        self.structural_heading(doc, label, span, ctx);
+        self.structural_heading(doc, label, span, marker, ctx);
         std::mem::swap(&mut self.groups, &mut frame.groups);
         std::mem::swap(&mut doc.article, &mut frame.article);
         doc.scope = scope;
@@ -997,50 +1107,27 @@ impl<'a> Builder<'a> {
             .is_some()
     }
 
-    /// A classification or article heading (HEAD-01, NUM-01).
-    fn structural_heading(
-        &mut self,
-        doc: &mut Document,
+    /// The kind, rank, canonical number and article range of a classification
+    /// or article label, or the rule and message of why it is not one
+    /// (HEAD-01, NUM-01).
+    #[allow(clippy::type_complexity)]
+    fn label(
         label: &str,
-        span: &Range<usize>,
-        ctx: &mut Context,
-    ) {
-        let path = doc.path;
+    ) -> Result<(Kind, usize, String, Option<(String, String)>), (&'static str, &'static str)> {
         let range =
             range_endpoints(label).and_then(|(a, b)| Some((bare_article(a)?, bare_article(b)?)));
         let Some(c) = HEADING.captures(label) else {
-            ctx.diag(
-                "HEAD-01",
-                "Unrecognized legal heading",
-                path,
-                span.start,
-                span.end,
-            );
-            return;
+            return Err(("HEAD-01", "Unrecognized legal heading"));
         };
         // The single-heading pattern can consume another article in its
         // branch suffix. A malformed compound label is a HEAD-01 finding.
         if range.is_none() && matches!(&c[2], "条" | "條") && c[3].contains('第') {
-            ctx.diag(
-                "HEAD-01",
-                "Unrecognized article range",
-                path,
-                span.start,
-                span.end,
-            );
-            return;
+            return Err(("HEAD-01", "Unrecognized article range"));
         }
         let num = number(&format!("{}{}", &c[1], &c[3]), SEPARATORS, Digits::Any);
         let num = range.as_ref().map(|(a, b)| format!("{a}:{b}")).or(num);
         let Some(num) = num else {
-            ctx.diag(
-                "NUM-01",
-                "Invalid legal numeral",
-                path,
-                span.start,
-                span.end,
-            );
-            return;
+            return Err(("NUM-01", "Invalid legal numeral"));
         };
         let (kind, rank) = match &c[2] {
             "編" => (Kind::Part, 1),
@@ -1051,15 +1138,56 @@ impl<'a> Builder<'a> {
             _ => (Kind::Article, ARTICLE_RANK),
         };
         if range.is_none() && !tail_ok(rank, &c[4]) {
-            ctx.diag(
-                "HEAD-01",
-                "Invalid heading title or caption",
-                path,
-                span.start,
-                span.end,
-            );
-            return;
+            return Err(("HEAD-01", "Invalid heading title or caption"));
         }
+        Ok((kind, rank, num, range))
+    }
+
+    /// A classification or article heading (HEAD-01, NUM-01). With a
+    /// `heading` marker (HEAD-05), the kind and number come from the marker
+    /// and the form of the label is not checked, unless the label already
+    /// has that kind and number or is an article range, which the marker
+    /// must not mark.
+    fn structural_heading(
+        &mut self,
+        doc: &mut Document,
+        label: &str,
+        span: &Range<usize>,
+        marker: Option<HeadingMarker>,
+        ctx: &mut Context,
+    ) {
+        let path = doc.path;
+        let parsed = Self::label(label);
+        let (kind, rank, num, range) = match (marker, parsed) {
+            (Some(m), Ok(p)) if p.3.is_some() => {
+                m.violation("heading marker on an article range", path, ctx);
+                p
+            }
+            (Some(m), Ok(p)) if p.0 == m.kind && p.2 == m.number => {
+                m.violation(
+                    "heading marker on a label that already has its kind and number",
+                    path,
+                    ctx,
+                );
+                p
+            }
+            (Some(m), _) => {
+                let rank = match m.kind {
+                    Kind::Part => 1,
+                    Kind::Chapter => 2,
+                    Kind::Section => 3,
+                    Kind::Subsection => 4,
+                    Kind::Division => 5,
+                    _ => ARTICLE_RANK,
+                };
+                (m.kind, rank, m.number, None)
+            }
+            (None, Ok(p)) => p,
+            (None, Err((rule, message))) => {
+                ctx.diag(rule, message, path, span.start, span.end);
+                return;
+            }
+        };
         if rank < ARTICLE_RANK {
             while self
                 .groups
@@ -1118,6 +1246,15 @@ impl<'a> Builder<'a> {
             if v3 && name == Some("table") {
                 self.structured_appendices.insert(doc.scope);
             }
+            if name == Some("heading") && ctx.version == super::Version::V1alpha4 {
+                ctx.diag(
+                    "HEAD-05",
+                    "heading marker in an appendix",
+                    path,
+                    span.start,
+                    span.end,
+                );
+            }
             if !v3
                 || !matches!(
                     name,
@@ -1156,6 +1293,24 @@ impl<'a> Builder<'a> {
             Marker::EnactStatement => self.front_matter(doc, Kind::EnactStatement, span, ctx),
             Marker::Toc => self.front_matter(doc, Kind::Toc, span, ctx),
             Marker::Open(open) => self.container(doc, open, span, ctx),
+            Marker::Heading { kind, number } => {
+                // The marker's own line: a block may take in the lines
+                // after it, which must not count as the next line.
+                let line = &doc.source[span.clone()];
+                let end = span.start + line.find(['\r', '\n']).unwrap_or(line.len());
+                let marker = HeadingMarker {
+                    kind,
+                    number,
+                    span: span.start..end,
+                };
+                // HEAD-05: where a structural heading may stand: not in an
+                // open container other than an amendment content.
+                if doc.stack.is_empty() || doc.content_frame(&self.nodes).is_some() {
+                    doc.heading_marker = Some(marker);
+                } else {
+                    marker.violation("heading marker inside an open container", path, ctx);
+                }
+            }
         }
     }
 
@@ -1328,7 +1483,7 @@ impl<'a> Builder<'a> {
         let kind = open.kind();
         // ID-01: the segment that this node adds to the ID of its parent.
         let (suffix, num) = match &open {
-            Container::Subitem { number, level } => {
+            Container::Subitem { number, level, .. } => {
                 (format!("subitem/{level}/{number}"), Some(number.clone()))
             }
             Container::Row { key, .. } => (format!("row/{key}"), None),
@@ -1338,7 +1493,7 @@ impl<'a> Builder<'a> {
             }
             Container::AmendmentContent => (kind.id_segment(), None),
             Container::Paragraph { number, .. }
-            | Container::Item { number }
+            | Container::Item { number, .. }
             | Container::List { number }
             | Container::Table { number }
             | Container::Amendment { number, .. } => (
@@ -1356,12 +1511,24 @@ impl<'a> Builder<'a> {
         );
         match open {
             Container::Paragraph {
-                implicit, caption, ..
+                implicit,
+                caption,
+                display_length,
+                ..
             } => {
                 node.implicit = implicit;
                 node.caption_present = caption;
+                node.display_length = display_length;
             }
-            Container::Subitem { level, .. } => node.level = level,
+            Container::Subitem {
+                level,
+                display_length,
+                ..
+            } => {
+                node.level = level;
+                node.display_length = display_length;
+            }
+            Container::Item { display_length, .. } => node.display_length = display_length,
             Container::Row { key, header } => {
                 node.key = Some(key);
                 node.header = header;
@@ -1372,10 +1539,7 @@ impl<'a> Builder<'a> {
             }
             // AMEND-01: an amendment without instruction text.
             Container::Amendment { implicit, .. } => node.implicit = implicit,
-            Container::Item { .. }
-            | Container::List { .. }
-            | Container::Table { .. }
-            | Container::AmendmentContent => {}
+            Container::List { .. } | Container::Table { .. } | Container::AmendmentContent => {}
         }
         let i = add(&mut self.nodes, parent, node, ctx, &mut self.ids);
         doc.stack.push(i);

@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "loj-history/v1alpha2",
+  "record": {
+    "id": "8ab2m4d9cd"
+  },
+  "sources": [
+    {
+      "id": "gazette",
+      "kind": "promulgation",
+      "title": "架空官報 第一号",
+      "glyphPreservation": "preserved"
+    }
+  ],
+  "relations": [],
+  "revisions": [
+    {
+      "id": "6w3k9q2p",
+      "origin": "enactment",
+      "status": "active",
+      "effective": {
+        "state": "date",
+        "value": "1950-01-01",
+        "precision": "day",
+        "raw": "1950年一月一日",
+        "evidence": [
+          {
+            "source": "gazette",
+            "locator": "一頁"
+          }
+        ],
+        "verification": {
+          "state": "confirmed"
+        }
+      },
+      "applicability": {
+        "state": "unsurveyed"
+      },
+      "text": {
+        "status": "complete",
+        "sources": [
+          {
+            "source": "gazette",
+            "locator": "一頁"
+          }
+        ],
+        "glyphCheck": "verified"
+      }
+    }
+  ],
+  "coverage": {
+    "state": "unconfirmed",
+    "knownGaps": [
+      {
+        "text": "後の改正"
+      }
+    ]
+  }
+}

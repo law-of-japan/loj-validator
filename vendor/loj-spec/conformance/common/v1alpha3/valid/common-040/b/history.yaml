@@ -1,0 +1,16 @@
+schemaVersion: loj-history/v1alpha1
+record: {id: 5jr8n3y2qe}
+sources:
+  - {id: sample, kind: other, title: 架空資料, glyphPreservation: preserved}
+relations: []
+revisions:
+  - id: d5g8j3m6
+    origin: enactment
+    effective: {state: unknown, reason: 架空の資料}
+    applicability: {state: unsurveyed}
+    text:
+      status: complete
+      sources: [{source: sample, locator: 一頁}]
+      glyphCheck: unverified
+    status: active
+coverage: {state: unconfirmed}

@@ -1,0 +1,14 @@
+{
+  "diagnostics": [
+    {
+      "rule": "HEAD-05",
+      "class": "error",
+      "schemaVersion": "loj/v1alpha4"
+    },
+    {
+      "rule": "HEAD-01",
+      "class": "error",
+      "schemaVersion": "loj/v1alpha4"
+    }
+  ]
+}

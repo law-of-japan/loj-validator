@@ -1,0 +1,13 @@
+schemaVersion: loj-registry/v1alpha2
+id: 6ks9p4z3rf
+status: withdrawn
+identity:
+  evidence: [{source: sample, locator: 一頁}]
+  verification: {state: confirmed}
+collection: {state: notCollected}
+repository: {location: "https://example.org/6ks9p4z3rf", canonicalBranch: main}
+sources:
+  - {id: sample, kind: other, title: 架空資料, glyphPreservation: preserved}
+numbers: []
+externalIds: []
+names: []

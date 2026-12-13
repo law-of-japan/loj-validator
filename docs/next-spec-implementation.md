@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `08be65d3149579dc759adcec4cdea94bf5794782`, vendored as
+Target: loj-spec commit `3539c27ae382247a4c084cd340041fe6f6db43ff`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -265,14 +265,14 @@ or nothing passed.
 |---|---|---|---|
 | loj/v1alpha2 | 232 | 232 | 1 (pkg-026, L2) |
 | loj/v1alpha3 | 284 | 284 | 0 |
-| loj/v1alpha4 | 14 | 14 | 0 |
-| common/v1alpha3 | 20 | 20 | 0 |
+| loj/v1alpha4 | 30 | 30 | 0 |
+| common/v1alpha3 | 53 | 53 | 0 |
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
 | loj-glyphs/v1alpha1 | 34 | 34 | 0 |
 | loj-glyphs/v1alpha2 | 5 | 5 | 0 |
-| loj-glyphs/v1alpha3 | 3 | 3 | 0 |
-| loj-collation/v1alpha1 | 18 | 18 | 0 |
+| loj-glyphs/v1alpha3 | 9 | 9 | 0 |
+| loj-collation/v1alpha1 | 22 | 22 | 0 |
 | loj-registry/v1alpha1 | 16 | 16 | 0 |
 | loj-registry/v1alpha2 | 30 | 30 | 0 |
 | loj-rebuild/v1alpha1 | 7 | 7 | 0 |
@@ -308,9 +308,8 @@ in that range, or the deleted range N:M; a two-article 及び label names its
 deleted range when a node is that range. A part naming an appendix (別表…)
 is undetermined whatever its nodes: an appended material has no number (its
 ID carries the manifest key) and TYPE-07 does not compare the title
-(`display`). The specification makes such a part undetermined
-(law-of-japan/loj-spec#260); the pinned copy predates that decision and its
-cases (#131). Each numbered part needs a node and each node needs a part,
+(`display`), as the specification requires (law-of-japan/loj-spec#260).
+Each numbered part needs a node and each node needs a part,
 or the scope fails. A single article inside a deleted
 range node, a part that goes on by content after its number (第二条成人の日の項;
 its node must still be below 第二条), a division with an article, ranges of
@@ -320,6 +319,34 @@ node. Each supplied ID is checked for existence first, and the label is
 aligned only when all exist. Scope node diagnostics use
 the common version of the combination: common/v1alpha3 for a v1alpha4 AST,
 common/v1alpha2 for a v1alpha3 AST and common/v1alpha1 for a v1alpha2 AST.
+Under common/v1alpha3 the label is read by its own rules (`ScopeRules::V3`):
+quoted text is opaque, more joiners split parts, the words of an amending
+instruction end the numbered part before them, and a later numbered run after
+such an instruction is opaque. 附則 is opaque when the version has two or more
+supplements. A range matches its range node or the nodes of both ends. A node
+named by no part is not an error, and a label can report both an error and an
+undetermined part. A part that does not start with a numbered run is opaque.
+
+Since loj-spec 3539c27 the following rules are also checked:
+
+- HEAD-05 (loj/v1alpha4): a heading marker `<!-- loj:heading kind=… number=… -->`
+  gives the kind and number of the heading on the next line, which must follow
+  after exactly one line terminator. A marker at the end of the file, before a
+  line that is not a heading, or in an appendix is a violation.
+- DISP-01 (loj/v1alpha4): `display-length` on a paragraph, item or subitem
+  (1–99) reads a display number without a separator as its first N characters;
+  paragraph 1 is never omitted. Other versions refuse the attribute.
+- GLYPH-05 (loj-glyphs/v1alpha3): the evidence of a glyph read in another source
+  gives each place a role; schema errors in those roles are GLYPH-05 and other
+  errors in evidence entries TYPE-03.
+- HIST-06/HIST-12 (loj-history/v1alpha2): month and year dates are ordered by
+  their day intervals; a comparison of overlapping intervals is undetermined.
+- XREF-08: a clause reference without a revision takes its candidates by the six
+  steps of XREF-08.
+- SRCM-01/COLL-01: nodes inside a gap are left out of the source match, and a
+  node listed twice is reported once as `duplicateEntry`.
+- CHG-02: collation records are dependent files of a version, and glyph notes
+  must keep their positions relative to the text around a change (warning).
 
 REF-08 rejects CommonMark links with a case-insensitive `lojxref:` prefix at
 L1, including references and autolinks. They are never counted as L2 marks.
@@ -384,14 +411,20 @@ are left out; their own checks report them as unprocessable.
 - L4 reads the registry and every input repository together: their versions are
   combined, so `loj-registry/v1alpha2` with `loj/v1alpha3` packages fits row 6 only
   when the glyph notes are absent or `loj-glyphs/v1alpha2`.
+- When the inputs of L4 fit no row together but every Record that fits some row
+  fits one of rows 11–13, each Record takes its own row (the newest common
+  version, then the smallest row). A Record that fits none is left out, every
+  category is incomplete and the Record gets one unprocessable `CORE-05` error of
+  common/v1alpha3.
 - Change checks are not combined: they compare snapshots package by package and
-  Record by Record.
+  Record by Record. Their diagnostics use common/v1alpha3 when either
+  snapshot has a `loj-history/v1alpha2` history.
 
 Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 845 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 904 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are

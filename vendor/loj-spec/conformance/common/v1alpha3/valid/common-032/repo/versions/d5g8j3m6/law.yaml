@@ -1,0 +1,16 @@
+schemaVersion: loj/v1alpha4
+law:
+  id: 8ab2m4d9cd
+  title: 架空雲保管法
+  type: act
+  number: 架空法律第一号
+  promulgatedAt: "2099-01-01"
+  language: ja
+documents:
+  - {path: main.md, parent: main}
+  - {path: supplement.md, parent: supplement/s1}
+  - {path: appendix-1.md, parent: appendix/table-1}
+supplements:
+  - {key: s1, title: 附則}
+appendices:
+  - {key: table-1, title: 別表第一}

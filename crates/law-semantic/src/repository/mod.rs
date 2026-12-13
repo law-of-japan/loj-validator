@@ -5,8 +5,8 @@ pub(crate) mod glyphs;
 pub(crate) mod history;
 mod k0_only;
 const SM: Check = Check::SOURCE_MATCH;
-const HISTORY_V2: &str = "loj-history/v1alpha2";
-const GLYPHS_V3: &str = "loj-glyphs/v1alpha3";
+pub(crate) const HISTORY_V2: &str = "loj-history/v1alpha2";
+pub(crate) const GLYPHS_V3: &str = "loj-glyphs/v1alpha3";
 
 use crate::common::findings::Findings;
 use crate::common::{load_yaml, Check, Class, Loaded, Report, ResultValue};
@@ -517,7 +517,12 @@ fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Finding
                     continue;
                 }
                 let label = it["scope"]["text"].as_str().unwrap_or("");
-                if let Some(class) = crate::v1alpha2::align_scope(label, &nodes, &|| ids.ids()) {
+                let rules = if common == "common/v1alpha2" {
+                    crate::v1alpha2::ScopeRules::V2
+                } else {
+                    crate::v1alpha2::ScopeRules::V3
+                };
+                for class in crate::v1alpha2::align_scope(label, &nodes, &|| ids.ids(), rules) {
                     f.note(
                         EVIDENCE,
                         class,

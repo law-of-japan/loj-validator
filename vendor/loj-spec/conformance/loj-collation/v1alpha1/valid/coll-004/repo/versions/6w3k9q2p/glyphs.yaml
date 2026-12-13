@@ -15,11 +15,13 @@
       "evidence": [
         {
           "source": "primary",
-          "locator": "一頁"
+          "locator": "一頁",
+          "role": "illegible"
         },
         {
           "source": "second",
-          "locator": "一頁"
+          "locator": "一頁",
+          "role": "readable"
         }
       ]
     }

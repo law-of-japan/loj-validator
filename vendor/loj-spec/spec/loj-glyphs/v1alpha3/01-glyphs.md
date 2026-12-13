@@ -2,7 +2,11 @@
 
 本ディレクトリは、版の本文の字のうち、原典との対応を決められなかった字や、特に記録が要る字の注記（`glyphs.yaml`）の要件を定める。本ディレクトリの要件と[字体注記のSchema](../../../schemas/loj-glyphs/v1alpha3/glyphs.schema.json)を規範とする。文字の保持は[CHAR-01〜05](../../common/v1alpha3/02-characters.md)による。
 
-[前版](../v1alpha2/01-glyphs.md)からは、`schemaVersion`だけを替えて移せる。他の項目の値が同じなら、注記の意味を保つ。資料の実体の指定は任意である。
+[前版](../v1alpha2/01-glyphs.md)の注記は、`illegible`・`basis: otherSource`の注記を除き、`schemaVersion`を替えて他の項目の値を保てば、注記の意味を保つ。`illegible`・`basis: otherSource`の注記は、`evidence`の各項目に`role`を加えなければ本版に合わない（[GLYPH-05](#glyph-05-注記の内容)）。前版はどの項目が読めない箇所かを記録せず、`role: readable`の項目も公布された本文のSourceを指しうるので、`role`はSourceの`kind`から機械で決められない。資料と箇所を読んで決める。資料の実体の指定は任意である。
+
+本版を含む組は組13だけで、組13は履歴マニフェストv1alpha2を使う（[対応表](../../README.md#組み合わせて使える版)）。履歴マニフェストの版の変更は版パッケージの移行（`migration`）の範囲の外なので、前版の注記を本版に移すことも`migration`に含められない（[CHG-02](../../common/v1alpha3/07-changes.md#chg-02-種類ごとの検査)）。組11の法令リポジトリは、一つの`metadata`のcommitで、履歴マニフェストを`loj-history/v1alpha2`に、すべての字体注記を本版に移して組13に移る。二つを別のcommitに分けると、その間の記録版は対応表にない組に当たり、処理不能となる（[VAL-04](../../common/v1alpha3/03-validation.md)）。組11へは、組5・6から、版パッケージを`migration`で移す。登録台帳の版は、登録台帳のリポジトリで別に揃える。組3からは、先に`metadata`で字体注記をv1alpha2にして組5に移る。組11と組13は再構築報告を含まないので、再構築報告を持つ法令リポジトリ（組1・2・4・7〜10・12）は組13に移れない（[対応表](../../README.md#組み合わせて使える版)の注記）。
+
+GLYPH-10には、`text.glyphCheck: verified`の版が`kind: promulgation`のSourceを指す条件を加えた。この条件は履歴マニフェストの記録を検査するので、前版の組で合格した記録が、本版の組では不合格になることがある。
 
 本章が引用する版パッケージの要件IDは、[対応表](../../README.md#組み合わせて使える版)の該当する組の `loj` 列の版を指す。
 
@@ -60,7 +64,7 @@
 - `node`は同じ版の版パッケージで解決でき、注記の範囲（`offset`から`recorded`の長さだけの区間）は、`field`の指す文字列（ノードの本文または`display`）の中にあり、範囲の両端がCRLFのCRとLFの間になく、`recorded`は、その位置の本文と一致しなければならない（MUST）。一致しない注記、範囲が文字列の外に出る注記、範囲の端がCRとLFの間にある注記は違反とする。
   - 範囲が文字列の中にあるとは、`offset`に`recorded`の長さを足した値が、文字列の長さ（`offset`と同じく、コードポイントの数）以下であることをいう。`recorded`が空文字列の注記（`kind: spacing`）では、`offset`が文字列の長さ以下であることになる。`offset`が文字列の長さに等しい空の注記は、文字列の末尾を指す。空の注記の範囲の両端は、どちらも`offset`であり、`offset`がCRLFのCRとLFの間にある空の注記も違反である。
   - 範囲の端の制限により、CRLFの行の終端を記録する注記は、CRとLFの2字を`recorded`とし、CRの位置を`offset`とするほかない。LFの位置を`offset`として`recorded`をLFだけとした注記は、`recorded`がその位置の本文と一致しても違反である。CRの位置を`offset`として`recorded`をCRだけとした注記も、範囲の終わり（`offset`に1を足した位置）がCRとLFの間にあるので違反である。
-- 機械の検査（L3（根拠））が確かめるのは、`node`の解決と、注記の範囲（文字列の中にあること、両端がCRとLFの間にないこと）と、`recorded`とその位置の本文の一致だけである。更新を忘れた注記が、本文の偶然同じ字の別のノード・別の位置を指すようになった場合は、この検査では検出できない。変更検査でも、注記は従属するファイルであり、ASTの一致の検査の対象ではない（CHG-02）ので、検出できない。注記が原典の字を指していることは、原典照合とレビューで確かめる。
+- 機械の検査（L3（根拠））が確かめるのは、`node`の解決と、注記の範囲（文字列の中にあること、両端がCRとLFの間にないこと）と、`recorded`とその位置の本文の一致だけである。更新を忘れた注記が、本文の偶然同じ字の別のノード・別の位置を指すようになった場合は、この検査では検出できない。変更検査では、注記は従属するファイルであり、ASTの一致の検査の対象ではない。`correction`・`officialCorrection`・`restoration`で本文が変わった部分の前後にある注記の位置のずれは、変更検査が警告として報告する（[CHG-02](../../common/v1alpha3/07-changes.md#chg-02-種類ごとの検査)）。変わった部分にかかる注記と、ほかの種類の変更（ノードIDや本文の帰属の変更）は、この報告の対象にならない。注記が原典の字を指していることは、原典照合とレビューで確かめる。
 - `kind: spacing`で空白・改行を書かなかった場合は、`offset`を空白・改行があった位置（二行割りでは、二つの行のうち、MD-04の読む順で先の行の最後の字の直後）とする。改行を書いた場合の`recorded`は、書いた行の終端とする。本文の区間は元の入力の行の終端を正規化せずに保つ（AST-01）ので、LFの行ではLFの1字、CRLFの行ではCRとLFの2字になり、`offset`は行の終端の最初の字の位置とする。
 - 法令番号の原表記の字体は、登録台帳の番号主張の`glyphs`で記録する（REG-03）。その場合は、`node`の代わりに番号主張の`id`で指し、`offset`は`raw`の中の位置とする。
 - 版パッケージの`law.yaml`の`law.number`は表示用の値であり（[CORE-02](../../common/v1alpha3/01-overview.md)）、その字体は注記しない。番号の字体の正は、登録台帳の番号主張の`glyphs`とする。
@@ -75,7 +79,7 @@
 | `basis` | `ambiguous`で必須。`illegible`で任意 | 本文の字の決め方（GLYPH-06）。`unifiedDefault`／`otherSource`／`sameSource`／`provisional`／`undetermined`。`illegible`では`otherSource`／`undetermined`だけとし、省略は`undetermined`と同じ |
 | `description` | `unencodable`・`sourceEdit`で必須 | 字の説明（構成要素の記述、IDS等）。`sourceEdit`では訂正前の字句と訂正の方法 |
 | `ivd` | 異体字セレクタを含む`recorded`で必須 | 使ったIVDのコレクションと登録の並び。`collection`（例: `Moji_Joho`）と`sequence`（`recorded`の字と異体字セレクタのコードポイントの列。例: `845B E0100`） |
-| `evidence` | 必須 | 原典資料と箇所。画像の資料では頁・コマと位置。`variance`では、両方の字の資料を含む。`illegible`の`basis: otherSource`では、読めない箇所と、読めた資料の箇所を含む |
+| `evidence` | 必須 | 原典資料と箇所。画像の資料では頁・コマと位置。`variance`では、両方の字の資料を含む。`illegible`の`basis: otherSource`では、読めない箇所と、読めた資料の箇所を含み、各項目の`role`でどちらの箇所かを示す（`illegible`／`readable`） |
 | `verification` | 必須 | 確認状態 |
 
 - 各出典には[TYPE-03](../../common/v1alpha3/05-types.md)の`artifacts`で、同じ記録版の履歴マニフェストの当該Sourceにある実体のdigestを列挙できる。書式と参照先は取得せずにL3の根拠で確かめる。
@@ -85,7 +89,9 @@
 - `illegible`の`basis`は、`otherSource`または`undetermined`でなければならない（MUST）。
 - `illegible`・`basis: otherSource`の注記は、次を満たさなければならない（MUST）。
   - `recorded`は〓を含まない。続いて読めない字は、一つの注記にまとめてよい。
-  - `evidence`は、二つ以上の異なるSourceを指す。そのうち一つ以上は、公布された本文のSource（`kind`が`promulgation`または`officialCorrection`。[TYPE-02](../../common/v1alpha3/05-types.md)）であり、それとは別の一つ以上は、`kind`が`egov`・`index`でないSourceである。前者の箇所は読めない箇所を、後者の箇所は字を読めた箇所を示す。どの箇所がどちらを示すかと、読めた資料が原典資料であることは、原典照合で確かめる。
+  - `evidence`の各項目は`role`を持つ。`role: illegible`の項目は読めない箇所を示し、公布された本文のSource（`kind`が`promulgation`または`officialCorrection`。[TYPE-02](../../common/v1alpha3/05-types.md)）を指す。`role: readable`の項目は字を読めた箇所を示し、`role: illegible`の項目のどれとも異なるSourceで、`kind`が`egov`・`index`でないものを指す。どちらの項目も一つ以上ある。
+  - 示した箇所が実際に読めない・読めた箇所であることと、読めた資料が原典資料であることは、原典照合で確かめる。
+- `illegible`・`basis: otherSource`でない注記の`evidence`の項目は、`role`を持ってはならない（MUST NOT）。
 - `recorded`が異体字セレクタ（U+FE00〜U+FE0F、U+E0100〜U+E01EF）を含む注記は、`ivd`を持たなければならない（MUST）。IVDのコレクションを明示する理由は、GLYPH-06の5にある。異体字セレクタを含まない注記は、`ivd`を持ってはならない（MUST NOT）。
 
 ## GLYPH-06 コードポイントの選択基準
@@ -114,7 +120,7 @@
 - 同じ号の官報の複製、または同じ印行の配布本（所蔵の違う紙、マイクロフィルム、別の撮影の画像等）で読めた字は、公布された本文の字として扱う。その字について読めない字・曖昧な字の注記をしない。字を確かめた別の複製は、履歴マニフェストの別のSource（`kind: promulgation`）として記録し、当該Revisionの`text.sources`から指さなければならない（MUST）。`title`には、号または布告・別冊の名と、どの複製か（所蔵・請求記号や資料ID、撮影等）を書く。別の印行の翻刻と、同じ印行と確認できないものは、ほかの原典資料として扱う。
 - 公布された本文を入手した箇所で、ほかの原典資料（御署名原本、法令全書等）を使うのは、字体を決められない字（GLYPH-06の3a）と、読めない字（同6）を確かめる場合である。
 - 配布本を確認できない箇所を『法令全書』等から翻刻した場合は、入力者は実際に用いた底本を `kind: other` のSourceとして記録しなければならない（MUST）。`title`に書名・巻と所蔵または資料IDを、オンラインの資料では`uri`に所在を書く。配布本を含め、翻刻・照合に用いた各資料を`text.sources`のEvidenceで指し、各`locator`に該当する布告等の本文・条文と頁または画像のコマを書かなければならない（MUST）。
-- 収録した本文のうち配布本と照合していない範囲があれば、入力者は版の`text.glyphCheck`を`unverified`としなければならない（MUST）。例えば布告文だけを配布本で照合し、別冊を底本から翻刻した場合、両資料のEvidenceをその範囲に対応させる。照合した範囲は資料と箇所を読んで判断する。資料の`kind`だけでは同じ印行であることや照合の完了を示せない。配布本と照合していない範囲の字体注記（GLYPH-02、GLYPH-06の3a・6）では、公布された本文に代えて、その範囲の底本の字を読めるか・決められるかで判断する。字体の照合と正誤の調査は別の事項であり、字体の照合を完了しても、正誤を調査したことにはならない。正誤の調査状況は、HIST-08の`text.correctionsSurveyed`の定めによる。
+- 収録した本文のうち配布本と照合していない範囲があれば、入力者は版の`text.glyphCheck`を`unverified`としなければならない（MUST）。例えば布告文だけを配布本で照合し、別冊を底本から翻刻した場合、両資料のEvidenceをその範囲に対応させる。照合した範囲は資料と箇所を読んで判断する。資料の`kind`だけでは同じ印行であることや照合の完了を示せない。`verified`の版が`kind: promulgation`のSourceを指すことは、GLYPH-10で機械で確かめる。配布本と照合していない範囲の字体注記（GLYPH-02、GLYPH-06の3a・6）では、公布された本文に代えて、その範囲の底本の字を読めるか・決められるかで判断する。字体の照合と正誤の調査は別の事項であり、字体の照合を完了しても、正誤を調査したことにはならない。正誤の調査状況は、HIST-08の`text.correctionsSurveyed`の定めによる。
 - 公布された本文とほかの原典資料がどちらも読め、字体が違う場合は、公布された本文の字を本文に置き、`kind: variance`として両方の字と資料を注記する。
 - 文言が違う場合（GLYPH-06の6で字が合わない場合を含む）は、文言の違いを字体注記の対象にしない。読めない字に置いた〓の注記は、GLYPH-02による。官報正誤があれば正誤後の本文とする。布告等の頒布による公布の正誤の扱いは、本版では定めない。正誤が見つからなければ公布された本文を置き、食い違いを、履歴マニフェストの当該Revisionの`text.variances`（HIST-08）に`verification: disputed`として記録する。どちらが法規範の内容かを判断しない。
 
@@ -147,6 +153,10 @@
 - 注記の数や有無から、本文が原典どおりであることを推論してはならない（MUST NOT）。注記がないことは、照合していないことと区別できない。照合の有無は`text.glyphCheck`で示す。
 - 文字情報を保持しない資料から起こした本文の`text.glyphCheck`を`verified`にするには、文字情報を保持する資料と照合しなければならない（MUST）。
 - `text.glyphCheck: verified`のRevisionの`text.sources`は、`glyphPreservation: preserved`（[TYPE-02](../../common/v1alpha3/05-types.md)）のSourceを一つ以上指さなければならない（MUST）。指さなければ違反とする。再構築報告の有無によらず、Sourceで確かめる。
+- `text.glyphCheck: verified`のRevisionの`text.sources`は、`kind: promulgation`のSourceを一つ以上指さなければならない（MUST）。指さなければ違反とする。官報正誤（`officialCorrection`）のSourceは、この条件の`kind: promulgation`のSourceに数えない。官報正誤は正誤の箇所だけを載せ、版の本文の全体を照合する資料にならないためである。
+  - 字体の根拠は公布された本文であり、字を確かめた複製は`kind: promulgation`のSourceとして`text.sources`から指す（GLYPH-07）。このため、公布された本文と照合した版は、この条件を満たす。
+  - 逆は成り立たない。`kind: promulgation`のSourceを指すことは、公布された本文と照合したことを示さない。御署名原本を`kind: promulgation`とした記録がある（[REB-05](../../loj-rebuild/v1alpha2/01-rebuild.md)）。照合した範囲は、GLYPH-07により資料と箇所を読んで判断する。
+- 上の二つの`text.sources`の条件は、字体注記のファイルがないRevisionにも適用する。`text.glyphCheck`は履歴マニフェストの値だからである。適用する本要件の版は、[対応表](../../README.md#組み合わせて使える版)の組の`loj-glyphs`列の版とする。
 
 ## GLYPH-11 互換漢字と異体字セレクタの注記
 

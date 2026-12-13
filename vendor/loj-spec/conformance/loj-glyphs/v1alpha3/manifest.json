@@ -52,6 +52,112 @@
       },
       "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-003.json",
       "success": false
+    },
+    {
+      "id": "glyph-004",
+      "title": "公布の原典を指して字体を照合済みにする",
+      "requirements": [
+        "GLYPH-10",
+        "GLYPH-07",
+        "TYPE-02"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha3/valid/glyph-004/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-004.json",
+      "success": true
+    },
+    {
+      "id": "glyph-005",
+      "title": "底本だけを指して字体を照合済みにする",
+      "requirements": [
+        "GLYPH-10",
+        "GLYPH-07",
+        "TYPE-02"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha3/invalid/glyph-005/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-005.json",
+      "success": false
+    },
+    {
+      "id": "glyph-006",
+      "title": "官報正誤と底本だけを指して字体を照合済みにする",
+      "requirements": [
+        "GLYPH-10",
+        "GLYPH-07",
+        "TYPE-02"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha3/invalid/glyph-006/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-006.json",
+      "success": false
+    },
+    {
+      "id": "glyph-007",
+      "title": "別資料で補った字の箇所の役割の欠落",
+      "requirements": [
+        "GLYPH-05",
+        "TYPE-02"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha3/invalid/glyph-007/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-007.json",
+      "success": false,
+      "rejectedBy": "schema"
+    },
+    {
+      "id": "glyph-008",
+      "title": "別資料で補った字の箇所の役割の取り違え",
+      "requirements": [
+        "GLYPH-05",
+        "TYPE-02"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha3/invalid/glyph-008/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-008.json",
+      "success": false
+    },
+    {
+      "id": "glyph-009",
+      "title": "別資料で補った字の読めない箇所がない",
+      "requirements": [
+        "GLYPH-05",
+        "TYPE-02"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha3/invalid/glyph-009/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-009.json",
+      "success": false
     }
   ]
 }

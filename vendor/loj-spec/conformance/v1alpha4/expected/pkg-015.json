@@ -1,0 +1,83 @@
+{
+  "ast": {
+    "schemaVersion": "loj/v1alpha4",
+    "law": {
+      "id": "20990101-act-1",
+      "title": "架空の法令",
+      "type": "act",
+      "number": "架空法律第一号",
+      "promulgatedAt": "1940-01-01",
+      "language": "ja"
+    },
+    "root": {
+      "kind": "Law",
+      "id": "20990101-act-1",
+      "number": null,
+      "display": "架空の法令",
+      "content": [
+        {
+          "kind": "MainProvision",
+          "id": "20990101-act-1/main",
+          "number": null,
+          "display": "",
+          "content": [
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/1",
+              "number": "1",
+              "display": "第一条",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/1/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "凡法律ニ於テ罰ス可キ罪別テ三種ト爲ス\n"
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/item/1",
+                      "number": "1",
+                      "display": "一",
+                      "content": [
+                        {
+                          "text": "一重罪\n"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/item/2",
+                      "number": "2",
+                      "display": "二",
+                      "content": [
+                        {
+                          "text": "二輕罪\n"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/item/3",
+                      "number": "3",
+                      "display": "三",
+                      "content": [
+                        {
+                          "text": "三違警罪\n"
+                        }
+                      ]
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

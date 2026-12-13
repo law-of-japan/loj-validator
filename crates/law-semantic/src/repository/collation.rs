@@ -6,7 +6,7 @@ use super::{
 };
 use crate::common::{documents::DocumentPaths, Diagnostic, MAX_FILE_BYTES};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) const COMMON: &str = "common/v1alpha3";
 const COLL: &str = "loj-collation/v1alpha1";
@@ -254,7 +254,7 @@ impl Comparison<'_> {
                     if let Some(n) = note.filter(|n| {
                         ch != '〓' && n["kind"] == "illegible" && n["basis"] == "otherSource"
                     }) {
-                        let support = if glyphs::other_source_evidence(n, self.kinds) {
+                        let support = if glyphs::other_source_roles(n, self.kinds) {
                             store.evidence(self.history, &n["evidence"])
                         } else {
                             Reason::Unfixed
@@ -350,14 +350,19 @@ fn optional(repo: &Path, store: &mut Store, file: &str, f: &mut Findings) -> Opt
     }
 }
 
+/// The entry of each node the collation record lists once, and the nodes it
+/// lists in two or more entries (COLL-01), which are matched to no entry.
+type Entries<'a> = (HashMap<&'a str, &'a Value>, BTreeSet<&'a str>);
+
 fn entries<'a>(
     doc: &'a Value,
     h: &Value,
     texts: Option<&glyphs::Texts>,
     file: &str,
     f: &mut Findings,
-) -> HashMap<&'a str, &'a Value> {
+) -> Entries<'a> {
     let mut entries = HashMap::new();
+    let mut duplicates = BTreeSet::new();
     if doc["schemaVersion"] != COLL {
         f.note(
             SM,
@@ -368,7 +373,7 @@ fn entries<'a>(
             file,
             "/schemaVersion",
         );
-        return entries;
+        return (entries, duplicates);
     }
     static V: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
     let schema = V.get_or_init(|| {
@@ -389,24 +394,65 @@ fn entries<'a>(
         }
     });
     if !schema.is_valid(doc) {
-        return entries;
+        return (entries, duplicates);
     }
     for (i, entry) in list(&doc["entries"]).iter().enumerate() {
         bindings(h, &entry["evidence"], SM, file, f);
-        for id in list(&entry["nodes"]).iter().filter_map(Value::as_str) {
-            if entries.insert(id, entry).is_some() || texts.is_some_and(|t| !t.contains(id)) {
+        for (j, id) in list(&entry["nodes"])
+            .iter()
+            .enumerate()
+            .filter_map(|(j, n)| Some((j, n.as_str()?)))
+        {
+            // One error per node outside the tree, and one per repeated node
+            // however many entries list it.
+            if texts.is_some_and(|t| !t.contains(id)) {
                 f.error(
                     SM,
                     "COLL-01",
                     COLL,
-                    format!("Repeated or unknown node {id}"),
+                    format!("Node {id} is not in the semantic AST of the revision"),
                     file,
-                    &format!("/entries/{i}/nodes"),
+                    &format!("/entries/{i}/nodes/{j}"),
+                );
+            }
+            if duplicates.contains(id) {
+                continue;
+            }
+            if entries.insert(id, entry).is_some() {
+                entries.remove(id);
+                duplicates.insert(id);
+                f.error(
+                    SM,
+                    "COLL-01",
+                    COLL,
+                    format!("Node {id} is listed in two or more entries"),
+                    file,
+                    &format!("/entries/{i}/nodes/{j}"),
                 );
             }
         }
     }
-    entries
+    (entries, duplicates)
+}
+
+/// SRCM-01: the nodes in the gaps of a partial text, which are not compared,
+/// and whether a gap without `nodes` leaves the rest undecided. A listed node
+/// excludes itself and its descendants; a node not in the tree excludes none.
+fn gaps(rev: &Value) -> (Vec<&str>, bool) {
+    let gaps = list(&rev["text"]["gaps"]);
+    let nodes = gaps
+        .iter()
+        .flat_map(|g| list(&g["nodes"]))
+        .filter_map(Value::as_str)
+        .collect();
+    (nodes, gaps.iter().any(|g| g.get("nodes").is_none()))
+}
+
+fn in_gap(node: &str, gaps: &[&str]) -> bool {
+    gaps.iter().any(|g| {
+        node.strip_prefix(g)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    })
 }
 
 pub(super) fn check(
@@ -457,7 +503,7 @@ pub(super) fn check(
             .and_then(Option::as_ref)
             .map(glyphs::Texts::from_ast);
         let doc = optional(repo, &mut store, &file, f);
-        let mut entries = HashMap::new();
+        let mut entries = (HashMap::new(), BTreeSet::new());
         if let Some(d) = &doc {
             if h["schemaVersion"] != HISTORY_V2 {
                 f.note(
@@ -511,6 +557,8 @@ pub(super) fn check(
                 continue;
             }
         };
+        let (gap_nodes, unresolved_gap) = gaps(rev);
+        let (entries, duplicates) = &entries;
         let comparison = Comparison {
             history: h,
             rev,
@@ -522,13 +570,19 @@ pub(super) fn check(
             if crate::cancellation::checkpoint() {
                 break;
             }
-            if text.is_empty() && display.is_empty() {
+            if text.is_empty() && display.is_empty() || in_gap(&node, &gap_nodes) {
                 continue;
             }
             f.applicable.insert(SM);
-            let (result, reason) = match entries.get(node.as_str()) {
-                Some(e) => comparison.compare(&node, &text, &display, e, &mut store, f),
-                None => ("undetermined", "missingEntry"),
+            let (result, reason) = if unresolved_gap {
+                ("undetermined", "unresolvedGap")
+            } else if duplicates.contains(node.as_str()) {
+                ("undetermined", "duplicateEntry")
+            } else {
+                match entries.get(node.as_str()) {
+                    Some(e) => comparison.compare(&node, &text, &display, e, &mut store, f),
+                    None => ("undetermined", "missingEntry"),
+                }
             };
             let mut item = json!({"revision":id,"node":node,"result":result});
             match result {
@@ -552,6 +606,24 @@ pub(super) fn check(
         }
     }
     json!({"nodes":nodes,"matched":matched,"confirmed":confirmed,"networkUsed":store.used})
+}
+
+/// SRCM-01: a listed gap node excludes itself and its descendants only.
+#[test]
+fn gap_nodes_exclude_their_descendants() {
+    let rev = json!({"text": {"gaps": [
+        {"text": "a", "nodes": ["R/main/article/1", "R/main/article/66:68"]},
+    ]}});
+    let (nodes, unresolved) = gaps(&rev);
+    assert!(!unresolved);
+    assert!(in_gap("R/main/article/1", &nodes));
+    assert!(in_gap("R/main/article/1/paragraph/1", &nodes));
+    assert!(!in_gap("R/main/article/10", &nodes));
+    assert!(!in_gap("R/main", &nodes));
+    assert!(in_gap("R/main/article/66:68", &nodes));
+    assert!(!in_gap("R/main/article/67", &nodes));
+    let (_, unresolved) = gaps(&json!({"text": {"gaps": [{"text": "a"}]}}));
+    assert!(unresolved);
 }
 
 #[test]

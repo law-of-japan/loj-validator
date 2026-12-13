@@ -1,0 +1,37 @@
+schemaVersion: loj-history/v1alpha2
+record: {id: 4hq7m2x9pd}
+sources:
+  - {id: sample, kind: other, title: 架空資料, glyphPreservation: preserved}
+relations:
+  - id: rel-b
+    type: amends
+    from: {id: 5jr8n3y2qe, label: 架空の改正法}
+    evidence: [{source: sample, locator: 一頁}]
+    verification: {state: unverified, reason: 架空の資料}
+    status: active
+    items:
+      - id: i1
+        scope: {text: 全部}
+        effective: {state: unknown, reason: 架空の資料}
+        evidence: [{source: sample, locator: 一頁}]
+        verification: {state: unverified, reason: 架空の資料}
+  - id: rel-c
+    type: amends
+    from: {id: 6ks9p4z3rf, label: 架空の改正法}
+    evidence: [{source: sample, locator: 一頁}]
+    verification: {state: confirmed}
+    status: active
+    items:
+      - id: i1
+        scope: {text: 全部}
+        effective: {state: unknown, reason: 架空の資料}
+        evidence: [{source: sample, locator: 一頁}]
+        verification: {state: unverified, reason: 架空の資料}
+revisions:
+  - id: c4f7h2k9
+    origin: enactment
+    effective: {state: unknown, reason: 架空の資料}
+    applicability: {state: unsurveyed}
+    text: {status: absent}
+    status: active
+coverage: {state: unconfirmed}

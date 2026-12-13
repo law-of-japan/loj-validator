@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "loj-history/v1alpha2",
+  "record": {
+    "id": "8ab2m4d9cd"
+  },
+  "sources": [
+    {
+      "id": "correction",
+      "kind": "officialCorrection",
+      "title": "架空官報 第五号 正誤",
+      "glyphPreservation": "preserved"
+    },
+    {
+      "id": "collection",
+      "kind": "other",
+      "title": "架空法令全書 第一巻",
+      "glyphPreservation": "preserved"
+    }
+  ],
+  "relations": [],
+  "revisions": [
+    {
+      "id": "6w3k9q2p",
+      "origin": "enactment",
+      "status": "active",
+      "effective": {
+        "state": "date",
+        "value": "1950-01-01",
+        "precision": "day",
+        "raw": "1950年一月一日",
+        "evidence": [
+          {
+            "source": "collection",
+            "locator": "一頁"
+          }
+        ],
+        "verification": {
+          "state": "confirmed"
+        }
+      },
+      "applicability": {
+        "state": "unsurveyed"
+      },
+      "text": {
+        "status": "complete",
+        "sources": [
+          {
+            "source": "correction",
+            "locator": "一頁"
+          },
+          {
+            "source": "collection",
+            "locator": "一頁"
+          }
+        ],
+        "glyphCheck": "verified"
+      }
+    }
+  ],
+  "coverage": {
+    "state": "unconfirmed",
+    "knownGaps": [
+      {
+        "text": "後の改正"
+      }
+    ]
+  }
+}
