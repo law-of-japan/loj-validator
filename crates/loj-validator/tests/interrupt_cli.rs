@@ -31,7 +31,13 @@ fn signals_stop_git_descendants_and_remove_private_directories() {
             fs::write(&git, format!("#!/bin/sh\n(printf ready > \"$LOJ_READY\"; sleep 2; printf survived > \"$LOJ_SURVIVED\") &\n{ending}\n")).unwrap();
             fs::set_permissions(&git, fs::Permissions::from_mode(0o700)).unwrap();
             let bundle = root.join("input.bundle");
-            fs::write(&bundle, b"synthetic input").unwrap();
+            // A bundle and pack header with no objects: the fetch bound is read
+            // before git runs, and the fake git then stands in for the fetch.
+            let mut input =
+                format!("# v2 git bundle\n{} refs/heads/main\n\n", "1".repeat(40)).into_bytes();
+            input.extend(b"PACK\0\0\0\x02\0\0\0\0");
+            input.extend([0u8; 20]);
+            fs::write(&bundle, input).unwrap();
             let mut paths = vec![bin];
             paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
             let mut child = Command::new(env!("CARGO_BIN_EXE_loj-validator"))

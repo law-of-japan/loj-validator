@@ -155,9 +155,21 @@ so this migration introduces no further shared layer.
   system configuration and hooks. Automatic maintenance and GC are disabled so
   fetch cannot leave background repacking racing the object-store check. Git uses
   `fsckObjects`, a 120 s timeout per command and
-  a cap on kept output. Bundle files over 1 GiB are refused. After fetch, the
+  a cap on kept output. Bundle files over 1 GiB are refused. Before fetch, the
+  most bytes the fetch can write under `objects/` are computed from the bundle
+  header and the pack header, and a bundle whose bound exceeds a separate 1 GiB
+  limit is refused as incomplete before git writes anything. git imports a
+  bundle with `index-pack --fix-thin --stdin` at any object count: the pack is
+  stored as it is (an empty repository has no bases to complete a thin pack
+  with), and objects are inflated and deltas resolved only in memory, so the
+  bound is the pack's bytes plus 52 bytes of index and reverse index per
+  declared object, plus 8 KiB. A pack whose content differs from its declared
+  count is refused by index-pack. The bound relies on this import path; a git
+  that stored a bundle otherwise would fail the test
+  `compressible_and_delta_packs_never_expand_on_disk`, and its store would still
+  be refused by the post-fetch check. After fetch, the
   stored file bytes under `objects/` (packs, indexes and loose objects) are
-  checked against a separate 1 GiB limit, with its own 120 s traversal deadline
+  checked against the same 1 GiB limit, with its own 120 s traversal deadline
   starting after fetch (in addition to the per-command timeout).
   Each regular-file path is counted, including hardlink aliases. Unreadable or
   non-regular entries stop the check as incomplete. The exported tree is
@@ -168,10 +180,11 @@ so this migration introduces no further shared layer.
   response sizes, and shares a 120 s deadline across tree listing,
   validation, blob retrieval and file writes. The deadline is checked between
   filesystem operations; a blocked filesystem call cannot be interrupted.
-- Known limit: the post-fetch store check does not bound peak disk use during
-  fetch, allocated filesystem blocks, or decompressed object sizes. A highly
-  compressible bundle can unpack to more objects than its size suggests. Run
-  checks on untrusted bundles in a disposable environment with a disk quota.
+- Known limit: the object-store bound counts file bytes, not allocated
+  filesystem blocks, and does not cover the refs fetch writes (one small file
+  per branch in the bundle header, which the 1 GiB bundle size bounds). Memory
+  that index-pack uses to inflate objects has no limit of its own beyond the
+  120 s timeout.
 - On Unix, git starts in a dedicated process group; timeout kills that group,
   including descendants retaining pipes after the direct child exits. The pinned
   Unix-only `nix` dependency supplies safe signal APIs. On Windows, only the
