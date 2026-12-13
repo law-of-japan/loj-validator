@@ -1234,8 +1234,14 @@ mod tests {
         assert_eq!(after(&month, &day("2099-05-01"), true), Some(false));
         assert_eq!(after(&month, &day("2099-03-15"), true), None);
         assert_eq!(after(&day("2099-05-01"), &month, false), None);
-        assert_eq!(after(&day("2099-05-01"), &day("2099-05-01"), true), Some(false));
-        assert_eq!(after(&day("2099-05-02"), &day("2099-05-01"), false), Some(true));
+        assert_eq!(
+            after(&day("2099-05-01"), &day("2099-05-01"), true),
+            Some(false)
+        );
+        assert_eq!(
+            after(&day("2099-05-02"), &day("2099-05-01"), false),
+            Some(true)
+        );
     }
 
     #[test]

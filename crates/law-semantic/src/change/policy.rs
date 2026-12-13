@@ -517,10 +517,7 @@ fn glyph_positions(
         let mut notes: BTreeMap<&str, Option<&Value>> = BTreeMap::new();
         for n in list(&doc["notes"]) {
             if let Some(i) = n["id"].as_str() {
-                notes
-                    .entry(i)
-                    .and_modify(|v| *v = None)
-                    .or_insert(Some(n));
+                notes.entry(i).and_modify(|v| *v = None).or_insert(Some(n));
             }
         }
         notes

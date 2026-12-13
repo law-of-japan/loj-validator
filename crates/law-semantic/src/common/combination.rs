@@ -281,7 +281,10 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(misfit.record_combination(), None);
-        assert_eq!(versions(&[L3], &[G2], false, &[R2]).record_combination(), Some(6));
+        assert_eq!(
+            versions(&[L3], &[G2], false, &[R2]).record_combination(),
+            Some(6)
+        );
     }
 
     #[test]

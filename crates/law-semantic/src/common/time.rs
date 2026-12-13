@@ -139,7 +139,14 @@ pub fn day_interval(tp: &Value) -> Option<(Date, Date)> {
         }
         "year" => {
             let first = Date::parse(&format!("{value}-01-01")).filter(|_| value.len() == 4)?;
-            Some((first, Date { m: 12, d: 31, ..first }))
+            Some((
+                first,
+                Date {
+                    m: 12,
+                    d: 31,
+                    ..first
+                },
+            ))
         }
         _ => None,
     }
@@ -238,7 +245,10 @@ mod interval_tests {
     fn intervals_are_ordered_only_when_they_do_not_overlap() {
         let (m, day) = (date("2099-03", "month"), |s| date(s, "day"));
         assert_eq!(interval_order(&m, &day("2099-05-01")), Some(Ordering::Less));
-        assert_eq!(interval_order(&day("2099-04-01"), &m), Some(Ordering::Greater));
+        assert_eq!(
+            interval_order(&day("2099-04-01"), &m),
+            Some(Ordering::Greater)
+        );
         assert_eq!(interval_order(&m, &day("2099-03-31")), None);
         assert_eq!(interval_order(&m, &day("2099-03-01")), None);
         assert_eq!(interval_order(&m, &m), None);

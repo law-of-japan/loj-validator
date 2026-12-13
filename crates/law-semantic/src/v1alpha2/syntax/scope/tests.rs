@@ -68,7 +68,11 @@ fn v3(label: &str, nodes: &[&str]) -> Vec<Class> {
             }
         })
         .collect();
-    align_with(label, &nodes.iter().map(String::as_str).collect::<Vec<_>>(), Rules::V3)
+    align_with(
+        label,
+        &nodes.iter().map(String::as_str).collect::<Vec<_>>(),
+        Rules::V3,
+    )
 }
 
 #[test]
@@ -339,14 +343,26 @@ fn v3_skips_quotes_and_amending_actions() {
     assert_eq!(v3("第二条ヲ削ル", &["article/2"]), none);
     assert_eq!(v3("第二条の次に次の一条を加える。", &["article/2"]), none);
     // A quoted number is not compared.
-    assert_eq!(v3("第一条中「第二条」を「第三条」に改める。", &["article/2"]), [Error]);
+    assert_eq!(
+        v3("第一条中「第二条」を「第三条」に改める。", &["article/2"]),
+        [Error]
+    );
     // Quotes nest; unpaired brackets leave the whole label undetermined.
-    assert_eq!(v3("第二条中「『雲』と「霞」」を削る。", &["article/2"]), none);
+    assert_eq!(
+        v3("第二条中「『雲』と「霞」」を削る。", &["article/2"]),
+        none
+    );
     assert_eq!(v3("第二条中「雲を削る。", &["article/2"]), [Undetermined]);
     assert_eq!(v3("第二条中雲」を削る。", &["article/2"]), [Undetermined]);
     // Content after a number still needs a node at or below it.
-    assert_eq!(v3("第三条成人の日の項を削る。", &["article/3/paragraph/2"]), [Undetermined]);
-    assert_eq!(v3("第三条成人の日の項を削る。", &["article/3"]), [Undetermined]);
+    assert_eq!(
+        v3("第三条成人の日の項を削る。", &["article/3/paragraph/2"]),
+        [Undetermined]
+    );
+    assert_eq!(
+        v3("第三条成人の日の項を削る。", &["article/3"]),
+        [Undetermined]
+    );
     // A later part inherits the upper levels across new joiners.
     for label in ["第三条第二項又は第三項", "第三条第二項若しくは第三項"] {
         assert_eq!(
@@ -358,7 +374,10 @@ fn v3_skips_quotes_and_amending_actions() {
     // Another numbered label after the action is not read here.
     assert_eq!(v3("第二条を第一条とする。", &["article/2"]), [Undetermined]);
     // 同条 and 全部 are not named by number.
-    assert_eq!(v3("同条第一項中「雲」を「霧」に改める。", &["article/1"]), [Undetermined]);
+    assert_eq!(
+        v3("同条第一項中「雲」を「霧」に改める。", &["article/1"]),
+        [Undetermined]
+    );
     assert_eq!(v3("全部", &["article/1"]), [Undetermined]);
 }
 
@@ -376,8 +395,14 @@ fn v3_matches_each_numbered_part() {
     );
     // A range matches its range node or nodes of both ends.
     assert_eq!(v3("第五条から第六条までを削る。", &["article/5:6"]), none);
-    assert_eq!(v3("第二条から第四条まで", &["article/2", "article/4"]), none);
-    assert_eq!(v3("第二条から第四条まで", &["article/2", "article/3"]), [Error]);
+    assert_eq!(
+        v3("第二条から第四条まで", &["article/2", "article/4"]),
+        none
+    );
+    assert_eq!(
+        v3("第二条から第四条まで", &["article/2", "article/3"]),
+        [Error]
+    );
 }
 
 /// common/v1alpha3: which supplement `附則` names is undetermined when the
@@ -389,7 +414,10 @@ fn v3_supplement_with_two_supplements() {
         [Undetermined]
     );
     assert_eq!(
-        v3("第一条及び附則第二条", &["article/1", "law/supplement/original/article/2"]),
+        v3(
+            "第一条及び附則第二条",
+            &["article/1", "law/supplement/original/article/2"]
+        ),
         [Undetermined]
     );
 }

@@ -101,9 +101,7 @@ pub(crate) fn other_source_roles(note: &Value, kinds: &SourceKinds) -> bool {
             }
             Some("readable") => {
                 seen_readable = true;
-                e["source"]
-                    .as_str()
-                    .is_some_and(|s| !illegible.contains(s))
+                e["source"].as_str().is_some_and(|s| !illegible.contains(s))
                     && kind(e).is_some_and(|k| !matches!(k, "egov" | "index"))
             }
             _ => false,

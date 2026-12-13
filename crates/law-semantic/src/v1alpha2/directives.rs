@@ -11,6 +11,12 @@ pub(super) enum Marker {
     EnactStatement,
     Toc,
     Open(Container),
+    /// HEAD-05 (loj/v1alpha4): the kind and canonical number of the heading
+    /// on the next line, whose label is not read. It has no closing marker.
+    Heading {
+        kind: Kind,
+        number: String,
+    },
 }
 
 /// An opening marker of a container, with the attributes its kind requires.
@@ -116,6 +122,12 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
         || inner.ends_with(' ')
     {
         return Err(invalid());
+    }
+    if let Some(attributes) = inner.strip_prefix("heading ") {
+        if version != super::Version::V1alpha4 {
+            return Err(invalid());
+        }
+        return heading(attributes);
     }
     let mut words = inner.split(' ').filter(|s| !s.is_empty());
     let kind = Kind::from_marker(words.next().ok_or_else(invalid)?).ok_or_else(invalid)?;
@@ -241,9 +253,71 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
     })
 }
 
+/// The attributes of a `heading` marker: `kind` and `number`, each once.
+fn heading(attributes: &str) -> Result<Marker, Invalid> {
+    let (mut kind, mut num) = (None, None);
+    for word in attributes.split(' ') {
+        let (k, v) = word.split_once('=').ok_or_else(invalid)?;
+        match k {
+            "kind" if kind.is_none() => {
+                kind = Some(match v {
+                    "part" => Kind::Part,
+                    "chapter" => Kind::Chapter,
+                    "section" => Kind::Section,
+                    "subsection" => Kind::Subsection,
+                    "division" => Kind::Division,
+                    "article" => Kind::Article,
+                    _ => return Err(invalid()),
+                });
+            }
+            "number" if num.is_none() => {
+                num = Some(number(v, &['-'], Digits::Ascii).ok_or_else(invalid)?);
+            }
+            _ => return Err(invalid()),
+        }
+    }
+    Ok(Marker::Heading {
+        kind: kind.ok_or_else(invalid)?,
+        number: num.ok_or_else(invalid)?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// HEAD-05 (loj/v1alpha4): a `heading` marker gives a kind and a number
+    /// and has no closing marker.
+    #[test]
+    fn heading_markers() {
+        let v4 = |s: &str| parse_marker(s, super::super::Version::V1alpha4);
+        assert!(matches!(
+            v4("<!-- loj:heading kind=section number=4 -->"),
+            Ok(Marker::Heading { kind: Kind::Section, number }) if number == "4"
+        ));
+        assert!(matches!(
+            v4("<!-- loj:heading number=12-2 kind=article -->"),
+            Ok(Marker::Heading { kind: Kind::Article, number }) if number == "12-2"
+        ));
+        for bad in [
+            "<!-- loj:heading -->",
+            "<!-- loj:heading kind=section -->",
+            "<!-- loj:heading number=4 -->",
+            "<!-- loj:heading kind=paragraph number=4 -->",
+            "<!-- loj:heading kind=section number=4 kind=section -->",
+            "<!-- loj:heading kind=section number=04 -->",
+            "<!-- loj:heading kind=section  number=4 -->",
+            "<!-- loj:heading kind=section number=4 caption=present -->",
+            "<!-- loj:end-heading -->",
+        ] {
+            assert!(v4(bad).is_err(), "{bad}");
+        }
+        assert!(parse_marker(
+            "<!-- loj:heading kind=section number=4 -->",
+            super::super::Version::V1alpha3
+        )
+        .is_err());
+    }
 
     /// DISP-01 (loj/v1alpha4): `display-length` is 1 to 99 without a leading
     /// zero, on paragraphs, items and subitems, and unknown before v1alpha4.

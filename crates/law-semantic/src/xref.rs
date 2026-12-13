@@ -134,11 +134,7 @@ pub fn check_with_space(
                 }
                 per_record.push((id.clone(), combination));
             }
-            if !per_record.is_empty()
-                && per_record
-                    .iter()
-                    .all(|(_, c)| c.is_none_or(|c| c >= 11))
-            {
+            if !per_record.is_empty() && per_record.iter().all(|(_, c)| c.is_none_or(|c| c >= 11)) {
                 misfits = per_record
                     .into_iter()
                     .filter_map(|(id, c)| c.is_none().then_some(id))
