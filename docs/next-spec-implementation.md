@@ -297,7 +297,8 @@ is undetermined whatever its nodes: an appended material has no number (its
 ID carries the manifest key) and TYPE-07 does not compare the title
 (`display`). The specification makes such a part undetermined
 (law-of-japan/loj-spec#260); the pinned copy predates that decision and its
-cases (#131). Each numbered part needs a node and each node needs a part, or the scope fails. A single article inside a deleted
+cases (#131). Each numbered part needs a node and each node needs a part,
+or the scope fails. A single article inside a deleted
 range node, a part that goes on by content after its number (第二条成人の日の項;
 its node must still be below 第二条), a division with an article, ranges of
 other units, captions, appendices (別表), the supplements of amending laws and
