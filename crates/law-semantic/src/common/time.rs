@@ -111,6 +111,60 @@ impl Date {
     }
 }
 
+/// The days a TimePoint spans when it is ordered by intervals (HIST-06 of
+/// loj-history/v1alpha2, XREF-08): a fixed day is the interval of that day, a
+/// `date` of month precision runs from the first to the last day of the month,
+/// and one of year precision from 1 January to 31 December. Other TimePoints
+/// (`pending`, `unknown`, `notApplicable`, a `derived` whose base is not
+/// fixed) have no interval.
+#[must_use]
+pub fn day_interval(tp: &Value) -> Option<(Date, Date)> {
+    if let Some(day) = fixed_day(tp) {
+        return Some((day, day));
+    }
+    if tp["state"] != "date" {
+        return None;
+    }
+    let value = tp["value"].as_str()?;
+    match tp["precision"].as_str()? {
+        "month" => {
+            let first = Date::parse(&format!("{value}-01")).filter(|_| value.len() == 7)?;
+            Some((
+                first,
+                Date {
+                    d: month_len(first.y, first.m),
+                    ..first
+                },
+            ))
+        }
+        "year" => {
+            let first = Date::parse(&format!("{value}-01-01")).filter(|_| value.len() == 4)?;
+            Some((first, Date { m: 12, d: 31, ..first }))
+        }
+        _ => None,
+    }
+}
+
+/// The order of two TimePoints by their intervals ([`day_interval`]): `Less`
+/// when `a` ends before `b` begins, `Greater` when `a` begins after `b` ends,
+/// `Equal` when both are the same fixed day, and `None` when the intervals
+/// otherwise overlap or either has no interval. Only the fixed ends of the
+/// intervals are compared, so no TimePoint is taken as a fixed day.
+#[must_use]
+pub fn interval_order(a: &Value, b: &Value) -> Option<std::cmp::Ordering> {
+    use std::cmp::Ordering;
+    let (a, b) = (day_interval(a)?, day_interval(b)?);
+    if a.1 < b.0 {
+        Some(Ordering::Less)
+    } else if a.0 > b.1 {
+        Some(Ordering::Greater)
+    } else if a.0 == a.1 && a == b {
+        Some(Ordering::Equal)
+    } else {
+        None
+    }
+}
+
 /// The fixed day of a TimePoint, if it has one: a day-precision `date`, or a
 /// `derived` whose value is fixed by its base (TIME-03).
 #[must_use]
@@ -142,6 +196,59 @@ pub fn calc(calc: &Value, base: Date) -> Option<Date> {
     // TimePoint values have four-digit Gregorian years. Arithmetic outside the
     // supported representation is unprocessable, never an equality judgment.
     (1..=9999).contains(&result.y).then_some(result)
+}
+
+#[cfg(test)]
+mod interval_tests {
+    use super::*;
+    use serde_json::json;
+    use std::cmp::Ordering;
+
+    fn date(value: &str, precision: &str) -> Value {
+        json!({"state": "date", "value": value, "precision": precision})
+    }
+
+    #[test]
+    fn month_and_year_dates_are_intervals() {
+        let d = |s| Date::parse(s).unwrap();
+        assert_eq!(
+            day_interval(&date("2024-02", "month")),
+            Some((d("2024-02-01"), d("2024-02-29")))
+        );
+        assert_eq!(
+            day_interval(&date("2099", "year")),
+            Some((d("2099-01-01"), d("2099-12-31")))
+        );
+        assert_eq!(
+            day_interval(&date("2099-05-01", "day")),
+            Some((d("2099-05-01"), d("2099-05-01")))
+        );
+        for tp in [
+            date("2099-13", "month"),
+            date("2099-05-01", "month"),
+            date("99", "year"),
+            json!({"state": "pending"}),
+            json!({"state": "derived", "base": {"state": "pending"}}),
+        ] {
+            assert_eq!(day_interval(&tp), None, "{tp}");
+        }
+    }
+
+    #[test]
+    fn intervals_are_ordered_only_when_they_do_not_overlap() {
+        let (m, day) = (date("2099-03", "month"), |s| date(s, "day"));
+        assert_eq!(interval_order(&m, &day("2099-05-01")), Some(Ordering::Less));
+        assert_eq!(interval_order(&day("2099-04-01"), &m), Some(Ordering::Greater));
+        assert_eq!(interval_order(&m, &day("2099-03-31")), None);
+        assert_eq!(interval_order(&m, &day("2099-03-01")), None);
+        assert_eq!(interval_order(&m, &m), None);
+        assert_eq!(interval_order(&date("2099", "year"), &m), None);
+        assert_eq!(
+            interval_order(&day("2099-03-01"), &day("2099-03-01")),
+            Some(Ordering::Equal)
+        );
+        assert_eq!(interval_order(&m, &json!({"state": "unknown"})), None);
+    }
 }
 
 #[cfg(test)]

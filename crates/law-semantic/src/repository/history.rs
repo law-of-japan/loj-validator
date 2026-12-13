@@ -251,6 +251,8 @@ pub(crate) fn check(h: &Value, repo: &Path, f: &mut Findings) {
     let relations = relation_ids(h, f);
     let revisions = list(&h["revisions"]);
     let by_id = revision_ids(revisions, f);
+    // loj-history/v1alpha2 orders month and year dates as intervals.
+    let intervals = h["schemaVersion"] == super::HISTORY_V2;
     // HIST-04: origins, basedOn targets and cycles.
     if !revisions.iter().any(|r| r.get("origin").is_some()) {
         f.error(
@@ -274,14 +276,14 @@ pub(crate) fn check(h: &Value, repo: &Path, f: &mut Findings) {
                     })
                 })
         });
-        based_on(r, &p, &by_id, retroactive, f);
-        basis(r, &p, &relations, f);
+        based_on(r, &p, &by_id, retroactive, intervals, f);
+        basis(r, &p, &relations, intervals, f);
         replaced_by(r, &p, &by_id, f);
         verified_sources(h, r, &p, f);
     }
     one_revision_per_time(revisions, f);
     packages(revisions, &by_id, repo, f);
-    termination(h, &relations, revisions, f);
+    termination(h, &relations, revisions, intervals, f);
     // TIME-02..04 on every TimePoint.
     let mut tps = Vec::new();
     time_points(h, String::new(), &mut tps);
@@ -465,9 +467,27 @@ pub(crate) fn based_on_order(r: &Value, b: &str, by_id: &ById, mut error: impl F
     }
 }
 
+/// Whether TimePoint `a` is after `b` (HIST-06, HIST-12), or `None` when the
+/// order is not determined: by fixed days, and with `intervals`
+/// (loj-history/v1alpha2) also by the intervals of month and year dates.
+fn after(a: &Value, b: &Value, intervals: bool) -> Option<bool> {
+    if intervals {
+        crate::common::time::interval_order(a, b).map(|o| o.is_gt())
+    } else {
+        fixed_day(a).zip(fixed_day(b)).map(|(a, b)| a > b)
+    }
+}
+
 /// HIST-04: the basedOn target exists and the chain has no cycle.
 /// HIST-06: the base state does not take effect after the revision.
-fn based_on(r: &Value, p: &str, by_id: &ById, retroactive: bool, f: &mut Findings) {
+fn based_on(
+    r: &Value,
+    p: &str,
+    by_id: &ById,
+    retroactive: bool,
+    intervals: bool,
+    f: &mut Findings,
+) {
     let b = match &r["basedOn"] {
         Value::String(b) => b.as_str(),
         Value::Object(_) => {
@@ -495,12 +515,11 @@ fn based_on(r: &Value, p: &str, by_id: &ById, retroactive: bool, f: &mut Finding
         );
     });
     let Some(base) = by_id.get(b) else { return };
-    let day = fixed_day;
-    if base["origin"] == "coverageStart" && day(&base["effective"]).is_none() {
+    if base["origin"] == "coverageStart" && fixed_day(&base["effective"]).is_none() {
         return;
     }
-    match (day(&base["effective"]), day(&r["effective"])) {
-        (Some(a), Some(c)) if a > c && !retroactive => f.note(
+    match after(&base["effective"], &r["effective"], intervals) {
+        Some(true) if !retroactive => f.note(
             HS,
             Class::Warning,
             "HIST-06",
@@ -509,8 +528,8 @@ fn based_on(r: &Value, p: &str, by_id: &ById, retroactive: bool, f: &mut Finding
             FILE,
             &format!("{p}/effective"),
         ),
-        (Some(_), Some(_)) => {}
-        _ => f.note(
+        Some(_) => {}
+        None => f.note(
             HS,
             Class::Undetermined,
             "HIST-06",
@@ -524,7 +543,7 @@ fn based_on(r: &Value, p: &str, by_id: &ById, retroactive: bool, f: &mut Finding
 
 /// HIST-05: basis refers to items of one relation of this manifest, and
 /// each item takes effect when the revision does.
-fn basis(r: &Value, p: &str, relations: &ById, f: &mut Findings) {
+fn basis(r: &Value, p: &str, relations: &ById, intervals: bool, f: &mut Findings) {
     if r.get("origin").is_none() && list(&r["basis"]).len() != 1 {
         f.error(
             HS,
@@ -566,8 +585,8 @@ fn basis(r: &Value, p: &str, relations: &ById, f: &mut Findings) {
         let retroactive = list(&relation["items"]).iter().any(|item| {
             list(&b["items"]).contains(&item["id"]) && item.get("retroactive").is_some()
         });
-        match fixed_day(&relation["promulgated"]).zip(fixed_day(&r["effective"])) {
-            Some((promulgated, effective)) if promulgated > effective && !retroactive => f.note(
+        match after(&relation["promulgated"], &r["effective"], intervals) {
+            Some(true) if !retroactive => f.note(
                 HS,
                 Class::Warning,
                 "HIST-06",
@@ -826,11 +845,17 @@ fn package_files(r: &Value, id: &str, package: &str, p: &str, repo: &Path, f: &m
 
 /// HIST-12: termination refers to a relation of the matching type, and no
 /// revision takes effect after it.
-fn termination(h: &Value, relations: &ById, revisions: &[Value], f: &mut Findings) {
+fn termination(
+    h: &Value,
+    relations: &ById,
+    revisions: &[Value],
+    intervals: bool,
+    f: &mut Findings,
+) {
     for (i, t) in list(&h["termination"]).iter().enumerate() {
         let p = format!("/termination/{i}");
         let end = if t["type"] == "expired" {
-            fixed_day(&t["effective"])
+            Some(&t["effective"])
         } else {
             let want = match t["type"].as_str() {
                 Some("repealed") => "repeals",
@@ -883,7 +908,8 @@ fn termination(h: &Value, relations: &ById, revisions: &[Value], f: &mut Finding
             list(&r["items"])
                 .iter()
                 .filter(|item| item["verification"]["state"] != "retracted")
-                .find_map(|x| fixed_day(&x["effective"]))
+                .find(|x| x.get("effective").is_some())
+                .map(|x| &x["effective"])
         };
 
         for (j, rv) in revisions
@@ -891,15 +917,20 @@ fn termination(h: &Value, relations: &ById, revisions: &[Value], f: &mut Finding
             .enumerate()
             .filter(|(_, r)| r["status"] == "active")
         {
-            let (class, message) = match (fixed_day(&rv["effective"]), end) {
-                (Some(day), Some(end)) if day > end => (
+            let order = end.and_then(|end| after(&rv["effective"], end, intervals));
+            let (class, message) = match order {
+                Some(true) => (
                     Class::Warning,
                     "revision takes effect after the termination",
                 ),
-                (Some(_), Some(_)) => continue,
-                _ => (
+                Some(false) => continue,
+                None => (
                     Class::Undetermined,
-                    "termination order requires two fixed dates",
+                    if intervals {
+                        "termination order is not determined by the dates or their intervals"
+                    } else {
+                        "termination order requires two fixed dates"
+                    },
                 ),
             };
             f.note(
@@ -1095,7 +1126,7 @@ mod tests {
         let by_id = revision_ids(revisions, &mut f);
         assert!(f.items.is_empty());
         for (i, r) in revisions.iter().enumerate() {
-            based_on(r, &format!("/revisions/{i}"), &by_id, false, &mut f);
+            based_on(r, &format!("/revisions/{i}"), &by_id, false, false, &mut f);
         }
         assert_eq!(
             found(&f),
@@ -1164,14 +1195,14 @@ mod tests {
         let relations = relation_ids(&h, &mut f);
         let ok = json!({"effective": day("2020-04-01"),
             "basis": [{"relation": "r1", "items": ["i1"]}]});
-        basis(&ok, "/revisions/0", &relations, &mut f);
+        basis(&ok, "/revisions/0", &relations, false, &mut f);
         assert!(f.items.is_empty());
         let bad = json!({"effective": day("2020-04-01"), "basis": [
             {"relation": "r1", "items": ["i2", "zz"]},
             {"relation": "nope", "items": ["i1"]},
             {"relation": "r2", "items": []},
         ]});
-        basis(&bad, "/revisions/1", &relations, &mut f);
+        basis(&bad, "/revisions/1", &relations, false, &mut f);
         assert_eq!(
             found(&f),
             [
@@ -1191,6 +1222,20 @@ mod tests {
                 ("HIST-05", Class::Error, "/revisions/1/basis".to_owned()),
             ]
         );
+    }
+
+    /// HIST-06/HIST-12: only loj-history/v1alpha2 orders month and year dates
+    /// as intervals; overlapping intervals stay undetermined.
+    #[test]
+    fn month_and_year_dates_are_ordered_only_from_history_v1alpha2() {
+        let month = json!({"state": "date", "value": "2099-03", "precision": "month"});
+        let day = |v: &str| json!({"state": "date", "value": v, "precision": "day"});
+        assert_eq!(after(&day("2099-05-01"), &month, true), Some(true));
+        assert_eq!(after(&month, &day("2099-05-01"), true), Some(false));
+        assert_eq!(after(&month, &day("2099-03-15"), true), None);
+        assert_eq!(after(&day("2099-05-01"), &month, false), None);
+        assert_eq!(after(&day("2099-05-01"), &day("2099-05-01"), true), Some(false));
+        assert_eq!(after(&day("2099-05-02"), &day("2099-05-01"), false), Some(true));
     }
 
     #[test]
@@ -1213,7 +1258,7 @@ mod tests {
         ]);
         let mut f = Findings::default();
         let relations = relation_ids(&h, &mut f);
-        termination(&h, &relations, list(&revisions), &mut f);
+        termination(&h, &relations, list(&revisions), false, &mut f);
         assert_eq!(
             found(&f),
             [
