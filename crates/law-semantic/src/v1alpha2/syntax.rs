@@ -110,6 +110,9 @@ struct Node {
     rank: usize,
     implicit: bool,
     caption_present: bool,
+    /// DISP-01 (loj/v1alpha4): the code points of a display number written
+    /// without a separator.
+    display_length: Option<usize>,
     caption: Option<String>,
     key: Option<String>,
     header: bool,
@@ -139,6 +142,7 @@ impl Node {
             rank: 0,
             implicit: false,
             caption_present: false,
+            display_length: None,
             caption: None,
             key: None,
             header: false,
@@ -421,10 +425,32 @@ fn close(nodes: &mut [Node], index: usize, ctx: &mut Context) {
             p.end,
         );
     }
+    // DISP-01 (loj/v1alpha4): a display number written without a separator
+    // is its first `display-length` code points; it is never on an implicit
+    // paragraph, and never before a separator.
+    let line_at = |ctx: &mut Context, message: &str| {
+        let pos = positions.locate(offset, first_line_bytes);
+        ctx.diag("DISP-01", message, &pos.path, pos.start, pos.end);
+    };
     if n.implicit {
+        if n.display_length.is_some() {
+            line_at(ctx, "display-length on an implicitly numbered paragraph");
+        }
         return;
     }
-    let token = first_line.split([' ', '　']).next().unwrap_or("");
+    let token = match n.display_length {
+        Some(length) => {
+            let end = first_line
+                .char_indices()
+                .nth(length)
+                .map_or(first_line.len(), |(i, _)| i);
+            if first_line[end..].starts_with([' ', '　']) {
+                line_at(ctx, "display-length on a display number followed by a separator");
+            }
+            &first_line[..end]
+        }
+        None => first_line.split([' ', '　']).next().unwrap_or(""),
+    };
     let digits = match kind {
         Kind::Paragraph => Digits::Arabic,
         Kind::Subitem => Digits::Ascii,
@@ -444,7 +470,11 @@ fn close(nodes: &mut [Node], index: usize, ctx: &mut Context) {
     } else {
         number(token, SEPARATORS, digits)
     };
-    let omitted = kind == Kind::Paragraph && n.number.as_deref() == Some("1") && parsed.is_none();
+    // A first paragraph with `display-length` places its display number.
+    let omitted = kind == Kind::Paragraph
+        && n.number.as_deref() == Some("1")
+        && parsed.is_none()
+        && n.display_length.is_none();
     if !omitted {
         n.display = token.into();
     }
@@ -1328,7 +1358,7 @@ impl<'a> Builder<'a> {
         let kind = open.kind();
         // ID-01: the segment that this node adds to the ID of its parent.
         let (suffix, num) = match &open {
-            Container::Subitem { number, level } => {
+            Container::Subitem { number, level, .. } => {
                 (format!("subitem/{level}/{number}"), Some(number.clone()))
             }
             Container::Row { key, .. } => (format!("row/{key}"), None),
@@ -1338,7 +1368,7 @@ impl<'a> Builder<'a> {
             }
             Container::AmendmentContent => (kind.id_segment(), None),
             Container::Paragraph { number, .. }
-            | Container::Item { number }
+            | Container::Item { number, .. }
             | Container::List { number }
             | Container::Table { number }
             | Container::Amendment { number, .. } => (
@@ -1356,12 +1386,24 @@ impl<'a> Builder<'a> {
         );
         match open {
             Container::Paragraph {
-                implicit, caption, ..
+                implicit,
+                caption,
+                display_length,
+                ..
             } => {
                 node.implicit = implicit;
                 node.caption_present = caption;
+                node.display_length = display_length;
             }
-            Container::Subitem { level, .. } => node.level = level,
+            Container::Subitem {
+                level,
+                display_length,
+                ..
+            } => {
+                node.level = level;
+                node.display_length = display_length;
+            }
+            Container::Item { display_length, .. } => node.display_length = display_length,
             Container::Row { key, header } => {
                 node.key = Some(key);
                 node.header = header;
@@ -1372,8 +1414,7 @@ impl<'a> Builder<'a> {
             }
             // AMEND-01: an amendment without instruction text.
             Container::Amendment { implicit, .. } => node.implicit = implicit,
-            Container::Item { .. }
-            | Container::List { .. }
+            Container::List { .. }
             | Container::Table { .. }
             | Container::AmendmentContent => {}
         }
