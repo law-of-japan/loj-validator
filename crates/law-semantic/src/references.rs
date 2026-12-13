@@ -1,7 +1,4 @@
-// Legacy pipeline: its unwraps read an AST that the entry points have
-// checked against the schema. law-of-japan/loj-validator#127 tracks
-// replacing them with reads that do not rely on that check.
-#![allow(clippy::unwrap_used)]
+use crate::fields::{list, list_mut, text};
 use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -71,15 +68,16 @@ fn decode(fragment: &str) -> Result<String, String> {
     String::from_utf8(out).map_err(|_| "fragment is not valid UTF-8".into())
 }
 
-fn nodes(n: &Value, index: &mut HashMap<String, Vec<Value>>) {
+fn nodes(n: &Value, index: &mut HashMap<String, Vec<Value>>) -> Result<(), String> {
     index
-        .entry(n["id"].as_str().unwrap().into())
+        .entry(text(n, "/id")?.into())
         .or_default()
         .push(json!({
         "id":n["id"],"kind":n["kind"],"number":n["number"],"origins":n["origins"]}));
-    for c in n["children"].as_array().unwrap() {
-        nodes(c, index);
+    for c in list(n, "/children")? {
+        nodes(c, index)?;
     }
+    Ok(())
 }
 
 fn diagnostic(
@@ -99,10 +97,10 @@ fn visit(
     index: &HashMap<String, Vec<Value>>,
     anchors: &HashMap<(String, String), Vec<Value>>,
     issues: &mut Vec<Value>,
-) {
-    let node_id = n["id"].as_str().unwrap().to_owned();
-    for r in n["references"].as_array_mut().unwrap() {
-        let uri = r["target_uri"].as_str().unwrap().to_owned();
+) -> Result<(), String> {
+    let node_id = text(n, "/id")?.to_owned();
+    for r in list_mut(n, "/references")? {
+        let uri = text(r, "/target_uri")?.to_owned();
         r["target_id"] = Value::Null;
         r["resolution"] = json!("unresolved");
         if !uri.starts_with('#') {
@@ -137,7 +135,7 @@ fn visit(
                 continue;
             }
         };
-        let source = r["origins"][0]["source"].as_str().unwrap().to_owned();
+        let source = text(r, "/origins/0/source")?.to_owned();
         let Some(matches) = anchors.get(&(source, fragment.clone())) else {
             issues.push(diagnostic(
                 "REF_TARGET_MISSING",
@@ -149,10 +147,10 @@ fn visit(
             ));
             continue;
         };
-        let related: Vec<Value> = matches
-            .iter()
-            .flat_map(|a| a["origins"].as_array().unwrap().clone())
-            .collect();
+        let mut related: Vec<Value> = Vec::new();
+        for a in matches {
+            related.extend_from_slice(list(a, "/origins")?);
+        }
         if matches.len() != 1 {
             issues.push(diagnostic(
                 "REF_AMBIGUOUS",
@@ -188,10 +186,10 @@ fn visit(
             continue;
         };
         if targets.len() != 1 {
-            let spans: Vec<Value> = targets
-                .iter()
-                .flat_map(|t| t["origins"].as_array().unwrap().clone())
-                .collect();
+            let mut spans: Vec<Value> = Vec::new();
+            for t in targets {
+                spans.extend_from_slice(list(t, "/origins")?);
+            }
             issues.push(diagnostic(
                 "REF_AMBIGUOUS",
                 format!("semantic id is not unique: {target_id}"),
@@ -203,11 +201,7 @@ fn visit(
             continue;
         }
         let target = &targets[0];
-        if !r["expected_kinds"]
-            .as_array()
-            .unwrap()
-            .contains(&target["kind"])
-        {
+        if !list(r, "/expected_kinds")?.contains(&target["kind"]) {
             issues.push(diagnostic(
                 "REF_TYPE_MISMATCH",
                 format!("expected {}, got {}", r["expected_kinds"], target["kind"]),
@@ -218,7 +212,7 @@ fn visit(
             ));
             continue;
         }
-        let label = r["label"].as_str().unwrap();
+        let label = text(r, "/label")?;
         if let Some(c) = ARTICLE_LABEL.captures(label) {
             let display = format!("{}{}", &c["n"], &c["b"]);
             match crate::number::normalize(&display) {
@@ -250,39 +244,48 @@ fn visit(
         r["target_id"] = json!(target_id);
         r["resolution"] = json!("resolved");
     }
-    for child in n["children"].as_array_mut().unwrap() {
-        visit(child, index, anchors, issues);
+    for child in list_mut(n, "/children")? {
+        visit(child, index, anchors, issues)?;
     }
+    Ok(())
 }
 
-/// Requires schema-valid input. Recompute, never trust supplied resolution flags.
-/// Public callers use [`crate::resolve_references`], which checks the input.
-pub(crate) fn resolve(data: &mut Value) -> Vec<Value> {
+/// Recompute, never trust supplied resolution flags. Public callers use
+/// [`crate::resolve_references`], which checks the input against the schema.
+/// `Err` names a field the schema requires that is missing or mistyped; `data`
+/// may then be partly rewritten.
+pub(crate) fn resolve(data: &mut Value) -> Result<Vec<Value>, String> {
     let mut index = HashMap::new();
-    for n in data["laws"].as_array().unwrap() {
-        nodes(n, &mut index);
+    for n in list(data, "/laws")? {
+        nodes(n, &mut index)?;
     }
     let mut anchors: HashMap<(String, String), Vec<Value>> = HashMap::new();
-    for a in data["anchors"].as_array().unwrap() {
-        let source = a["origins"][0]["source"].as_str().unwrap().to_owned();
+    for a in list(data, "/anchors")? {
+        let source = text(a, "/origins/0/source")?.to_owned();
         anchors
-            .entry((source, a["name"].as_str().unwrap().into()))
+            .entry((source, text(a, "/name")?.into()))
             .or_default()
             .push(a.clone());
     }
     let mut issues = vec![];
-    for n in data["laws"].as_array_mut().unwrap() {
-        visit(n, &index, &anchors, &mut issues);
+    for n in list_mut(data, "/laws")? {
+        visit(n, &index, &anchors, &mut issues)?;
     }
-    issues
+    Ok(issues)
 }
 
-/// Requires schema-valid input; public callers use [`crate::reference_coverage`].
-pub(crate) fn coverage(data: &Value) -> Value {
+/// Public callers use [`crate::reference_coverage`], which checks the input.
+/// `Err` as for [`resolve`].
+pub(crate) fn coverage(data: &Value) -> Result<Value, String> {
     let mut copy = data.clone();
-    let diagnostics = resolve(&mut copy);
-    fn count(n: &Value, total: &mut usize, resolved: &mut usize, excluded: &mut usize) {
-        for r in n["references"].as_array().unwrap() {
+    let diagnostics = resolve(&mut copy)?;
+    fn count(
+        n: &Value,
+        total: &mut usize,
+        resolved: &mut usize,
+        excluded: &mut usize,
+    ) -> Result<(), String> {
+        for r in list(n, "/references")? {
             *total += 1;
             if r["resolution"] == "resolved" {
                 *resolved += 1;
@@ -291,17 +294,20 @@ pub(crate) fn coverage(data: &Value) -> Value {
                 *excluded += 1;
             }
         }
-        for c in n["children"].as_array().unwrap() {
-            count(c, total, resolved, excluded);
+        for c in list(n, "/children")? {
+            count(c, total, resolved, excluded)?;
         }
+        Ok(())
     }
     let (mut total, mut resolved, mut excluded) = (0, 0, 0);
-    for n in copy["laws"].as_array().unwrap() {
-        count(n, &mut total, &mut resolved, &mut excluded);
+    for n in list(&copy, "/laws")? {
+        count(n, &mut total, &mut resolved, &mut excluded)?;
     }
-    json!({"policy":"same-file-fragment","total":total,"resolved":resolved,"out_of_scope":excluded,
+    Ok(
+        json!({"policy":"same-file-fragment","total":total,"resolved":resolved,"out_of_scope":excluded,
         "failed":total-resolved-excluded,"complete":total==resolved,
-        "warnings":diagnostics.into_iter().filter(|d|d["severity"]=="warning").collect::<Vec<_>>()})
+        "warnings":diagnostics.into_iter().filter(|d|d["severity"]=="warning").collect::<Vec<_>>()}),
+    )
 }
 
 #[cfg(test)]

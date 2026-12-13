@@ -36,6 +36,7 @@ pub mod cancellation;
 pub(crate) mod change;
 pub mod checks;
 pub mod common;
+mod fields;
 pub mod fixref;
 pub(crate) mod git;
 pub mod mapping;
@@ -133,12 +134,13 @@ pub fn validate_document(data: &Value) -> Result<Vec<Value>, String> {
 /// `data` does not satisfy [`SEMANTIC_SCHEMA`]. It is then left unchanged.
 pub fn resolve_references(data: &mut Value) -> Result<Vec<Value>, String> {
     require_conforming(data)?;
-    let diagnostics = references::resolve(data);
-    // The schema makes `diagnostics` an array.
-    if let Some(list) = data["diagnostics"].as_array_mut() {
-        list.retain(|d| d["rule_id"] != "semantic/local-reference");
-        list.extend(diagnostics.iter().cloned());
-    }
+    // Resolve a copy, so that `data` stays unchanged on `Err`.
+    let mut resolved = data.clone();
+    let diagnostics = references::resolve(&mut resolved)?;
+    fields::list_mut(&mut resolved, "/diagnostics")?
+        .retain(|d| d["rule_id"] != "semantic/local-reference");
+    fields::list_mut(&mut resolved, "/diagnostics")?.extend(diagnostics.iter().cloned());
+    *data = resolved;
     Ok(diagnostics)
 }
 
@@ -152,7 +154,7 @@ pub fn resolve_references(data: &mut Value) -> Result<Vec<Value>, String> {
 /// `data` does not satisfy [`SEMANTIC_SCHEMA`].
 pub fn reference_coverage(data: &Value) -> Result<Value, String> {
     require_conforming(data)?;
-    Ok(references::coverage(data))
+    references::coverage(data)
 }
 
 /// Normalize a displayed law number (`二の二`, `１２ノ３`) into positive parts.

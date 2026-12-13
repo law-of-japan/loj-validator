@@ -132,6 +132,60 @@ fn markdown() -> impl Strategy<Value = String> {
         })
 }
 
+/// Field names of the legacy semantic AST, so that generated JSON often has
+/// the shape the readers expect, with values of any type.
+const AST_KEYS: &[&str] = &[
+    "version",
+    "scope",
+    "sources",
+    "laws",
+    "diagnostics",
+    "anchors",
+    "id",
+    "kind",
+    "children",
+    "content",
+    "references",
+    "origins",
+    "source",
+    "path",
+    "text",
+    "sha256",
+    "name",
+    "node_id",
+    "target_uri",
+    "label",
+    "expected_kinds",
+    "start_byte",
+    "end_byte",
+    "number",
+    "parts",
+    "title",
+    "status",
+    "severity",
+    "rule_id",
+];
+
+/// JSON of any shape, built from the AST's field names.
+fn json_value() -> impl Strategy<Value = Value> {
+    let leaf = prop_oneof![
+        Just(Value::Null),
+        any::<bool>().prop_map(Value::from),
+        (0u64..8).prop_map(Value::from),
+        "[a-z#]{0,3}".prop_map(Value::from),
+    ];
+    leaf.prop_recursive(5, 64, 6, |inner| {
+        prop_oneof![
+            prop::collection::vec(inner.clone(), 0..4).prop_map(Value::Array),
+            prop::collection::btree_map(prop::sample::select(AST_KEYS), inner, 0..8).prop_map(
+                |fields| {
+                    Value::Object(fields.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+                }
+            ),
+        ]
+    })
+}
+
 /// A directory of its own for one case, removed when the case ends.
 struct Scratch(PathBuf);
 
@@ -292,6 +346,20 @@ proptest! {
         let conforming = law_semantic::conforms(&ast).unwrap();
         prop_assert_eq!(law_semantic::reference_coverage(&ast).is_ok(), conforming);
         prop_assert_eq!(law_semantic::resolve_references(&mut ast).is_ok(), conforming);
+    }
+
+    #[test]
+    fn legacy_readers_return_for_json_of_any_shape(data in json_value()) {
+        // Nothing here is checked against the schema first by the caller: each
+        // entry point returns diagnostics or `Err`, and never panics.
+        let _ = law_semantic::validate(&serde_json::json!({}), &data);
+        let _ = law_semantic::validate_document(&data);
+        let _ = law_semantic::reference_coverage(&data);
+        let mut copy = data.clone();
+        if law_semantic::resolve_references(&mut copy).is_err() {
+            prop_assert_eq!(&copy, &data);
+        }
+        let _ = law_semantic::mapping::merge(&[data.clone(), data]);
     }
 }
 
