@@ -954,7 +954,7 @@ fn scope_labels_with_several_nodes_are_aligned_by_part() {
 /// TYPE-07 cannot compare an appendix by number (an appended material has
 /// none, and the title is not compared), so a label naming one is
 /// undetermined whatever its nodes until the specification decides (#120,
-/// #123).
+/// law-of-japan/loj-spec#259).
 #[test]
 fn scope_labels_naming_appendices_are_undetermined() {
     let source = "第二條及ヒ第三條, nodes: [\"20990101-act-1/main/article/2:3\"]";

@@ -296,7 +296,7 @@ deleted range when a node is that range. A part naming an appendix (別表…)
 is undetermined whatever its nodes: an appended material has no number (its
 ID carries the manifest key) and TYPE-07 does not compare the title
 (`display`), so whether such a label is named by number is an open question
-for the specification (#123). Each numbered part needs a node and
+for the specification (law-of-japan/loj-spec#259). Each numbered part needs a node and
 each node needs a part, or the scope fails. A single article inside a deleted
 range node, a part that goes on by content after its number (第二条成人の日の項;
 its node must still be below 第二条), a division with an article, ranges of

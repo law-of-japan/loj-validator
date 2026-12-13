@@ -3,7 +3,8 @@
 //! containment, empty bodies, mixed supplements, deletion declarations, anchor
 //! bindings and same-file reference resolution.
 // Legacy pipeline: array/string unwraps follow validation against the built-in
-// schema. JSON Schema integers also admit integral floats; decode those explicitly.
+// schema (law-of-japan/loj-validator#127 tracks replacing them). JSON Schema
+// integers also admit integral floats; decode those explicitly.
 #![allow(clippy::unwrap_used)]
 use crate::references;
 use serde_json::{json, Value};

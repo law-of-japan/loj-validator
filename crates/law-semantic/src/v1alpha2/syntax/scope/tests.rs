@@ -274,7 +274,7 @@ fn untrusted_labels_do_not_panic() {
 
 /// #120: an appended material has no number to compare and TYPE-07 does
 /// not compare titles, so whether a label naming an appendix is named by
-/// number is open (#123). Until then it is undetermined whatever its nodes,
+/// number is open (law-of-japan/loj-spec#259). Until then it is undetermined whatever its nodes,
 /// including a table under a supplement or an article.
 #[test]
 fn appendix_labels_stay_undetermined() {

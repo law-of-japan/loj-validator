@@ -1,5 +1,6 @@
 // Legacy pipeline: its unwraps read an AST that the entry points have
-// checked against the schema. law-of-japan/loj-validator#7 tracks them.
+// checked against the schema. law-of-japan/loj-validator#127 tracks
+// replacing them with reads that do not rely on that check.
 #![allow(clippy::unwrap_used)]
 use pulldown_cmark::{Event, Options, Parser, Tag};
 use regex::Regex;
