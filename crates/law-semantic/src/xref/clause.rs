@@ -64,6 +64,71 @@ fn ancestors<'a>(rev: &'a Value, by_id: &BTreeMap<&str, &'a Value>) -> Option<BT
     Some(seen)
 }
 
+/// XREF-08: the active revisions of `h` that took effect on or before `t`,
+/// or `None` when the order of some active revision to `t` is not determined
+/// (`uncertainTime`). Each revision is placed by its fixed day, then by the
+/// interval of a month or year date; one still undecided is dropped when it is
+/// the base state of a revision placed before `t`, is after `t` when it is
+/// `pending`, and is after `t` when it is based on a revision after `t`.
+fn before<'a>(
+    h: &'a Value,
+    by_id: &BTreeMap<&str, &'a Value>,
+    t: crate::common::time::Date,
+) -> Option<BTreeSet<&'a str>> {
+    let mut placed: BTreeMap<&str, bool> = BTreeMap::new();
+    let mut undecided = Vec::new();
+    for r in active(h) {
+        let id = r["id"].as_str()?;
+        match crate::common::time::day_interval(&r["effective"]) {
+            Some((_, last)) if last <= t => {
+                placed.insert(id, true);
+            }
+            Some((first, _)) if first > t => {
+                placed.insert(id, false);
+            }
+            _ => undecided.push((id, r)),
+        }
+    }
+    // 3. The base states of revisions before `t` are never candidates.
+    let mut bases = BTreeSet::new();
+    for (id, _) in placed.iter().filter(|(_, b)| **b) {
+        if let Some(chain) = by_id.get(id).and_then(|r| ancestors(r, by_id)) {
+            bases.extend(chain);
+        }
+    }
+    undecided.retain(|(id, _)| !bases.contains(id));
+    // 4. A revision whose effective date is still pending is after `t`.
+    undecided.retain(|(id, r)| {
+        let pending = r["effective"]["state"] == "pending";
+        if pending {
+            placed.insert(id, false);
+        }
+        !pending
+    });
+    // 5. A revision based on one after `t` is after `t`, to a fixed point.
+    loop {
+        let before = undecided.len();
+        undecided.retain(|(id, r)| {
+            let later = ancestors(r, by_id)
+                .is_some_and(|a| a.iter().any(|b| placed.get(b) == Some(&false)));
+            if later {
+                placed.insert(id, false);
+            }
+            !later
+        });
+        if undecided.len() == before {
+            break;
+        }
+    }
+    // 6. Any other undecided revision leaves the candidates uncertain.
+    undecided.is_empty().then(|| {
+        placed
+            .into_iter()
+            .filter_map(|(id, b)| b.then_some(id))
+            .collect()
+    })
+}
+
 impl Subject<'_> {
     pub(super) fn clauses(&self, packages: &Packages, f: &mut Findings) -> Vec<Value> {
         let mut entries = Vec::new();
@@ -240,19 +305,15 @@ impl Subject<'_> {
             let Some(t) = fixed_day(&source["effective"]) else {
                 return ("uncertainTime", "XREF-08");
             };
-            let mut eligible = BTreeSet::new();
+            let Some(eligible) = before(h, &by_id, t) else {
+                return ("uncertainTime", "XREF-08");
+            };
             let mut bases = BTreeSet::new();
-            for r in active(h) {
-                let (Some(day), Some(id)) = (fixed_day(&r["effective"]), r["id"].as_str()) else {
+            for id in &eligible {
+                let Some(chain) = by_id.get(id).and_then(|r| ancestors(r, &by_id)) else {
                     return ("uncertainTime", "XREF-08");
                 };
-                if day <= t {
-                    eligible.insert(id);
-                    let Some(chain) = ancestors(r, &by_id) else {
-                        return ("uncertainTime", "XREF-08");
-                    };
-                    bases.extend(chain);
-                }
+                bases.extend(chain);
             }
             out.revisions
                 .extend(eligible.difference(&bases).map(|s| s.to_string()));
@@ -366,4 +427,64 @@ fn split_outcomes_do_not_warn_and_unknown_upper_bounds_stop_later_checks() {
         );
         assert_eq!(out.warnings.len(), usize::from(year == 1955));
     }
+}
+
+/// XREF-08: the order of each active revision to `t`, in the steps of the rule.
+#[test]
+fn candidates_follow_the_steps_of_xref_08() {
+    let t = crate::common::time::Date::parse("2000-06-15").unwrap();
+    let day = |v: &str| json!({"state":"date","precision":"day","value":v});
+    let month = |v: &str| json!({"state":"date","precision":"month","value":v});
+    let rev = |id: &str, base: Option<&str>, effective: Value| {
+        let mut r = json!({"id": id, "status": "active", "effective": effective});
+        if let Some(b) = base {
+            r["basedOn"] = json!(b);
+        }
+        r
+    };
+    let run = |revisions: Vec<Value>| {
+        let h = json!({ "revisions": revisions });
+        let by_id: BTreeMap<&str, &Value> = list(&h["revisions"])
+            .iter()
+            .map(|r| (r["id"].as_str().unwrap(), r))
+            .collect();
+        before(&h, &by_id, t).map(|s| s.into_iter().map(str::to_owned).collect::<Vec<_>>())
+    };
+    let unknown = json!({"state": "unknown"});
+    // 1, 2: days and month intervals; the same day as `t` is before it.
+    assert_eq!(
+        run(vec![
+            rev("a", None, day("2000-06-15")),
+            rev("b", Some("a"), month("2000-05")),
+            rev("c", Some("b"), month("2000-07")),
+        ]),
+        Some(vec!["a".into(), "b".into()])
+    );
+    // 2: a month containing `t` is not determined.
+    assert_eq!(run(vec![rev("a", None, month("2000-06"))]), None);
+    // 3: an unknown coverage start below a revision before `t` is dropped.
+    assert_eq!(
+        run(vec![
+            rev("a", None, unknown.clone()),
+            rev("b", Some("a"), day("2000-01-01")),
+        ]),
+        Some(vec!["b".into()])
+    );
+    // 4, 5: pending is after `t`, and so is a revision based on it.
+    assert_eq!(
+        run(vec![
+            rev("a", None, day("2000-01-01")),
+            rev("b", Some("a"), json!({"state": "pending"})),
+            rev("c", Some("b"), unknown.clone()),
+        ]),
+        Some(vec!["a".into()])
+    );
+    // 6: any other undecided revision makes the candidates uncertain.
+    assert_eq!(
+        run(vec![
+            rev("a", None, day("2000-01-01")),
+            rev("b", Some("a"), unknown),
+        ]),
+        None
+    );
 }
