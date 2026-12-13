@@ -15,8 +15,8 @@ mod migration;
 mod policy;
 mod snapshots;
 use policy::{declared_change, reviewed};
-pub(crate) use snapshots::snapshot;
 use snapshots::{load_snapshot, Snapshot};
+pub(crate) use snapshots::{snapshot, Ast};
 
 /// Implementation limits of one change check (VAL-04): past either, the check
 /// ends as incomplete rather than running for as long as the input allows.

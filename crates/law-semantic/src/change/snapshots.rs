@@ -1,20 +1,38 @@
 //! Acquisition and caching of commit snapshots for change and reference checks.
 use super::{Change, RepositoryKind, CH};
 use crate::common::findings::Findings;
-use crate::common::{load_yaml, Check, Class, Loaded};
+use crate::common::{load_yaml, Check, Class, Loaded, ResultValue};
 use crate::git::{Bundle, ExportError};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::marker::PhantomData;
+use std::path::{Path, PathBuf};
 
-/// The state of a record version at one commit.
+/// The AST of one revision at one commit, or why there is none.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Ast {
+    /// The package passes L1.
+    Built(Value),
+    /// The revision cannot build an AST (CHG-04): its text is partial, or its
+    /// package fails L0 or L1.
+    Unbuildable(String),
+    /// The package check did not complete (a file could not be read, a limit
+    /// was reached, a version is not supported): whether the revision can
+    /// build an AST is not known, so it is neither compared nor treated as a
+    /// revision that cannot build one.
+    Undetermined(String),
+}
+
+/// The state of a record version at one commit. It reads its files from an
+/// export that `Bundle` removes when dropped, so it borrows that bundle: a
+/// snapshot, and the ASTs it builds on demand, cannot outlive the export.
 #[derive(Default)]
-pub(crate) struct Snapshot {
+pub(crate) struct Snapshot<'b> {
     pub history: Option<Value>,
     pub history_bytes: Option<Vec<u8>>,
-    /// revision_id -> AST, or why no AST could be built (CHG-04).
-    pub asts: BTreeMap<String, Result<Value, String>>,
+    /// revision_id -> AST, or why there is none.
+    pub asts: BTreeMap<String, Ast>,
     /// revision_id -> package path.
     pub packages: BTreeMap<String, String>,
     pub files: BTreeMap<String, [u8; 32]>,
@@ -33,14 +51,14 @@ pub(crate) struct Snapshot {
     /// `packages` are then empty, while the file lists are complete, which
     /// is all `auxiliary` compares (CHG-02).
     pub manifest_error: Option<String>,
-    /// Export retained until Bundle is dropped. Deferred AST generation must
-    /// finish while that bundle is alive (the change-check cache is local to it).
-    pub(super) directory: std::path::PathBuf,
+    /// The export of the commit, kept by the bundle until it is dropped.
+    pub(super) directory: PathBuf,
+    pub(super) bundle: PhantomData<&'b Bundle>,
 }
 
 /// A snapshot whose history manifest is usable; an unusable one is a refused
 /// tree (`ExportError::Tree`).
-pub(crate) fn snapshot(b: &Bundle, commit: &str) -> Result<Snapshot, ExportError> {
+pub(crate) fn snapshot<'b>(b: &'b Bundle, commit: &str) -> Result<Snapshot<'b>, ExportError> {
     let mut snapshot = read_snapshot(b, commit, None)?;
     if let Some(e) = snapshot.manifest_error.take() {
         return Err(ExportError::Tree(e));
@@ -49,11 +67,11 @@ pub(crate) fn snapshot(b: &Bundle, commit: &str) -> Result<Snapshot, ExportError
     Ok(snapshot)
 }
 
-pub(super) fn read_snapshot(
-    b: &Bundle,
+pub(super) fn read_snapshot<'b>(
+    b: &'b Bundle,
     commit: &str,
     repository: Option<RepositoryKind>,
-) -> Result<Snapshot, ExportError> {
+) -> Result<Snapshot<'b>, ExportError> {
     let (dir, mut executable, mut links) = match repository {
         Some(_) => {
             let tree = b.export_tree_listing_links(commit)?;
@@ -134,6 +152,7 @@ pub(super) fn read_snapshot(
         documents,
         manifest_error: None,
         directory: dir,
+        bundle: PhantomData,
     };
     if repository == Some(RepositoryKind::Registry) {
         return Ok(snapshot);
@@ -177,10 +196,10 @@ fn read_manifest(dir: &Path, present: bool) -> Result<(Option<Value>, Packages),
     Ok((history, packages))
 }
 
-impl Snapshot {
+impl Snapshot<'_> {
     /// CHG-02: declared corrections/restorations do not build an AST. A cached
     /// commit may need that AST later, as the parent of a different change.
-    fn build_asts(&mut self, needed: impl Fn(&str) -> bool) {
+    pub(super) fn build_asts(&mut self, needed: impl Fn(&str) -> bool) {
         for revision in self
             .history
             .as_ref()
@@ -203,11 +222,19 @@ impl Snapshot {
                 continue;
             }
             let ast = if revision["text"]["status"] == "partial" {
-                Err("partial text".into())
+                Ast::Unbuildable("partial text".into())
             } else {
                 let pkg =
                     crate::v1alpha2::check(&self.directory.join(path), &[Check::L0, Check::L1]);
-                pkg.ast.ok_or_else(|| "the package does not pass L1".into())
+                match pkg.ast {
+                    Some(ast) => Ast::Built(ast),
+                    // L1 is incomplete whenever there is no AST; L0 tells a
+                    // package that fails from one that could not be checked.
+                    None if pkg.report.result(Check::L0) == Some(ResultValue::Incomplete) => {
+                        Ast::Undetermined("the package check did not complete".into())
+                    }
+                    None => Ast::Unbuildable("the package does not pass L1".into()),
+                }
             };
             self.asts.insert(id.to_owned(), ast);
         }
@@ -217,12 +244,12 @@ impl Snapshot {
 /// Export `commit` unless the cache has it. A tree refused for its content is
 /// noted and cached as `None`. `Err` is a failure of the environment, which
 /// ends the whole check.
-pub(super) fn load_snapshot(
-    b: &Bundle,
+pub(super) fn load_snapshot<'b>(
+    b: &'b Bundle,
     commit: &str,
     repository: RepositoryKind,
     change: &Change<'_>,
-    cache: &mut BTreeMap<String, Option<Snapshot>>,
+    cache: &mut BTreeMap<String, Option<Snapshot<'b>>>,
     f: &mut Findings,
 ) -> Result<(), String> {
     if let Some(cached) = cache.get_mut(commit) {

@@ -183,6 +183,55 @@ fn cached_snapshots_build_asts_only_when_a_comparison_needs_them() {
     }
 }
 
+/// A revision whose package fails L1, or whose text is partial, cannot build
+/// an AST (CHG-04); a package whose check does not complete is undetermined.
+#[test]
+fn asts_tell_unbuildable_revisions_from_unchecked_packages() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/loj-spec");
+    let manifest: Value = serde_json::from_slice(
+        &std::fs::read(root.join("conformance/common/v1alpha1/manifest.json")).unwrap(),
+    )
+    .unwrap();
+    let open = |case_id: &str| {
+        let case = manifest["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|case| case["id"] == case_id)
+            .unwrap();
+        let b = Bundle::open(&root.join(case["input"]["bundle"].as_str().unwrap())).unwrap();
+        (b, case["input"]["base"].as_str().unwrap().to_owned())
+    };
+    let id = "b7k2m9qd";
+    let (b, commit) = open("common-041");
+    let complete = snapshot(&b, &commit).unwrap();
+    assert!(matches!(complete.asts.get(id), Some(Ast::Built(_))));
+    for (case_id, why) in [
+        ("common-048", "the package does not pass L1"),
+        ("common-049", "partial text"),
+    ] {
+        let (b, commit) = open(case_id);
+        let s = snapshot(&b, &commit).unwrap();
+        assert_eq!(
+            s.asts.get(id),
+            Some(&Ast::Unbuildable(why.into())),
+            "{case_id}"
+        );
+    }
+    // An unsupported schemaVersion makes the package check incomplete (L0):
+    // the revision is not known to be unable to build an AST.
+    let mut s = read_snapshot(&b, &commit, Some(RepositoryKind::Law)).unwrap();
+    let law = s.directory.join(&s.packages[id]);
+    std::fs::write(&law, "schemaVersion: loj/v9\n").unwrap();
+    s.build_asts(|_| true);
+    assert_eq!(
+        s.asts.get(id),
+        Some(&Ast::Undetermined(
+            "the package check did not complete".into()
+        ))
+    );
+}
+
 #[test]
 fn which_asts_a_change_must_keep() {
     let declared = ["r2".to_owned()];

@@ -439,6 +439,12 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   or `LoJ-Revisions` trailers are rejected without comparison, for every kind.
   CHG-04 reports each uncomparable AST, even when a format violation also exists.
   A review trailer removes only the automatic-format violation, not incompleteness.
+  A revision cannot build an AST when its text is partial or its package fails
+  L0 or L1. A package whose check is incomplete (L0 incomplete: an unreadable
+  file, a limit, an unsupported version) is not such a revision: its
+  comparison is a CHG-02 undetermined note, and a format commit changing it is
+  not a CHG-04 violation. Snapshots borrow the bundle whose exports they read
+  (`Snapshot<'b>`), so ASTs built on demand cannot outlive those exports.
   `migration` (`change/migration.rs`) follows common/v1alpha3, and its
   diagnostics carry that version; the other kinds keep common/v1alpha1. The
   mapping table is that of loj/v1alpha4: from loj/v1alpha2 (no link whose
@@ -448,7 +454,8 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   package must exist before and after, all must come from one version and go
   to one version along a table row, and the mapped AST must equal the new AST.
   The precondition is checked whenever the old package passes L1; when either
-  AST cannot be built, the package is CHG-04 undetermined. A package is its `law.yaml` and
+  AST cannot be built, the package is CHG-04 undetermined (CHG-02 when a package
+  check is incomplete). A package is its `law.yaml` and
   the documents it lists (before or after the commit); any other file in a
   package directory is outside the migration. `rebuild.yaml` and
   every `glyphs.yaml` keep their presence, Git file mode and every YAML value except the
