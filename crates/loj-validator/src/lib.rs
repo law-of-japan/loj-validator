@@ -16,7 +16,8 @@ use std::path::Path;
 pub const DEFAULT_LAW_ID: &str = "law";
 /// Profile name reported when the embedded law-of-japan profile is used.
 pub const EMBEDDED_PROFILE: &str = "embedded:law-of-japan";
-/// Structure engine identification; must match the pinned dependency.
+/// Structure engine identification: the pinned schematter-lib version.
+/// `tests/structure_engine.rs` checks it against `Cargo.lock`.
 pub const STRUCTURE_ENGINE: &str = "schematter-lib 0.2.0";
 
 /// Outcome of a layer or of the whole check.
