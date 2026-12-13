@@ -164,7 +164,10 @@ so this migration introduces no further shared layer.
   with), and objects are inflated and deltas resolved only in memory, so the
   bound is the pack's bytes plus 52 bytes of index and reverse index per
   declared object, plus 8 KiB. A pack whose content differs from its declared
-  count is refused by index-pack. After fetch, the
+  count is refused by index-pack. The bound relies on this import path; a git
+  that stored a bundle otherwise would fail the test
+  `compressible_and_delta_packs_never_expand_on_disk`, and its store would still
+  be refused by the post-fetch check. After fetch, the
   stored file bytes under `objects/` (packs, indexes and loose objects) are
   checked against the same 1 GiB limit, with its own 120 s traversal deadline
   starting after fetch (in addition to the per-command timeout).
