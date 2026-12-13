@@ -1,5 +1,6 @@
 //! Resolution of fixed and Revision references (common/v1alpha1 FIXREF-02..07),
 //! reported apart from the conformance levels.
+use crate::change::Ast;
 use crate::common::findings::Findings;
 use crate::common::{Check, Class, Report, COMMON};
 use crate::git::{Bundle, ExportError};
@@ -473,7 +474,17 @@ fn resolve_in(
     if let Some(node) = &p.node {
         let path = crate::repository::history::package_path(rev);
         let ast = match snap.asts.get(&p.revision) {
-            Some(Ok(a)) => a,
+            Some(Ast::Built(a)) => a,
+            // The package could not be checked: the node is not fetched, and
+            // the package is not reported as invalid (VAL-04).
+            Some(Ast::Undetermined(why)) => {
+                return not_fetched(
+                    f,
+                    out,
+                    reference,
+                    format!("revision {} at {commit}: {why}", p.revision),
+                )
+            }
             _ => {
                 return err(
                     f,

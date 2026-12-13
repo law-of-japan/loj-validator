@@ -3,7 +3,7 @@
 //! target version (spec/v1alpha4/06-semantic-model.md「旧版からのASTの対応表」),
 //! and changes no other canonical data file, except the `schemaVersion` of
 //! the rebuild report that the target combination requires.
-use super::{Change, Findings, Snapshot, CH};
+use super::{Ast, Change, Findings, Snapshot, CH};
 use crate::common::Class;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -177,7 +177,7 @@ impl Change<'_> {
         };
         // The precondition reads the package before the move only, so it is
         // checked whenever that package passes L1, whatever the other side.
-        if no_links && matches!(before.asts.get(id), Some(Ok(_))) {
+        if no_links && matches!(before.asts.get(id), Some(Ast::Built(_))) {
             match before.reference_links(id) {
                 Ok(false) => {}
                 Ok(true) => {
@@ -204,20 +204,29 @@ impl Change<'_> {
             }
         }
         let (old, new) = match (before.asts.get(id), after.asts.get(id)) {
-            (Some(Ok(old)), Some(Ok(new))) => (old, new),
+            (Some(Ast::Built(old)), Some(Ast::Built(new))) => (old, new),
             (old, new) => {
-                let why = [old, new]
+                // A revision that cannot build an AST is a CHG-04 note; a
+                // package check that did not complete leaves the comparison
+                // of CHG-02 undetermined.
+                let (rule, why) = [old, new]
                     .into_iter()
                     .find_map(|ast| match ast {
-                        Some(Err(e)) => Some(e.as_str()),
+                        Some(Ast::Unbuildable(e)) => Some(("CHG-04", e.as_str())),
                         _ => None,
                     })
-                    .unwrap_or("no AST");
+                    .or_else(|| {
+                        [old, new].into_iter().find_map(|ast| match ast {
+                            Some(Ast::Undetermined(e)) => Some(("CHG-02", e.as_str())),
+                            _ => None,
+                        })
+                    })
+                    .unwrap_or(("CHG-04", "no AST"));
                 f.incomplete.insert(CH);
                 f.note(
                     CH,
                     Class::Undetermined,
-                    "CHG-04",
+                    rule,
                     self.common(),
                     format!("{commit}: revision {id} not compared: {why}"),
                     self.at,
@@ -377,7 +386,7 @@ fn join(versions: &BTreeSet<&str>) -> String {
     versions.iter().copied().collect::<Vec<_>>().join(", ")
 }
 
-impl Snapshot {
+impl Snapshot<'_> {
     /// Whether a Markdown document of the package of revision `id` holds a
     /// `lojref:` or `lojxref:` link. The documents are those of its
     /// `law.yaml`, resolved as the package check resolves them; it is asked

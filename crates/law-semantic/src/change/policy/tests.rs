@@ -13,14 +13,14 @@ fn inspect(kind: &str, before: &Snapshot, after: &Snapshot) -> Findings {
     check(&change, before, after, &mut f);
     f
 }
-fn snapshot(history: Value) -> Snapshot {
+fn snapshot(history: Value) -> Snapshot<'static> {
     Snapshot {
         history: Some(history),
         ..Snapshot::default()
     }
 }
 /// Declares the packages of `b7k2m9qd` and `c7k2m9qd`, each listing `main.md`.
-fn with_packages(mut s: Snapshot) -> Snapshot {
+fn with_packages(mut s: Snapshot<'static>) -> Snapshot<'static> {
     for id in ["b7k2m9qd", "c7k2m9qd"] {
         let manifest = format!("versions/{id}/law.yaml");
         s.packages.insert(id.into(), manifest.clone());
@@ -629,7 +629,7 @@ fn a_document_listed_on_either_side_is_a_package_file() {
 fn unreadable_package_manifest_leaves_the_range_undetermined() {
     let notes = "versions/b7k2m9qd/notes.md";
     let manifest = "versions/b7k2m9qd/law.yaml";
-    let unreadable = |mut s: Snapshot| {
+    let unreadable = |mut s: Snapshot<'static>| {
         s.documents.remove(manifest);
         s.files.insert(manifest.into(), [9; 32]);
         s
@@ -697,7 +697,7 @@ fn format_on_an_uncomparable_version_fails_chg04_only_for_its_package_files() {
         s.files.insert(path.into(), [bytes; 32]);
         s.asts.insert(
             "b7k2m9qd".into(),
-            Err("the package does not pass L1".into()),
+            Ast::Unbuildable("the package does not pass L1".into()),
         );
         s
     };
@@ -720,4 +720,38 @@ fn format_on_an_uncomparable_version_fails_chg04_only_for_its_package_files() {
         assert_eq!(chg04(Class::Error), fails, "{readable} {path}");
         assert!(f.incomplete.contains(&CH), "{readable} {path}");
     }
+}
+
+/// A package whose check did not complete (an unreadable file, a limit) is
+/// not a revision that cannot build an AST: a format commit changing it is
+/// not a CHG-04 violation, and the comparison is undetermined (CHG-02).
+#[test]
+fn format_on_an_unchecked_package_is_undetermined_not_failed() {
+    let change = Change {
+        initial: false,
+        commit: "c",
+        at: "c",
+        kind: "format",
+        declared: &[],
+        reviewed: false,
+    };
+    let unchecked = |bytes: u8| {
+        let mut s = with_packages(Snapshot::default());
+        s.files
+            .insert("versions/b7k2m9qd/main.md".into(), [bytes; 32]);
+        s.asts.insert(
+            "b7k2m9qd".into(),
+            Ast::Undetermined("the package check did not complete".into()),
+        );
+        s
+    };
+    let mut f = Findings::default();
+    change.kept_asts(&unchecked(1), &unchecked(2), &mut f);
+    assert!(!f.failed(CH), "{:?}", f.items);
+    assert!(f.incomplete.contains(&CH));
+    assert!(f
+        .items
+        .iter()
+        .all(|(_, d)| d.rule == "CHG-02" && d.class == Class::Undetermined));
+    assert_eq!(f.items.len(), 1);
 }

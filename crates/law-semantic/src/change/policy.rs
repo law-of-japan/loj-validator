@@ -1,5 +1,5 @@
 //! Change declarations and comparisons of acquired snapshots (CHG-02 through CHG-04).
-use super::{Change, Findings, Snapshot, CH, COMMON};
+use super::{Ast, Change, Findings, Snapshot, CH, COMMON};
 use crate::common::Class;
 use crate::repository::history::list;
 use serde_json::Value;
@@ -986,7 +986,7 @@ impl Change<'_> {
                 continue;
             }
             match (old, after.asts.get(id)) {
-                (Ok(a), Some(Ok(b))) => {
+                (Ast::Built(a), Some(Ast::Built(b))) => {
                     if a != b {
                         self.error(
                             f,
@@ -1004,7 +1004,7 @@ impl Change<'_> {
                         );
                     }
                 }
-                (Err(e), _) | (_, Some(Err(e))) => {
+                (Ast::Unbuildable(e), _) | (_, Some(Ast::Unbuildable(e))) => {
                     let prefix = format!("versions/{id}/");
                     // A file that law.yaml does not list is not a file of the
                     // version (MAN-03); a format commit changing it fails CHG-02.
@@ -1023,6 +1023,21 @@ impl Change<'_> {
                         CH,
                         Class::Undetermined,
                         "CHG-04",
+                        self.common(),
+                        format!("{commit}: revision {id} not compared: {e}"),
+                        self.at,
+                        "",
+                    );
+                }
+                // The package check did not complete: whether the revision can
+                // build an AST is unknown, so a format commit is not judged by
+                // CHG-04, and the comparison of CHG-02 is undetermined.
+                (Ast::Undetermined(e), _) | (_, Some(Ast::Undetermined(e))) => {
+                    f.incomplete.insert(CH);
+                    f.note(
+                        CH,
+                        Class::Undetermined,
+                        "CHG-02",
                         self.common(),
                         format!("{commit}: revision {id} not compared: {e}"),
                         self.at,
