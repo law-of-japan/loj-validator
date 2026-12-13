@@ -170,7 +170,12 @@ type Packages = BTreeMap<String, String>;
 /// with text, or why the manifest cannot be used.
 fn read_manifest(dir: &Path, present: bool) -> Result<(Option<Value>, Packages), String> {
     let history = match load_yaml(&dir.join("history.yaml")) {
-        Loaded::Ok(v, _) if v["schemaVersion"] == crate::repository::HISTORY => Some(v),
+        Loaded::Ok(v, _)
+            if v["schemaVersion"] == crate::repository::HISTORY
+                || v["schemaVersion"] == crate::repository::HISTORY_V2 =>
+        {
+            Some(v)
+        }
         _ if present => {
             return Err("history manifest is unreadable or has an unsupported schemaVersion".into())
         }
@@ -254,13 +259,15 @@ pub(super) fn load_snapshot<'b>(
 ) -> Result<(), String> {
     if let Some(cached) = cache.get_mut(commit) {
         if let Some(snapshot) = cached {
-            snapshot.build_asts(|id| change.must_keep(id));
+            let needed = change.needs_ast(snapshot);
+            snapshot.build_asts(needed);
         }
         return Ok(());
     }
     match read_snapshot(b, commit, Some(repository)) {
         Ok(mut s) => {
-            s.build_asts(|id| change.must_keep(id));
+            let needed = change.needs_ast(&s);
+            s.build_asts(needed);
             cache.insert(commit.to_owned(), Some(s));
         }
         // Cancellation stops the check like an environment failure; the report

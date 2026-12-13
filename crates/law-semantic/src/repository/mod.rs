@@ -5,8 +5,8 @@ pub(crate) mod glyphs;
 pub(crate) mod history;
 mod k0_only;
 const SM: Check = Check::SOURCE_MATCH;
-const HISTORY_V2: &str = "loj-history/v1alpha2";
-const GLYPHS_V3: &str = "loj-glyphs/v1alpha3";
+pub(crate) const HISTORY_V2: &str = "loj-history/v1alpha2";
+pub(crate) const GLYPHS_V3: &str = "loj-glyphs/v1alpha3";
 
 use crate::common::findings::Findings;
 use crate::common::{load_yaml, Check, Class, Loaded, Report, ResultValue};

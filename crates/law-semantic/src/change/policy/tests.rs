@@ -9,6 +9,7 @@ fn inspect(kind: &str, before: &Snapshot, after: &Snapshot) -> Findings {
         kind,
         declared: &["b7k2m9qd".into()],
         reviewed: false,
+        common: COMMON,
     };
     check(&change, before, after, &mut f);
     f
@@ -62,6 +63,7 @@ fn retired_id_reuse_compares_multiplicities() {
         kind: "revisionFix",
         declared: &[],
         reviewed: false,
+        common: COMMON,
     };
     for status in ["retracted", "merged", "split"] {
         let retired = json!({"id":"a","status":status});
@@ -118,6 +120,7 @@ fn dependent_mappings_and_revision_fix_are_scoped() {
         kind: "restoration",
         declared: &[],
         reviewed: false,
+        common: COMMON,
     };
     let mut f = Findings::default();
     mappings(
@@ -200,6 +203,7 @@ fn ambiguous_ids_are_incomplete_and_unknown_kinds_cannot_change_data() {
         kind: "metadata",
         declared: &[],
         reviewed: false,
+        common: COMMON,
     };
     for entries in [
         json!([{"id":"same"},{"id":"same"}]),
@@ -312,6 +316,7 @@ fn auxiliary_findings(before: &Snapshot, after: &Snapshot) -> Findings {
         kind: "auxiliary",
         declared: &[],
         reviewed: false,
+        common: COMMON,
     };
     auxiliary(&change, before, after, &mut f);
     f
@@ -476,6 +481,7 @@ fn modes_findings(kind: &str, before: &Snapshot, after: &Snapshot) -> Vec<String
         kind,
         declared: &["b7k2m9qd".into()],
         reviewed: false,
+        common: COMMON,
     };
     modes(&change, before, after, &mut f);
     assert!(f
@@ -687,6 +693,7 @@ fn format_on_an_uncomparable_version_fails_chg04_only_for_its_package_files() {
         kind: "format",
         declared: &[],
         reviewed: false,
+        common: COMMON,
     };
     let uncomparable = |readable: bool, path: &str, bytes: u8| {
         let mut s = with_packages(Snapshot::default());
@@ -734,6 +741,7 @@ fn format_on_an_unchecked_package_is_undetermined_not_failed() {
         kind: "format",
         declared: &[],
         reviewed: false,
+        common: COMMON,
     };
     let unchecked = |bytes: u8| {
         let mut s = with_packages(Snapshot::default());
@@ -754,4 +762,31 @@ fn format_on_an_unchecked_package_is_undetermined_not_failed() {
         .iter()
         .all(|(_, d)| d.rule == "CHG-02" && d.class == Class::Undetermined));
     assert_eq!(f.items.len(), 1);
+}
+
+/// CHG-02 (combination 13): where a glyph note should be after a text change.
+#[test]
+fn glyph_notes_move_with_the_text_around_the_change() {
+    let c = |s: &str| s.chars().collect::<Vec<_>>();
+    // A character added before the note moves it; after, it stays.
+    assert_eq!(shifted(&c("雲と霧"), &c("白い雲と霧"), 2, 1), Some(4));
+    assert_eq!(shifted(&c("雲と霧"), &c("雲と霧だ"), 2, 1), Some(2));
+    // A note on the changed part is not checked.
+    assert_eq!(shifted(&c("雲と霧"), &c("雲と霞"), 2, 1), None);
+    // An empty note where characters were only added keeps its offset.
+    assert_eq!(shifted(&c("雲霧"), &c("雲と霧"), 1, 0), Some(1));
+    // A deletion before the note.
+    assert_eq!(shifted(&c("白い雲と霧"), &c("雲と霧"), 4, 1), Some(2));
+    // Repeated characters: the prefix is taken as long as possible.
+    assert_eq!(shifted(&c("雲と雲"), &c("雲雲と雲"), 2, 1), Some(3));
+}
+
+/// CHG-02: the collation record of a declared version is updated with it.
+#[test]
+fn collation_records_are_dependent_files() {
+    let s = Snapshot::default();
+    assert_eq!(
+        member(&s, &s, "versions/b7k2m9qd/collation.yaml"),
+        Member::Dependent
+    );
 }

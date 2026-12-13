@@ -238,6 +238,10 @@ impl Texts {
         walk(&ast["root"], &mut nodes);
         Texts { nodes }
     }
+    /// The own text, display and heading flag of a node.
+    pub(crate) fn get(&self, id: &str) -> Option<&(String, String, bool)> {
+        self.nodes.get(id)
+    }
     pub(crate) fn contains(&self, id: &str) -> bool {
         self.nodes.contains_key(id)
     }

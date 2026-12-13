@@ -140,6 +140,7 @@ fn cached_snapshots_build_asts_only_when_a_comparison_needs_them() {
                 kind,
                 declared: &declared,
                 reviewed: false,
+                common: COMMON,
             };
             let mut cache = BTreeMap::new();
             let mut f = Findings::default();
@@ -242,6 +243,7 @@ fn which_asts_a_change_must_keep() {
         kind,
         declared: &declared,
         reviewed: false,
+        common: COMMON,
     };
     // These kinds never change an AST, whatever they declare.
     for kind in ["format", "metadata", "revisionAdd"] {

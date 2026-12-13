@@ -190,8 +190,9 @@ enum Member {
     /// A file of a version package: its `law.yaml`, or a document that
     /// `law.yaml` lists before or after the commit.
     Package,
-    /// The glyph notes of a version (GLYPH-01).
-    Glyphs,
+    /// A file that a text change updates with its version: the glyph notes
+    /// (GLYPH-01) and the collation record (COLL-01).
+    Dependent,
     /// Any other canonical data file, including a file in a package directory
     /// that `law.yaml` does not list (MAN-03: not part of the law's input).
     Other,
@@ -208,8 +209,8 @@ fn member(before: &Snapshot, after: &Snapshot, path: &str) -> Member {
     let Some((id, file)) = version_file(path) else {
         return Member::Other;
     };
-    if file == "glyphs.yaml" {
-        return Member::Glyphs;
+    if matches!(file, "glyphs.yaml" | "collation.yaml") {
+        return Member::Dependent;
     }
     let mut unknown = false;
     for snapshot in [before, after] {
@@ -423,6 +424,16 @@ pub(super) fn check(change: &Change<'_>, before: &Snapshot, after: &Snapshot, f:
     if !change.initial
         && matches!(
             change.kind,
+            "correction" | "officialCorrection" | "restoration"
+        )
+    {
+        for id in &affected {
+            glyph_positions(change, before, after, id, f);
+        }
+    }
+    if !change.initial
+        && matches!(
+            change.kind,
             "correction" | "officialCorrection" | "restoration" | "revisionAdd" | "revisionFix"
         )
     {
@@ -433,6 +444,130 @@ pub(super) fn check(change: &Change<'_>, before: &Snapshot, after: &Snapshot, f:
     }
     if change.kind == "metadata" {
         registry_ids(change, before, after, f);
+    }
+}
+
+/// The common version of the diagnostics of a commit (see `Change::common`).
+pub(super) fn common_of(before: &Snapshot, after: &Snapshot) -> &'static str {
+    let v2 = [before, after].iter().any(|s| {
+        s.history
+            .as_ref()
+            .is_some_and(|h| h["schemaVersion"] == crate::repository::HISTORY_V2)
+    });
+    if v2 {
+        super::migration::COMMON
+    } else {
+        COMMON
+    }
+}
+
+/// The offset a glyph note should have after a change of the string it
+/// addresses from `a` to `b` (CHG-02, code points), or `None` when the note
+/// overlaps the changed part. `p` is the common prefix and `s` the common
+/// suffix of what follows it; a note ending within the prefix keeps its
+/// offset, and one starting within the suffix moves by the change of length.
+fn shifted(a: &[char], b: &[char], offset: usize, len: usize) -> Option<usize> {
+    let p = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    let s = a[p..]
+        .iter()
+        .rev()
+        .zip(b[p..].iter().rev())
+        .take_while(|(x, y)| x == y)
+        .count();
+    if offset.checked_add(len)? <= p {
+        Some(offset)
+    } else if offset >= a.len() - s {
+        (offset + b.len()).checked_sub(a.len())
+    } else {
+        None
+    }
+}
+
+/// CHG-02: in a correction, official correction or restoration, a glyph note
+/// of the declared version that keeps its `id`, `node` and `field`, on a node
+/// in both versions, outside the changed part of its string, has moved with
+/// the text; otherwise a warning. Only when the notes file is
+/// loj-glyphs/v1alpha3 before and after (combination 13). Notes the check
+/// does not concern, and versions without an AST on either side, are skipped
+/// without being undetermined.
+fn glyph_positions(
+    change: &Change<'_>,
+    before: &Snapshot,
+    after: &Snapshot,
+    id: &str,
+    f: &mut Findings,
+) {
+    use crate::repository::glyphs::Texts;
+    let path = format!("versions/{id}/glyphs.yaml");
+    let (Some(old), Some(new)) = (before.documents.get(&path), after.documents.get(&path)) else {
+        return;
+    };
+    if [old, new]
+        .iter()
+        .any(|d| d["schemaVersion"] != crate::repository::GLYPHS_V3)
+    {
+        return;
+    }
+    let (Some(Ast::Built(a)), Some(Ast::Built(b))) = (before.asts.get(id), after.asts.get(id))
+    else {
+        return;
+    };
+    let (ta, tb) = (Texts::from_ast(a), Texts::from_ast(b));
+    fn by_id(doc: &Value) -> BTreeMap<&str, Option<&Value>> {
+        let mut notes: BTreeMap<&str, Option<&Value>> = BTreeMap::new();
+        for n in list(&doc["notes"]) {
+            if let Some(i) = n["id"].as_str() {
+                notes
+                    .entry(i)
+                    .and_modify(|v| *v = None)
+                    .or_insert(Some(n));
+            }
+        }
+        notes
+    }
+    let (notes_a, notes_b) = (by_id(old), by_id(new));
+    for (note_id, n) in notes_a {
+        let (Some(n), Some(Some(m))) = (n, notes_b.get(note_id)) else {
+            continue;
+        };
+        if n["node"] != m["node"] || n["field"] != m["field"] {
+            continue;
+        }
+        let Some(node) = n["node"].as_str() else {
+            continue;
+        };
+        let (Some(x), Some(y)) = (ta.get(node), tb.get(node)) else {
+            continue;
+        };
+        let display = n["field"] == "display";
+        let pick = |t: &(String, String, bool)| -> Vec<char> {
+            if display { &t.1 } else { &t.0 }.chars().collect()
+        };
+        let (sa, sb) = (pick(x), pick(y));
+        let (Some(offset), Some(recorded), Some(moved)) = (
+            n["offset"].as_u64().and_then(|o| usize::try_from(o).ok()),
+            n["recorded"].as_str(),
+            m["offset"].as_u64(),
+        ) else {
+            continue;
+        };
+        let Some(expected) = shifted(&sa, &sb, offset, recorded.chars().count()) else {
+            continue;
+        };
+        if u64::try_from(expected).ok() != Some(moved) {
+            f.note(
+                CH,
+                Class::Warning,
+                "CHG-02",
+                change.common(),
+                format!(
+                    "{}: glyph note {note_id} of {id} is at offset {moved}, but the change of {node} moves it to {expected}",
+                    change.commit
+                ),
+                change.at,
+                "",
+            );
+        }
     }
 }
 
@@ -839,8 +974,33 @@ impl Change<'_> {
         if self.kind == "migration" {
             super::migration::COMMON
         } else {
-            COMMON
+            self.common
         }
+    }
+
+    /// The revisions whose AST `snapshot` builds: those the change must
+    /// keep, and the declared versions of a text change whose glyph notes are
+    /// loj-glyphs/v1alpha3, which are compared by position (CHG-02,
+    /// combination 13). The other declared versions build no AST.
+    pub(super) fn needs_ast(&self, snapshot: &Snapshot) -> impl Fn(&str) -> bool + '_ {
+        let positions: BTreeSet<String> = if matches!(
+            self.kind,
+            "correction" | "officialCorrection" | "restoration"
+        ) {
+            self.declared
+                .iter()
+                .filter(|id| {
+                    snapshot
+                        .documents
+                        .get(&format!("versions/{id}/glyphs.yaml"))
+                        .is_some_and(|d| d["schemaVersion"] == crate::repository::GLYPHS_V3)
+                })
+                .cloned()
+                .collect()
+        } else {
+            BTreeSet::new()
+        };
+        move |id| self.must_keep(id) || positions.contains(id)
     }
 
     pub(super) fn error(&self, f: &mut Findings, rule: &str, message: String) {
