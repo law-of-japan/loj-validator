@@ -528,12 +528,14 @@
               "reason": {
                 "enum": [
                   "missingEntry",
+                  "duplicateEntry",
                   "unavailable",
                   "digestMismatch",
                   "unfixed",
                   "variance",
                   "unsupportedGlyph",
-                  "unverified"
+                  "unverified",
+                  "unresolvedGap"
                 ]
               }
             },

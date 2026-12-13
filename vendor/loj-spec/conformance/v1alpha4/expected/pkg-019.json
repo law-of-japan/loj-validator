@@ -1,0 +1,9 @@
+{
+  "diagnostics": [
+    {
+      "rule": "DISP-01",
+      "class": "error",
+      "schemaVersion": "loj/v1alpha4"
+    }
+  ]
+}

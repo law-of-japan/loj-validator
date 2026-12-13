@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "check": "L3",
+      "category": "sourceMatch",
+      "result": "pass"
+    }
+  ],
+  "sourceMatch": {
+    "nodes": [
+      {
+        "revision": "6w3k9q2p",
+        "node": "8ab2m4d9cd",
+        "result": "match"
+      },
+      {
+        "revision": "6w3k9q2p",
+        "node": "8ab2m4d9cd/main/article/1",
+        "result": "match"
+      }
+    ],
+    "matched": 2,
+    "confirmed": 0,
+    "networkUsed": false
+  }
+}

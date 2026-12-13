@@ -134,6 +134,17 @@ const fn row(
     }
 }
 
+/// The glyph-notes version of the combinations whose history manifest version
+/// is `history`, when they all share one (loj-history/v1alpha2 is only in the
+/// row with loj-glyphs/v1alpha3). A requirement of the glyph-notes version
+/// that reads the history manifest applies even without a glyph-notes file
+/// (GLYPH-10 of v1alpha3), so the version comes from the table.
+pub(crate) fn glyphs_with_history(history: &str) -> Option<&'static str> {
+    let mut rows = TABLE.iter().filter(|c| c.history == history);
+    let first = rows.next()?.glyphs;
+    rows.all(|c| c.glyphs == first).then_some(first)
+}
+
 /// The versions of the files one check reads, per kind.
 #[derive(Default, Debug, Clone)]
 pub(crate) struct Versions {
@@ -232,6 +243,17 @@ mod tests {
     const G2: &str = "loj-glyphs/v1alpha2";
     const R1: &str = "loj-registry/v1alpha1";
     const R2: &str = "loj-registry/v1alpha2";
+
+    #[test]
+    fn the_history_version_selects_a_glyph_version_only_when_unique() {
+        assert_eq!(
+            glyphs_with_history("loj-history/v1alpha2"),
+            Some("loj-glyphs/v1alpha3")
+        );
+        // loj-history/v1alpha1 rows have loj-glyphs v1alpha1 and v1alpha2.
+        assert_eq!(glyphs_with_history(HISTORY), None);
+        assert_eq!(glyphs_with_history("loj-history/v9"), None);
+    }
 
     #[test]
     fn each_row_of_the_table_fits_itself() {

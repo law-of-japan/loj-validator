@@ -2,16 +2,18 @@
    Attribute order is free (DIR-01); the alternatives below list the permitted sets, not an order. *)
 marker = open | close ;
 open = "<!-- loj:", (paragraph | item | subitem | list | table | row | cell | amendment
-                    | "amendment-content" | "preamble" | "enact-statement" | "toc"), " -->" ;
-paragraph = "paragraph", space, attrs(number_attr, [numbering_attr], [caption_attr]) ;
-item = "item", space, number_attr ;
+                    | "amendment-content" | "preamble" | "enact-statement" | "toc" | heading), " -->" ;
+paragraph = "paragraph", space, attrs(number_attr, [numbering_attr], [caption_attr], [display_length_attr]) ;
+item = "item", space, attrs(number_attr, [display_length_attr]) ;
 list = "list", space, number_attr ;   (* LIST-01: the order among sibling lists; no display number *)
-subitem = "subitem", space, attrs(level_attr, number_attr) ;
+subitem = "subitem", space, attrs(level_attr, number_attr, [display_length_attr]) ;
 table = "table", space, number_attr ;
 row = "row", space, attrs(key_attr, [role_attr]) ;
 role_attr = "role=header" ;
 cell = "cell", [space, (rowspan_attr | colspan_attr | attrs(rowspan_attr, colspan_attr))] ;
 amendment = "amendment", space, attrs(number_attr, [instruction_attr]) ;   (* AMEND-01; "amendment-content" has no attributes *)
+heading = "heading", space, attrs(kind_attr, number_attr) ;   (* HEAD-05: applies to the heading on the next line; no close *)
+kind_attr = "kind=", ("part" | "chapter" | "section" | "subsection" | "division" | "article") ;
 close = "<!-- loj:end-", ("paragraph" | "item" | "subitem" | "list" | "table" | "row" | "cell" | "amendment"
                          | "amendment-content" | "preamble" | "enact-statement" | "toc"), " -->" ;
 (* attrs(a, b, ...) = the listed attributes in any order, each once, separated by one space;
@@ -21,6 +23,7 @@ numbering_attr = "numbering=", ("explicit" | "implicit") ;
 caption_attr = "caption=present" ;   (* PARA-02: the only value; omit the attribute when there is no caption *)
 instruction_attr = "instruction=implicit" ;   (* AMEND-01: the only value; omit it when the amendment has an instruction *)
 level_attr = "level=", (nonzero | "10") ;
+display_length_attr = "display-length=", nonzero, [digit] ;   (* DISP-01: code points of a display number with no separator after it *)
 key_attr = "key=", crockford, crockford, crockford, crockford ;
 rowspan_attr = "rowspan=", span ;
 colspan_attr = "colspan=", span ;

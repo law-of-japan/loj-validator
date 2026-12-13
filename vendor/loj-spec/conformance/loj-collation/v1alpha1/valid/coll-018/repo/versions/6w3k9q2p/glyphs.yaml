@@ -18,14 +18,16 @@
           "locator": "一頁",
           "artifacts": [
             "sha256:96e689146a7c03975181cf1adf4097d1d2e6e68d154ffd498c0193a32097218d"
-          ]
+          ],
+          "role": "illegible"
         },
         {
           "source": "second",
           "locator": "一頁",
           "artifacts": [
             "sha256:b17a459e5a7d076b7ebe3a2c383737e4bf5c9b53fe7de6b756a8c1025b0d3929"
-          ]
+          ],
+          "role": "readable"
         }
       ]
     }

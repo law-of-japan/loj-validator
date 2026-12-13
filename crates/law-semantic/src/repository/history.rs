@@ -277,22 +277,7 @@ pub(crate) fn check(h: &Value, repo: &Path, f: &mut Findings) {
         based_on(r, &p, &by_id, retroactive, f);
         basis(r, &p, &relations, f);
         replaced_by(r, &p, &by_id, f);
-        if r["text"]["glyphCheck"] == "verified"
-            && !list(&r["text"]["sources"]).iter().any(|e| {
-                list(&h["sources"])
-                    .iter()
-                    .any(|s| s["id"] == e["source"] && s["glyphPreservation"] == "preserved")
-            })
-        {
-            f.error(
-                EV,
-                "GLYPH-10",
-                super::GLYPHS,
-                "verified glyphCheck requires evidence from a glyph-preserving Source",
-                FILE,
-                &format!("{p}/text/sources"),
-            );
-        }
+        verified_sources(h, r, &p, f);
     }
     one_revision_per_time(revisions, f);
     packages(revisions, &by_id, repo, f);
@@ -302,6 +287,49 @@ pub(crate) fn check(h: &Value, repo: &Path, f: &mut Findings) {
     time_points(h, String::new(), &mut tps);
     for (p, tp) in tps {
         check_time(tp, &p, FILE, f, HS);
+    }
+}
+
+/// GLYPH-10: the `text.sources` of a revision with `glyphCheck: verified`
+/// point to a Source with `glyphPreservation: preserved`, and, from
+/// loj-glyphs/v1alpha3, to a Source of `kind: promulgation` (an official
+/// correction does not count). The glyph-notes version is that of the CORE-05
+/// combination of the history manifest version, since the condition applies
+/// to revisions without a glyph-notes file. A history version whose rows have
+/// more than one glyph-notes version (v1alpha1) keeps the first condition,
+/// which every glyph-notes version has, reported as loj-glyphs/v1alpha1.
+fn verified_sources(h: &Value, r: &Value, p: &str, f: &mut Findings) {
+    if r["text"]["glyphCheck"] != "verified" {
+        return;
+    }
+    let glyphs = h["schemaVersion"]
+        .as_str()
+        .and_then(crate::common::combination::glyphs_with_history)
+        .unwrap_or(super::GLYPHS);
+    let cited: Vec<&Value> = list(&r["text"]["sources"])
+        .iter()
+        .filter_map(|e| list(&h["sources"]).iter().find(|s| s["id"] == e["source"]))
+        .collect();
+    let pointer = format!("{p}/text/sources");
+    if !cited.iter().any(|s| s["glyphPreservation"] == "preserved") {
+        f.error(
+            EV,
+            "GLYPH-10",
+            glyphs,
+            "verified glyphCheck requires evidence from a glyph-preserving Source",
+            FILE,
+            &pointer,
+        );
+    }
+    if glyphs == super::GLYPHS_V3 && !cited.iter().any(|s| s["kind"] == "promulgation") {
+        f.error(
+            EV,
+            "GLYPH-10",
+            glyphs,
+            "verified glyphCheck requires evidence from a promulgation Source",
+            FILE,
+            &pointer,
+        );
     }
 }
 
@@ -942,6 +970,69 @@ mod tests {
             assert_eq!(rules.next(), Some(expected), "{errors:?}");
             assert!(rules.all(|rule| rule == expected), "{errors:?}");
         }
+    }
+
+    /// GLYPH-10 messages and versions for one verified revision whose
+    /// `text.sources` cite Sources of the given kinds (all glyph-preserving
+    /// unless the kind ends with `!`).
+    fn glyph10(history: &str, kinds: &[&str]) -> Vec<(String, String)> {
+        let sources: Vec<Value> = kinds
+            .iter()
+            .enumerate()
+            .map(|(i, kind)| {
+                let preserved = if kind.ends_with('!') {
+                    "lost"
+                } else {
+                    "preserved"
+                };
+                json!({"id": format!("s{i}"), "kind": kind.trim_end_matches('!'),
+                    "glyphPreservation": preserved})
+            })
+            .collect();
+        let cited: Vec<Value> = (0..kinds.len())
+            .map(|i| json!({"source": format!("s{i}"), "locator": "p"}))
+            .collect();
+        let h = json!({"schemaVersion": history, "sources": sources});
+        let r = json!({"text": {"glyphCheck": "verified", "sources": cited}});
+        let mut f = Findings::default();
+        verified_sources(&h, &r, "/revisions/0", &mut f);
+        let unverified = json!({"text": {"glyphCheck": "unverified", "sources": []}});
+        verified_sources(&h, &unverified, "/revisions/1", &mut f);
+        f.items
+            .iter()
+            .map(|(_, d)| {
+                assert_eq!(d.rule, "GLYPH-10");
+                (d.schema_version.clone(), d.message.clone())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn verified_revisions_cite_a_promulgation_source_from_glyphs_v1alpha3() {
+        let v2 = "loj-history/v1alpha2";
+        let promulgation = "verified glyphCheck requires evidence from a promulgation Source";
+        let preserved = "verified glyphCheck requires evidence from a glyph-preserving Source";
+        let v3 = |m: &str| ("loj-glyphs/v1alpha3".to_owned(), m.to_owned());
+        assert!(glyph10(v2, &["promulgation"]).is_empty());
+        assert!(glyph10(v2, &["other", "promulgation"]).is_empty());
+        // An official correction is not a promulgation Source.
+        assert_eq!(
+            glyph10(v2, &["officialCorrection", "other"]),
+            [v3(promulgation)]
+        );
+        assert_eq!(glyph10(v2, &["other"]), [v3(promulgation)]);
+        assert_eq!(glyph10(v2, &[]), [v3(preserved), v3(promulgation)]);
+        // Each condition counts on its own Source.
+        assert!(glyph10(v2, &["promulgation!", "other"]).is_empty());
+        assert_eq!(glyph10(v2, &["promulgation!"]), [v3(preserved)]);
+        // loj-history/v1alpha1 is read with loj-glyphs v1alpha1 or v1alpha2,
+        // which have the glyph-preserving condition only.
+        let v1 = "loj-history/v1alpha1";
+        assert!(glyph10(v1, &["other"]).is_empty());
+        assert_eq!(
+            glyph10(v1, &["other!"]),
+            [("loj-glyphs/v1alpha1".to_owned(), preserved.to_owned())]
+        );
     }
 
     fn found(f: &Findings) -> Vec<(&str, Class, String)> {

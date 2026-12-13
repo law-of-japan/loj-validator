@@ -27,7 +27,7 @@
 - `rule`は計算規則の原文、`base`は基準となる時点値である。
 - 確定日とは、精度が日の`date`、または`base`が確定日である`derived`をいう。これ以外の時点値（精度が月・年の`date`、`pending`、`unknown`、`notApplicable`、`base`が確定日でない`derived`）は、確定日ではない。
 - `base`が確定日なら、計算結果の日付を`YYYY-MM-DD`の書式で`value`に書かなければならない（MUST）。`base`が確定日でないなら、`value`を書いてはならない（MUST NOT）。
-- `derived`は、任意の`calc`で計算を機械が読める形で示せる（MAY）。
+- `derived`は、任意の`calc`で計算を機械が読める形で示せる（MAY）。`rule`が下の表の`calc`のいずれかで表せるなら、`calc`を書くべきである（SHOULD）。`calc`のない`derived`の`value`は計算結果と比べられないためである。表せるかは入力者の判断であり、機械では確かめない。
 
   | `calc` | 意味 | 原文の例 | 計算 |
   |---|---|---|---|
