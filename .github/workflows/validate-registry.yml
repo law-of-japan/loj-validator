@@ -15,6 +15,14 @@ on:
         description: Optional full base SHA for change checks (must be an ancestor of the checked commit)
         default: ''
         type: string
+      validator-version:
+        description: Optional released version (MAJOR.MINOR.PATCH) whose binary replaces the source build; its tag must point at validator-ref
+        default: ''
+        type: string
+      validator-sha256:
+        description: SHA-256 of the release's Linux x86_64 binary, required with validator-version
+        default: ''
+        type: string
       artifact-name:
         description: Unique artifact name when calling this workflow more than once
         default: registry-validation
@@ -31,10 +39,15 @@ jobs:
       - name: Validate pinned inputs
         env:
           VALIDATOR_REF: ${{ inputs.validator-ref }}
+          VALIDATOR_VERSION: ${{ inputs.validator-version }}
+          VALIDATOR_SHA256: ${{ inputs.validator-sha256 }}
           CHANGE_BASE: ${{ inputs.change-base }}
           REGISTRATION_SPACE: ${{ inputs.registration-space }}
         run: |
           [[ "$VALIDATOR_REF" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::validator-ref must be a full 40-character commit SHA"; exit 2; }
+          [[ -z "$VALIDATOR_VERSION" || "$VALIDATOR_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::validator-version must be empty or MAJOR.MINOR.PATCH"; exit 2; }
+          [[ -z "$VALIDATOR_SHA256" || "$VALIDATOR_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::validator-sha256 must be empty or 64 lowercase hexadecimal digits"; exit 2; }
+          [[ -z "$VALIDATOR_VERSION" && -z "$VALIDATOR_SHA256" || -n "$VALIDATOR_VERSION" && -n "$VALIDATOR_SHA256" ]] || { echo "::error::validator-version and validator-sha256 must be given together"; exit 2; }
           [[ -z "$CHANGE_BASE" || "$CHANGE_BASE" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::change-base must be empty or a full 40-character commit SHA"; exit 2; }
           [[ "$REGISTRATION_SPACE" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "::error::registration-space must match [a-z][a-z0-9-]*"; exit 2; }
       - name: Check out registry
@@ -52,12 +65,23 @@ jobs:
           path: validator
           persist-credentials: false
       - name: Install Rust
+        if: inputs.validator-version == ''
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: '1.88.0'
       - name: Build pinned validator
+        if: inputs.validator-version == ''
         working-directory: validator
         run: cargo build --release --locked -p loj-validator
+      # The release must be tagged at validator-ref and match the pinned SHA-256,
+      # not only the SHA256SUMS attached to the same release.
+      - name: Fetch pinned release binary
+        if: inputs.validator-version != ''
+        env:
+          VALIDATOR_VERSION: ${{ inputs.validator-version }}
+          VALIDATOR_SHA256: ${{ inputs.validator-sha256 }}
+        run: |
+          python3 validator/scripts/fetch_release.py --validator validator --version "$VALIDATOR_VERSION" --sha256 "$VALIDATOR_SHA256" --output reports
       - name: Validate registry and save reports
         env:
           CHANGE_BASE: ${{ inputs.change-base }}

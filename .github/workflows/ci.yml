@@ -29,6 +29,8 @@ jobs:
         run: python3 -m unittest discover -s scripts -p 'test_verify_vendor.py'
       - name: Test law validation runner
         run: python3 -m unittest discover -s scripts -p 'test_validate_law.py'
+      - name: Test release binary fetcher
+        run: python3 -m unittest discover -s scripts -p 'test_fetch_release.py'
       - name: Test release helpers
         run: python3 -m unittest discover -s scripts -p 'test_release.py'
       - name: Verify both pinned snapshots

@@ -80,6 +80,11 @@ def git(repository, *args):
     return git_run(repository, *args).stdout.strip()
 
 
+def executable_path(validator):
+    """Where the release build of the CLI is, whether built here or fetched by fetch_release.py."""
+    return Path(validator) / 'target/release' / ('loj-validator.exe' if os.name == 'nt' else 'loj-validator')
+
+
 def write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
@@ -143,7 +148,7 @@ def _validate(repository, validator, output, change_base, legacy_boundary,
         if ancestor.returncode == 1:
             raise ValueError(f'{name} must be an ancestor of the checked head')
         ancestor.check_returncode()
-    executable = validator / 'target/release' / ('loj-validator.exe' if os.name == 'nt' else 'loj-validator')
+    executable = executable_path(validator)
     provenance = {
         'repositoryCommit': head,
         'validatorCommit': git(validator, 'rev-parse', 'HEAD'),
