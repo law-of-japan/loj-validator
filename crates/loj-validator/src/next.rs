@@ -43,6 +43,15 @@ pub const USAGE: &str =
   Signals after result completion do not change output; repeated signals do not
   force exit. SIGKILL/abort/host failure cannot guarantee cleanup.";
 
+/// The JSON output of a next-specification check that ends without a report:
+/// `{"error":{"kind","message"}}` (schemas/check-error.schema.json). `kind`
+/// is one of `usage`, `argument`, `output`, `internal` (exit code 2) or
+/// `incomplete` (exit code 3).
+#[must_use]
+pub fn error_json(kind: &str, message: &str) -> String {
+    serde_json::json!({"error": {"kind": kind, "message": message}}).to_string()
+}
+
 pub struct Args {
     pub input: Input,
     pub checks: Vec<Check>,
@@ -252,7 +261,7 @@ pub fn execute(args: &Args) -> (String, i32) {
             ) {
                 return (
                     if args.json {
-                        serde_json::json!({"error":{"kind":"output","message":format!("cannot write AST: {e}")}}).to_string()
+                        error_json("output", &format!("cannot write AST: {e}"))
                     } else {
                         format!("error: cannot write AST: {e}")
                     },
@@ -281,7 +290,10 @@ pub fn execute(args: &Args) -> (String, i32) {
             None => {
                 return (
                     if args.json {
-                        serde_json::json!({"error":{"kind":"argument","message":format!("Record {id} is not among the checked inputs")}}).to_string()
+                        error_json(
+                            "argument",
+                            &format!("Record {id} is not among the checked inputs"),
+                        )
                     } else {
                         format!("Record {id} is not among the checked inputs")
                     },

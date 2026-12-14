@@ -199,7 +199,15 @@ fn main() {
         match loj_validator::next::parse(&args[1..]) {
             Ok(a) => {
                 let (text, code) = std::panic::catch_unwind(|| interrupt::execute(&a))
-                    .unwrap_or_else(|_| ("error: validator panicked; this is a bug".into(), 2));
+                    .unwrap_or_else(|_| {
+                        let message = "validator panicked; this is a bug";
+                        let text = if a.json {
+                            loj_validator::next::error_json("internal", message)
+                        } else {
+                            format!("error: {message}")
+                        };
+                        (text, 2)
+                    });
                 if writeln!(std::io::stdout().lock(), "{}", text.trim_end()).is_err() {
                     process::exit(2);
                 }
@@ -207,7 +215,10 @@ fn main() {
             }
             Err(message) => {
                 if format == Format::Json {
-                    process::exit(emit(&error_report("usage", &message, None), format));
+                    let text = loj_validator::next::error_json("usage", &message);
+                    // Exit code 2 whether or not the report could be written.
+                    let _ = writeln!(std::io::stdout().lock(), "{text}");
+                    process::exit(2);
                 }
                 eprintln!(
                     "error: {message}

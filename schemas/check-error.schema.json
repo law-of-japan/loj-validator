@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "loj-validator check error",
+  "description": "The JSON output of `loj-validator check --format json` for the next specification when the check ends without a report. A report follows report.schema.json of loj-spec instead (docs/output-contract.md).",
+  "type": "object",
+  "properties": {
+    "error": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "usage: the arguments are invalid (exit code 2). argument: an argument names something the input does not have, such as --record (exit code 2). output: an output file cannot be written, such as --ast (exit code 2). internal: a defect of the validator (exit code 2). incomplete: the check was interrupted (exit code 3).",
+          "enum": [
+            "usage",
+            "argument",
+            "output",
+            "internal",
+            "incomplete"
+          ]
+        },
+        "message": {
+          "description": "For people; not a stable value.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "error"
+  ],
+  "additionalProperties": false
+}

@@ -230,7 +230,7 @@ fn change_and_reference() {
         "--repository-kind=registry",
     ]);
     assert_eq!(code, 2, "{report}");
-    assert_eq!(report["errors"][0]["kind"], "usage");
+    assert_eq!(report["error"]["kind"], "usage");
     // --base alone is still not an input; the error is one JSON object.
     let (code, r) = json(&[
         "check",
@@ -238,7 +238,7 @@ fn change_and_reference() {
         "--base=HEAD",
     ]);
     assert_eq!(code, 2, "{r}");
-    assert_eq!(r["errors"][0]["kind"], "usage", "{r}");
+    assert_eq!(r["error"]["kind"], "usage", "{r}");
     // --legacy-boundary excludes the legacy commits (common-065, common-067).
     let legacy = manifest["cases"]
         .as_array()
@@ -280,7 +280,7 @@ fn change_and_reference() {
     ] {
         let (code, r) = json(&args);
         assert_eq!(code, 2, "{r}");
-        assert_eq!(r["errors"][0]["kind"], "usage", "{r}");
+        assert_eq!(r["error"]["kind"], "usage", "{r}");
     }
     let (code, r) = json(&[
         "check",
