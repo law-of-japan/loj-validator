@@ -1,7 +1,8 @@
 # 開発
 
-## 構成
+このリポジトリで開発する人向けの説明です。作業の規則は[AGENTS.md](../AGENTS.md)にあります。必要なRust版は1.88以上で、常に`Cargo.lock`を使います（`--locked`）。
 
+## 構成
 
 ```text
 Cargo.toml                         ワークスペース（Cargo.lockで依存を固定）
@@ -55,7 +56,7 @@ GitHub Actionsはpush・pull request・手動実行で起動する。
 
 すべてCargo.lockを使う。Actionは`.github/workflows/actions.lock`でコミットに固定し、権限はcontents: readのみ。公開・配布は、次の「リリースと配布」のワークフローだけが行う。
 
-### リリースと配布
+## リリースと配布
 
 ビルド済みのCLIを[GitHub Releases](https://github.com/law-of-japan/loj-validator/releases)で配布する。crates.ioへは公開しない。
 
@@ -76,7 +77,7 @@ GitHub Actionsはpush・pull request・手動実行で起動する。
 
 ビルドのジョブは読み取りの権限だけで動き、`contents: write`はリリースを作るジョブだけが持つ。`release.yml`か`scripts/release.py`を変えるPRと手動実行では、リリースを作らずにビルドとテストだけを行う。
 
-### GitHub Actions の依存の固定
+## GitHub Actions の依存の固定
 
 ワークフローが使う Actions は、`.github/workflows/actions.lock` に記録したコミットで実行される（[Workflow dependency lockfiles](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles)、[loj-spec#249](https://github.com/law-of-japan/loj-spec/issues/249)）。このファイルは `gh actions-lock` が生成するもので、手で編集しない。
 

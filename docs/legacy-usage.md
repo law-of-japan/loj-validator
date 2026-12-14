@@ -1,5 +1,12 @@
 # legacy形式の使い方
 
+入力が`.md`で`--structure-schema`を与えたときの経路です。Markdownを、**構造**と**意味**の2層で検証します。
+
+- 構造層: 上流の [schematter](https://github.com/iwe-org/schematter)（`schematter-lib` 0.2.0）でdocument-schemaに照らし、正規化した見出し木とブロックを検査する。
+- 意味層: 本リポジトリの `law-semantic` が、Markdownを宣言的プロファイルで意味AST（Law / Chapter / Article / Paragraph / Item / Supplement）へ写像し、JSON Schema・関係制約・同一ファイル内参照を検査する。
+
+## 実行
+
 ```powershell
 cargo build --locked --release
 target/release/loj-validator check examples/chaptered-law.md --structure-schema schemas/law-of-japan.structure.yaml
@@ -27,7 +34,7 @@ loj-validator check INPUT.md --structure-schema PATH [--profile PATH] [--law-id 
 
 `--law-id` の既定値はファイル名などから推測せず、固定値 `law` とする。結果を複数ファイルで比較・統合するときは明示的に指定する。
 
-### 終了コード
+## 終了コード
 
 | コード | 意味 |
 |---|---|
@@ -37,7 +44,7 @@ loj-validator check INPUT.md --structure-schema PATH [--profile PATH] [--law-id 
 
 入力が読める限り、**両層を常に実行する**。構造層が不合格でも、構造スキーマが壊れていても、意味層は実行され報告される（逆も同様）。設定エラーが一方にあれば全体は2になる。
 
-### 出力
+## 出力
 
 `--format json` では標準出力にJSONを1つだけ出す（ログは出さない）。引数誤り・入力読込失敗・設定エラーでもJSONとして解析できる。主なフィールド：
 
@@ -48,7 +55,7 @@ loj-validator check INPUT.md --structure-schema PATH [--profile PATH] [--law-id 
   - 診断はプロトタイプの形式（`code`、`severity`、`message`、`rule_id`、`node_id`、`primary_span`、`related_spans`、スキーマ違反では `instance_path`）をそのまま保ち、`layer: "semantic"` と `stage`（`mapping` / `schema` / `relational` / `reference`、`rule_id` から導出）を加える。
   - `primary_span` はUTF-8バイト範囲。text出力では行:列（文字単位）も表示する。
 
-### 参照の扱い
+## 参照の扱い
 
 対象は同一ファイル内のフラグメントリンク（`[第二条](#第二条)`）のみ。アンカー名はGitHubの基本的な見出しスラグ規則で生成する。参照先の存在・一意性・型（既定はArticle）・ラベルの条番号と参照先番号の一致を検査する。
 
@@ -88,7 +95,6 @@ schematterは見出しレベルを正規化する（`#` の直後の `#####` は
 - アンカー生成はGitHubの基本規則の実装であり、実際のレンダラーとの照合はこのリポジトリでは再実行しない。
 - 合格は、このプロファイルとスキーマで表現した規則に適合することを意味し、法令としての妥当性や全法令への適合を意味しない。
 
-## ビルド環境とマッピング状態
+## マッピング状態
 
-
-依存関係の宣言に合わせ、必要なRust版は1.88以上とする。Cargo.lockを使用する。mapping_completeはマッピング診断にerrorがないことを表し、意味ASTのスキーマ適合や参照検証完了とは別の状態である。スキーマ不適合でも、既に得られたマッピング診断を消さずに返す。
+mapping_completeはマッピング診断にerrorがないことを表し、意味ASTのスキーマ適合や参照検証完了とは別の状態である。スキーマ不適合でも、既に得られたマッピング診断を消さずに返す。
