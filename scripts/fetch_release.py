@@ -109,7 +109,7 @@ def install(data, executable):
 def reported_version(executable):
     try:
         result = subprocess.run([str(executable), '--version'], capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.SubprocessError) as error:
+    except (OSError, subprocess.SubprocessError, UnicodeError) as error:
         raise Incomplete(f'cannot run the released binary: {error}') from error
     if result.returncode != 0:
         raise Incomplete(f'the released binary exited with {result.returncode} on --version')
@@ -139,9 +139,14 @@ def fetch(validator, version, sha256, *, opener=urllib.request.urlopen):
         raise ValueError(f'{asset} has SHA-256 {actual}, not the pinned validator-sha256 {sha256}')
     executable = validate_law.executable_path(validator)
     install(data, executable)
-    reported = reported_version(executable)
-    if reported != f'loj-validator {version}':
-        raise ValueError(f'the released binary reports {reported!r}, not loj-validator {version}')
+    try:
+        reported = reported_version(executable)
+        if reported != f'loj-validator {version}':
+            raise ValueError(f'the released binary reports {reported!r}, not loj-validator {version}')
+    except BaseException:
+        # Leave no unverified binary where validate_law.py would run it.
+        executable.unlink(missing_ok=True)
+        raise
     return executable
 
 

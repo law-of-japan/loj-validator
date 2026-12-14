@@ -58,6 +58,8 @@ class FetchReleaseTests(unittest.TestCase):
     def run_fetch(self, version=VERSION, sha256=DIGEST, opener=None):
         def version_run(command, **kwargs):
             self.assertEqual(command[1:], ['--version'])
+            if isinstance(self.reported, Exception):
+                raise self.reported
             return subprocess.CompletedProcess(command, 0, stdout=self.reported, stderr='')
 
         with patch.object(validate_law, 'git', side_effect=self.git), \
@@ -123,6 +125,12 @@ class FetchReleaseTests(unittest.TestCase):
     def test_binary_reporting_another_version_is_rejected(self):
         self.reported = 'loj-validator 0.1.0\n'
         self.assert_rejected(self.run_fetch(), 'configuration', "reports 'loj-validator 0.1.0'")
+        self.assertFalse(validate_law.executable_path(self.validator).exists())
+
+    def test_undecodable_version_output_is_incomplete(self):
+        self.reported = UnicodeDecodeError('utf-8', b'\xff', 0, 1, 'synthetic invalid start byte')
+        self.assert_rejected(self.run_fetch(), 'incomplete', 'cannot run the released binary')
+        self.assertFalse(validate_law.executable_path(self.validator).exists())
 
     def test_download_failures_are_incomplete(self):
         def unreachable(url, timeout):
