@@ -65,7 +65,10 @@ class ReleaseTests(unittest.TestCase):
         version = release.workspace_version()
         self.assertTrue(release.VERSION.fullmatch(version))
         text = release.notes(f'v{version}')
-        self.assertIn('`loj/v1alpha4`', text)
+        suites = release.suites()
+        self.assertTrue(suites)
+        for suite in suites:
+            self.assertIn(f'- `{suite}`', text)
 
 
 if __name__ == '__main__':
