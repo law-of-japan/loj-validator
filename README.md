@@ -11,6 +11,7 @@ L0〜L4の定義と現行仕様との対応は[適合レベル定義](docs/confo
 状態: 初期実装。crates.ioへは公開しない（全crateが `publish = false`）。
 
 法令リポジトリのPR・pushで検査する場合は、[再利用ワークフロー](docs/reusable-workflow.md)を利用できます。
+既定では検査器をソースからビルドします。`validator-version`と`validator-sha256`で版とハッシュを固定すると、リリースのビルド済みバイナリを使います（[リリースのバイナリを使う](docs/reusable-workflow.md#リリースのバイナリを使う)）。
 
 ## loj-spec v1alpha1（Manifest形式）
 
@@ -322,7 +323,7 @@ GitHub Actionsはpush・pull request・手動実行で起動する。
 ビルド済みのCLIを[GitHub Releases](https://github.com/law-of-japan/loj-validator/releases)で配布する。crates.ioへは公開しない。
 
 - 配布物：Linux x86_64（`x86_64-unknown-linux-musl`、静的リンク）、macOS arm64（`aarch64-apple-darwin`）、Windows x86_64（`x86_64-pc-windows-msvc`）の実行ファイルと、それらのSHA-256を並べた`SHA256SUMS`。ファイル名は`loj-validator-<版>-<target>`（Windowsは`.exe`付き）。
-- 利用者は、版とSHA-256を固定して取得し、`SHA256SUMS`と照合してから実行する。
+- 利用者は、版とSHA-256を固定して取得し、`SHA256SUMS`と照合してから実行する。再利用ワークフローでは、`validator-version`と`validator-sha256`で固定する（[再利用ワークフロー](docs/reusable-workflow.md#リリースのバイナリを使う)）。
 - リリースノートには、固定しているloj-specのコミット（`SPEC_COMMIT`）と、適合ケースを通している仕様の版を書く（`scripts/release.py`が生成する）。
 
 版は`MAJOR.MINOR.PATCH`で、ワークスペースの`Cargo.toml`の`version`に書く。1.0.0までは次のとおり上げる。

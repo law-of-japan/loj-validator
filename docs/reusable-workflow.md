@@ -28,13 +28,59 @@ jobs:
       validator-ref: VALIDATOR_COMMIT_SHA
 ```
 
-Secretsの引継ぎは不要です。検査器は公開リポジトリから取得し、Rust 1.88.0で
-`cargo build --release --locked` を実行します。PRでは合成マージコミットではなく
+Secretsの引継ぎは不要です。検査器は公開リポジトリから取得し、既定ではRust 1.88.0で
+`cargo build --release --locked` を実行します（ビルド済みのバイナリを使う方法は次の節）。PRでは合成マージコミットではなく
 PRのhead、pushと手動実行ではイベントのSHAを検査します。
 `pull_request_target` からは呼び出さないでください。
 `GITHUB_TOKEN` の権限は `contents: read` のみです。fork由来のPRも、baseリポジトリから
 イベントのhead SHAを取得します。固定したcheckoutは、全履歴の取得でそのSHAを得られない場合に
 SHAを指定して追加取得するため、移動し得る `refs/pull/N/head` へは切り替えません。
+
+## リリースのバイナリを使う
+
+既定では、呼び出しのたびに検査器をソースからビルドします。`validator-version` と
+`validator-sha256` を指定すると、ビルドの代わりに
+[GitHub Releases](https://github.com/law-of-japan/loj-validator/releases) の
+ビルド済みバイナリ（Linux x86_64、`loj-validator-<版>-x86_64-unknown-linux-musl`）を取得して使います。
+両方を空にすると（既定）、従来どおりソースからビルドします。
+
+| 入力 | 既定 | 内容 |
+|---|---|---|
+| `validator-version` | 空 | 使うリリースの版。`MAJOR.MINOR.PATCH`の形で、先頭に`v`を付けない。 |
+| `validator-sha256` | 空 | そのバイナリのSHA-256（小文字の16進64桁）。`validator-version`と一緒に指定する。 |
+
+```yaml
+jobs:
+  law:
+    uses: law-of-japan/loj-validator/.github/workflows/validate-law.yml@VALIDATOR_COMMIT_SHA
+    with:
+      validator-ref: VALIDATOR_COMMIT_SHA
+      validator-version: VALIDATOR_VERSION
+      validator-sha256: VALIDATOR_BINARY_SHA256
+```
+
+版とハッシュは次のように固定します。
+
+1. 使う版のリリースを選び、`VALIDATOR_COMMIT_SHA` の2箇所に、そのタグ `v<版>` が指す
+   コミットの完全SHAを書きます（`git ls-remote https://github.com/law-of-japan/loj-validator refs/tags/v<版>`）。
+2. リリースの `SHA256SUMS` にある `loj-validator-<版>-x86_64-unknown-linux-musl` の値を
+   `validator-sha256` に書きます。この値は、呼び出し側のファイルに固定した時点のものとして扱われます。
+
+取得したバイナリは、次をすべて満たす場合だけ使います。
+
+- `validator-ref` のチェックアウトの版（`Cargo.toml` の `version`）が `validator-version` と一致する。
+- タグ `v<版>` が `validator-ref` のコミットを指す。検査を実行するスクリプトは `validator-ref` の
+  チェックアウトから実行するため、スクリプトとバイナリの版がずれないようにします。
+- バイナリのSHA-256が `validator-sha256` と一致する。リリースに添付された `SHA256SUMS` だけを
+  根拠にはしません。リリースが差し替えられた場合、`SHA256SUMS` も一緒に差し替えられるためです。
+- バイナリの `--version` が `loj-validator <版>` を返す。
+
+入力の形の誤り、片方だけの指定、版・タグ・ハッシュの不一致は設定エラー（終了コード2）、
+タグ一覧の取得・ダウンロード・実行の失敗は未完了（終了コード3）としてジョブを失敗させます。
+どちらも法令データについての所見ではありません。理由は artifact の `summary.json` に
+`check: fetch-validator` の項目として保存し、検査は実行しません。
+実行したバイナリのSHA-256は、ソースからビルドした場合と同じく `provenance.json` の `binarySha256` に記録します。
+版を上げるときは、`VALIDATOR_COMMIT_SHA` の2箇所・`validator-version`・`validator-sha256` を同時に更新してください。
 
 ## 検査と出力
 
@@ -101,6 +147,7 @@ headへ取り込むか、適切な共通祖先を別途決めてください。�
 
 `validate-registry.yml` は登録台帳（`records/` を持つリポジトリ）向けの再利用ワークフローです。
 取得・ビルド・artifactの保存、終了コードと `summary.json` の扱いは `validate-law.yml` と同じです。
+`validator-version` と `validator-sha256` によるリリースのバイナリの利用も同じです。
 artifactの既定名は `registry-validation` です。
 
 ```yaml
