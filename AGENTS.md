@@ -80,4 +80,5 @@ cargo test --workspace --locked
 - `main`へ直接コミットしない。`feat/…`、`fix/…`、`chore/…`の名前でブランチを作る。
 - コミットの件名は英語で、`feat:`、`fix:`、`test:`、`docs:`、`refactor:`、`chore:`のいずれかで始める。本文には、何を変えたかと、その理由を書く。
 - プルリクエストの題名は日本語で、変更の内容を1文で書く（squash mergeで`main`のコミット件名になる）。
-- crates.ioへは公開しない（全crateが`publish = false`）。公開・配布の処理を加えない。
+- crates.ioへは公開しない（全crateが`publish = false`）。配布は、`.github/workflows/release.yml`がGitHub Releasesに置くビルド済みバイナリだけとする。ほかの公開・配布の処理を加えない。
+- リリースは、`main`のコミットに`v<版>`のタグを打って行う。版はワークスペースの`version`で、タグと一致しなければリリースのワークフローが止まる。版の上げ方は[README.md](README.md)の「リリースと配布」による。

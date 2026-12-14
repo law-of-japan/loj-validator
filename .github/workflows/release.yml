@@ -1,0 +1,182 @@
+# Builds the CLI for Linux, macOS and Windows and publishes it as a GitHub
+# Release when a tag v<workspace version> on main is pushed. Pull requests that
+# change this workflow and manual runs build and test the same files without
+# publishing. Only the publish job can write to the repository.
+# Procedure and versioning: README.md, "リリースと配布".
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/release.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  prepare:
+    name: Check version and write notes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test release helpers
+        run: python3 -m unittest discover -s scripts -p 'test_release.py'
+      - name: Check the tag against the workspace version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            version=$(python3 scripts/release.py check-tag "$TAG")
+            # Only a commit already on main is released.
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
+          else
+            version=$(python3 -c 'import sys; sys.path.insert(0, "scripts"); import release; print(release.workspace_version())')
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Write release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir notes
+          python3 scripts/release.py notes "v$VERSION" > notes/release-notes.md
+          cat notes/release-notes.md
+      - name: Upload release notes
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release-notes
+          path: notes/release-notes.md
+          if-no-files-found: error
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            suffix: ''
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            suffix: ''
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            suffix: .exe
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.88.0'
+          targets: ${{ matrix.target }}
+      - name: Toolchain versions
+        run: |
+          rustc --version
+          cargo --version
+      # Each target runs natively on its runner: test what is shipped.
+      - name: Test
+        run: cargo test --workspace --locked --target ${{ matrix.target }}
+      - name: Build
+        run: cargo build --release --locked -p loj-validator --target ${{ matrix.target }}
+      - name: Name the binary
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          SUFFIX: ${{ matrix.suffix }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          mkdir dist
+          cp "target/$TARGET/release/loj-validator$SUFFIX" "dist/loj-validator-$VERSION-$TARGET$SUFFIX"
+          "dist/loj-validator-$VERSION-$TARGET$SUFFIX" --version | grep -Fx "loj-validator $VERSION"
+      - name: Upload binary
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: binary-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+
+  assemble:
+    name: Assemble release files
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download binaries
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: binary-*
+          merge-multiple: true
+          path: dist
+      - name: Write SHA256SUMS
+        working-directory: dist
+        run: |
+          test "$(ls | wc -l)" -eq 3
+          sha256sum loj-validator-* > SHA256SUMS
+          cat SHA256SUMS
+      - name: Upload release files
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [prepare, assemble]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Download release files
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: release-files
+          path: dist
+      - name: Download release notes
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: release-notes
+          path: notes
+      - name: Verify checksums
+        working-directory: dist
+        run: sha256sum --check --strict SHA256SUMS
+      # Fails when the release already exists: a published version is never replaced.
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "loj-validator $VERSION" \
+            --notes-file notes/release-notes.md

@@ -315,7 +315,28 @@ GitHub Actionsはpush・pull request・手動実行で起動する。
 - LinuxのRust 1.88.0で最小対応版のビルド・全試験。
 - Linuxのstable Rustで整形とClippy（警告をエラー扱い）。
 
-すべてCargo.lockを使う。Actionは`.github/workflows/actions.lock`でコミットに固定し、権限はcontents: readのみ。公開・配布処理は含まない。
+すべてCargo.lockを使う。Actionは`.github/workflows/actions.lock`でコミットに固定し、権限はcontents: readのみ。公開・配布は、次の「リリースと配布」のワークフローだけが行う。
+
+### リリースと配布
+
+ビルド済みのCLIを[GitHub Releases](https://github.com/law-of-japan/loj-validator/releases)で配布する。crates.ioへは公開しない。
+
+- 配布物：Linux x86_64（`x86_64-unknown-linux-musl`、静的リンク）、macOS arm64（`aarch64-apple-darwin`）、Windows x86_64（`x86_64-pc-windows-msvc`）の実行ファイルと、それらのSHA-256を並べた`SHA256SUMS`。ファイル名は`loj-validator-<版>-<target>`（Windowsは`.exe`付き）。
+- 利用者は、版とSHA-256を固定して取得し、`SHA256SUMS`と照合してから実行する。
+- リリースノートには、固定しているloj-specのコミット（`SPEC_COMMIT`）と、適合ケースを通している仕様の版を書く（`scripts/release.py`が生成する）。
+
+版は`MAJOR.MINOR.PATCH`で、ワークスペースの`Cargo.toml`の`version`に書く。1.0.0までは次のとおり上げる。
+
+- [出力JSONの契約](docs/output-contract.md)の破壊的な変更、終了コードの意味の変更、CLIの引数の削除：MINORを上げる。
+- 固定する仕様の更新、検査の追加・修正、そのほかの変更：PATCHを上げる。
+
+手順：
+
+1. `version`を上げるPRを`main`にマージする。
+2. そのコミットに`v<版>`のタグを打ってpushする（例：`git tag v0.2.0 <commit>`、`git push origin v0.2.0`）。
+3. `release`ワークフローが、タグと`version`の一致と、コミットが`main`にあることを確かめる。各対象でRust 1.88.0により全テストを実行してから`--release --locked`でビルドし、リリースを作る。同じ版のリリースがあれば失敗し、置き換えない。
+
+ビルドのジョブは読み取りの権限だけで動き、`contents: write`はリリースを作るジョブだけが持つ。`release.yml`か`scripts/release.py`を変えるPRと手動実行では、リリースを作らずにビルドとテストだけを行う。
 
 ### GitHub Actions の依存の固定
 
