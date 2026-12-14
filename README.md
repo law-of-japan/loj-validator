@@ -63,6 +63,7 @@ v1alpha1の正式適合データはライセンス・commit・SHA-256一覧と�
 [設計と制限](docs/v1alpha1-implementation.md)を参照してください。
 次期仕様（`loj/v1alpha2`・`loj/v1alpha3`、履歴マニフェスト、字体注記、登録台帳、再構築報告、L3・L4、変更・参照の検査）は
 [次期仕様の実装](docs/next-spec-implementation.md)を参照してください。
+`--format json`の出力の形と互換性の方針は[出力JSONの契約](docs/output-contract.md)に定めています。
 `law.yaml`とディレクトリの既定は次期仕様で、v1alpha1は`--profile v1alpha1`で選びます。
 次期仕様の適合ケースは`cargo test -p law-semantic --test next_conformance --locked`で実行し、
 `LOJ_CONFORMANCE_REPORT_DIR`にディレクトリを設定すると、suiteごとのJSON結果を保存します。
@@ -152,6 +153,8 @@ Rust APIでは `Report.records` からRecord別報告を取得できます。
 違反があれば1を優先し、違反がなく判定不能なら3になります。警告・保留は合否を変えません。
 HIST-06/12の警告専用の順序比較は、判定不能でも合否を変えません。
 `--format json`ではエラーの場合もJSONを一つだけ標準出力に返します。
+報告を出さずに終わったとき（引数の誤り、`--ast`の書き込みの失敗、中断等）は `{"error":{"kind","message"}}` を返します。
+`kind`の値と、終了コード3で「対象なし」と「未完了」を見分ける規則は、[出力JSONの契約](docs/output-contract.md)にあります。
 
 Unixの次期仕様CLIは、検査中のSIGINT/SIGTERMを中断要求として扱います。実行中のgitプロセスグループを停止してから一時ディレクトリを回収し、終了コード3を返します。JSON出力は `{"error":{"kind":"incomplete","message":"validation interrupted"}}` です。git以外の検査も、ファイル・Revision・Record・法令リポジトリ・commit・参照ごとと、Markdownのトークン・ノードごとに中断を確認して打ち切ります。1回のYAML解析、1ファイルのCommonMark解析やハッシュ計算、ブロック中のファイル操作は中断できず、完了まで待ちます。
 
@@ -230,6 +233,7 @@ crates/loj-validator/              2層の実行とCLI
   src/main.rs                      引数解析と出力のみ
   tests/cli.rs                     CLI統合試験
 schemas/law-of-japan.structure.yaml  組込みプロファイルに合わせた既定の構造スキーマ
+schemas/check-error.schema.json    次期仕様のCLIのエラー出力のJSON Schema
 examples/                          架空法令の合成例
 docs/                              適合レベル・実装設計と制限
 ```

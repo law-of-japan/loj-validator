@@ -70,6 +70,7 @@ cargo test --workspace --locked
 ## 文書
 
 - CLIの引数・既定値・終了コード・出力の項目を変えたら、[README.md](README.md)と`main.rs`・`next.rs`の使い方の文字列を同じ変更で直す。
+- 次期仕様の`--format json`の出力の形・`error.kind`の値・終了コードの意味を変えたら、[docs/output-contract.md](docs/output-contract.md)と`schemas/check-error.schema.json`を同じ変更で直す。破壊的な変更かどうかは、その文書の互換性の方針で判断する。
 - 次期仕様の検査や適合ケースの件数が変わったら、[docs/next-spec-implementation.md](docs/next-spec-implementation.md)の表を直す。
 - 作業記録、引継ぎ文書、生成した検証レポートをコミットしない。
 - README.mdと`docs/conformance-levels.md`は日本語、実装の設計文書とコード中のコメントは英語で書く。

@@ -32,7 +32,7 @@ pub fn execute(args: &loj_validator::next::Args) -> (String, i32) {
 fn incomplete(json: bool, message: &str) -> (String, i32) {
     (
         if json {
-            serde_json::json!({"error": {"kind": "incomplete", "message": message}}).to_string()
+            loj_validator::next::error_json("incomplete", message)
         } else {
             format!("incomplete: {message}")
         },
