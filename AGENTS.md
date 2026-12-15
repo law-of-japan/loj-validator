@@ -1,7 +1,7 @@
 # AGENTS.md
 
 このリポジトリで作業するコーディングエージェント向けの手引き。
-利用者向けの説明は [README.md](README.md)、設計と制限は [docs/](docs/) にある。ここには作業に必要な規則だけを書く。
+利用者向けの説明は [README.md](README.md) と経路ごとの使い方（`docs/*-usage.md`）、開発の手順は [docs/development.md](docs/development.md)、設計と制限は [docs/](docs/) にある。ここには作業に必要な規則だけを書く。
 
 ## 概要
 
@@ -16,7 +16,7 @@
 |---|---|---|---|
 | 次期仕様（既定） | ディレクトリ、`law.yaml`、登録台帳、git bundle | `law-semantic/src/{common,v1alpha2,repository,registry,xref,rebuild,change,fixref,git,checks}`、`loj-validator/src/next.rs` | [docs/next-spec-implementation.md](docs/next-spec-implementation.md) |
 | v1alpha1 | `--profile v1alpha1` | `law-semantic/src/v1alpha1` | [docs/v1alpha1-implementation.md](docs/v1alpha1-implementation.md) |
-| legacy | `.md`と`--structure-schema` | `law-semantic/src/{mapping,number,validation,references}.rs`、`loj-validator/src/lib.rs` | [README.md](README.md)の「使い方」以降 |
+| legacy | `.md`と`--structure-schema` | `law-semantic/src/{mapping,number,validation,references}.rs`、`loj-validator/src/lib.rs` | [docs/legacy-usage.md](docs/legacy-usage.md) |
 
 適合レベル（L0〜L4）の意味は [docs/conformance-levels.md](docs/conformance-levels.md) にある。レベルは互いに独立で、上のレベルの合格は下のレベルの合格を意味しない。
 
@@ -69,11 +69,11 @@ cargo test --workspace --locked
 
 ## 文書
 
-- CLIの引数・既定値・終了コード・出力の項目を変えたら、[README.md](README.md)と`main.rs`・`next.rs`の使い方の文字列を同じ変更で直す。
+- CLIの引数・既定値・終了コード・出力の項目を変えたら、[README.md](README.md)と、経路ごとの使い方（[docs/next-spec-usage.md](docs/next-spec-usage.md)、[docs/v1alpha1-usage.md](docs/v1alpha1-usage.md)、[docs/legacy-usage.md](docs/legacy-usage.md)）の該当する文書と、`main.rs`・`next.rs`の使い方の文字列を同じ変更で直す。
 - 次期仕様の`--format json`の出力の形・`error.kind`の値・終了コードの意味を変えたら、[docs/output-contract.md](docs/output-contract.md)と`schemas/check-error.schema.json`を同じ変更で直す。破壊的な変更かどうかは、その文書の互換性の方針で判断する。
 - 次期仕様の検査や適合ケースの件数が変わったら、[docs/next-spec-implementation.md](docs/next-spec-implementation.md)の表を直す。
 - 作業記録、引継ぎ文書、生成した検証レポートをコミットしない。
-- README.mdと`docs/conformance-levels.md`は日本語、実装の設計文書とコード中のコメントは英語で書く。
+- README.md、`docs/*-usage.md`、`docs/development.md`、`docs/conformance-levels.md`、`docs/output-contract.md`、`docs/reusable-workflow.md`は日本語、実装の設計文書とコード中のコメントは英語で書く。
 
 ## コミットとプルリクエスト
 
@@ -81,4 +81,4 @@ cargo test --workspace --locked
 - コミットの件名は英語で、`feat:`、`fix:`、`test:`、`docs:`、`refactor:`、`chore:`のいずれかで始める。本文には、何を変えたかと、その理由を書く。
 - プルリクエストの題名は日本語で、変更の内容を1文で書く（squash mergeで`main`のコミット件名になる）。
 - crates.ioへは公開しない（全crateが`publish = false`）。配布は、`.github/workflows/release.yml`がGitHub Releasesに置くビルド済みバイナリだけとする。ほかの公開・配布の処理を加えない。
-- リリースは、`main`のコミットに`v<版>`のタグを打って行う。版はワークスペースの`version`で、タグと一致しなければリリースのワークフローが止まる。版の上げ方は[README.md](README.md)の「リリースと配布」による。
+- リリースは、`main`のコミットに`v<版>`のタグを打って行う。版はワークスペースの`version`で、タグと一致しなければリリースのワークフローが止まる。版の上げ方は[docs/development.md](docs/development.md)の「リリースと配布」による。

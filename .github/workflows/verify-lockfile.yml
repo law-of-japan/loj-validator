@@ -1,6 +1,6 @@
 # .github/workflows/actions.lock が各ワークフローの uses: と食い違っていないか、
 # 固定したコミットが上流で確かめられるかを検査する（loj-spec#249）。
-# 更新の手順は README.md の「GitHub Actions の依存の固定」を参照。
+# 更新の手順は docs/development.md の「GitHub Actions の依存の固定」を参照。
 name: verify-lockfile
 
 on:

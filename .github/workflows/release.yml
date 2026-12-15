@@ -2,7 +2,7 @@
 # Release when a tag v<workspace version> on main is pushed. Pull requests that
 # change this workflow and manual runs build and test the same files without
 # publishing. Only the publish job can write to the repository.
-# Procedure and versioning: README.md, "リリースと配布".
+# Procedure and versioning: docs/development.md, "リリースと配布".
 name: Release
 
 on:

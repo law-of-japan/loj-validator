@@ -2,7 +2,7 @@
 
 次期仕様の`loj-validator check ... --format json`が標準出力に出すJSONの形と、その互換性の方針を定める。
 検査器の出力を機械で読む利用者（再利用ワークフロー、ほかのリポジトリのスクリプト）は、この文書とスキーマに頼ってよい。
-READMEの説明と食い違うときは、この文書を正とする。
+READMEや[次期仕様の使い方](next-spec-usage.md)の説明と食い違うときは、この文書を正とする。
 
 v1alpha1（`--profile v1alpha1`）とlegacy（`.md`と`--structure-schema`）の出力は、この契約の対象外である。それぞれの形は従来どおりとする。
 

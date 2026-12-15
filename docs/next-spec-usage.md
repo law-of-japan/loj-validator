@@ -1,0 +1,120 @@
+# 次期仕様の使い方
+
+ディレクトリと`law.yaml`の既定の経路です。固定している仕様のcommit、検査と適合ケースの一覧、設計と制限は[次期仕様の実装](next-spec-implementation.md)（英語）にあります。
+`--format json`の出力の形と互換性の方針は[出力JSONの契約](output-contract.md)に定めています。
+
+## 書式
+
+```text
+loj-validator check PATH [--level L0|L1|L2|L3|L4]... [--category NAME]... [--check NAME]...
+                         [--format json|text] [--ast FILE] [--registration-space SPACE] [--record ID]
+loj-validator check --registry DIR --repository DIR... --registration-space SPACE
+loj-validator check BUNDLE [--repository-kind law|registry] [--base COMMIT] --head COMMIT
+                           [--legacy-boundary COMMIT]
+loj-validator check BUNDLE --registry DIR --reference REF --registration-space SPACE
+```
+
+`PATH`は版パッケージ、法令リポジトリ、登録台帳です。検査を指定しなければ入力に適用する検査を実行します。
+L3の区分は `historyStructure`・`evidence`、L4は `relationResolution`・`relationConsistency`・`timeConsistency`・`displayConsistency`です。
+`displayConsistency`は採用中の番号主張と表示の不一致を警告します。
+適合レベルとは別に `registry`・`rebuild`・`change`・`reference`を選べます。
+
+## 読む版と組み合わせ
+
+版パッケージは`loj/v1alpha2`・`loj/v1alpha3`と草案の`loj/v1alpha4`を読みます。`loj/v1alpha3`は、号の表示番号に
+「第一」のような順位表示（「第」と漢数字一成分）を認めます（DISP-01）。本文と別表で`role=header`を持つ行を扱い、別表の表と行をL2で参照できます。リンク先の`lojxref:`は予約され、L1の違反になります（REF-08）。
+登録台帳のRecordは`loj-registry/v1alpha1`と`loj-registry/v1alpha2`を読み、Recordごとに宣言した版で検査します。
+`loj-registry/v1alpha2`では、名称（`names`）をREG-06で検査し、名称を参照の解決に使いません。
+字体注記は`loj-glyphs/v1alpha1`・`loj-glyphs/v1alpha2`と草案の`loj-glyphs/v1alpha3`を読み、ファイルごとに宣言した版で検査します。
+`loj-glyphs/v1alpha2`では、Unicode 15.1のUnihanでIRG出典がK0だけの互換漢字を`selected`とした注記を、
+L3根拠のGLYPH-06の違反にします。
+
+一緒に読むファイルの版は、仕様の対応表（CORE-05、組1〜7、草案の組8〜13）の組に当たらなければなりません。
+当たらないときは、その検査を不合格にせず未完了（終了コード3）にし、CORE-05の診断を一つ出します。
+法令リポジトリのL3と再構築報告の検査は、履歴・版パッケージ・字体注記・再構築報告の版で判断します。
+たとえば、再構築報告`loj-rebuild/v1alpha1`を持つリポジトリで`loj/v1alpha3`の版パッケージを読むと未完了になります。
+再構築報告は`loj-rebuild/v1alpha1`と草案の`loj-rebuild/v1alpha2`を読みます。`loj-rebuild/v1alpha2`は、版パッケージが`loj/v1alpha3`（組8〜10）か`loj/v1alpha4`（組12）のときに検査します（REB-01）。
+組に当たらないときは、CORE-05の代わりに`loj-rebuild/v1alpha2`のREBR-01の診断で理由を示し、未完了にします。
+L0・L1は版パッケージごとの検査なので、組み合わせによらず実行します。
+登録台帳の検査はRecordの版がそろっていること、L4は登録台帳とリポジトリを合わせた版で判断します。
+
+## 変更検査
+
+変更検査は、`--base`の後から`--head`までの各commitを、その親と比べて検査します。`--base`を省くと、`--head`から辿れるすべてのcommitを、最初のcommit（親のないcommit）から検査します。最初のcommitは変更前の版がないものとして検査します。法令（`--repository-kind law`、既定）では `revisionAdd`、登録台帳（`--repository-kind registry`）では `metadata` を宣言します。READMEだけを置く初回にも同じ規則を適用します。親のないcommitが二つ以上ある履歴では、それらを合わせるmergeのcommitがCHG-03の違反になります。検査するcommitが10,000を超えるときは、どのcommitも検査せずに未完了（終了コード3）とします。検査が1時間を超えたときも、次のcommitに進まずに未完了とします。ただし、それまでに違反を見つけていれば、結果は違反（終了コード1）です。
+旧リポジトリのcommitの上に始めた法令リポジトリでは、`--legacy-boundary`に旧履歴の境界（正本ブランチの最初のcommitの親）を与えます。境界とその祖先は旧履歴のcommitとして検査せず、境界を親とするcommitを最初のcommitとして、境界の木と比べずに検査します。`--base`が旧履歴のcommitのときも、最初のcommitから検査します。mergeの別の親から入る枝は、境界から辿れなければ検査します。境界はファイルやcommitメッセージから推定しません。省くと従来どおりです。境界がbundleにない、`--head`そのもの、`--head`から辿れない、または登録台帳の検査に与えたときは、どのcommitも検査せずにCHG-03の違反（終了コード1）とします。
+`LoJ-Change: migration`のcommitは、草案の`common/v1alpha3`で検査し、診断もこの版で出します。すべての版パッケージを`loj/v1alpha2`または`loj/v1alpha3`から`loj/v1alpha4`へ一度に移し、`loj/v1alpha4`のASTの対応表（`schemaVersion`だけを置き換える）で変換した旧ASTが新ASTと一致することを確かめます。`loj/v1alpha2`から移す版は、`lojref:`・`lojxref:`で始まるリンク（大文字・小文字を区別しない）を持ってはなりません。
+変えてよいのは版パッケージのファイルと、再構築報告の`schemaVersion`（`loj-rebuild/v1alpha1`から`v1alpha2`）だけです。字体注記は値を、履歴マニフェストはファイルを保ちます。移した後のファイルの版は対応表の組に当たらなければなりません。移す前か後の版のASTを作れないときは、その版をCHG-04の判定不能（終了コード3）とします。
+
+## 版内参照（L2）
+
+版パッケージの既定はL0・L1です。`loj-validator check DIR --level L2 --format json`で
+`loj/v1alpha3`と`loj/v1alpha4`の版内参照を検査します。たとえば`[第二条](lojref:main/article/2)`は、同じ版の別ファイルにある第二条も指せます。
+通常のリンク、固定参照（`loj:`）、印のない他法令の語句は対象外です。インラインの印はL1の意味ASTでは表示語句だけになります。
+報告はこの版では`common/v1alpha2`、従来の版では`common/v1alpha1`に従います。
+`nodeReferences`に印ごとの`target`と`result`を出し、L1合格時には表示語句の`from`（ノードIDとコードポイント単位の開始位置・長さ）も出します。
+版全体で`lojref:`リンクが2万件、または展開後のリンク先の合計が16 MiBを超えると、L1・L2は未完了になります。
+空の表示語句は位置を診断に示します。印がない場合は`notApplicable`、`loj/v1alpha2`でのL2は`incomplete`です。
+
+## 条項参照（草案の組11）
+
+草案の組11では、`loj/v1alpha4` の `[第四条](lojxref:7qx2m4d9ab#main/article/4)` などの構文と配置をL1で検査します。L2の印には数えません。
+`loj-validator check --registry REG --repository SOURCE --repository TARGET --registration-space loj --check L4/clauseReference --format json` で条項参照を解決します。
+`--category clauseReference` でも選べます。既定と `--level L4` だけの区分は従来どおりです。
+`clauseReferences` に印ごとの位置、リンク先、結果、Record、候補版を返します。ディレクトリ入力では記録版を特定できないため `snapshots` は空です。
+版を省略した場合は施行日と基礎状態から候補を求めます。期間中の消失や削除条は警告、未取得や候補の結果の分岐は未完了です。
+
+## 原典照合（草案の組13）
+
+`loj-validator check REPO --check L3/sourceMatch --format json` で明示的に選びます。`--category sourceMatch` も使えます。
+`loj-history/v1alpha2` の各版について、`loj/v1alpha4` の本文と `versions/<revision_id>/collation.yaml`（`loj-collation/v1alpha1`）を照合します。
+字体注記は `loj-glyphs/v1alpha3` を使います。本文があるのに照合記録がない場合は未完了です。
+
+資料は既定でリポジトリ内の `artifacts/<SHA-256の小文字16進64桁>.bin` だけを読みます。
+`--artifact-base https://example.org/store` を付けた場合に限り、手元にない資料を `curl` で指定先の `<小文字16進64桁>.bin` から取得します。
+入力中のURL、リダイレクト、curl設定ファイル、環境変数によるプロキシ設定は使いません。HTTPの2xx以外は取得失敗とします。1ファイル16 MiB、版パッケージ・照合記録・字体注記・資料の合計128 MiBまでです。
+取得失敗やハッシュ不一致は未完了（終了コード3）です。ハッシュの一致は資料の真正性を証明しません。
+
+`sourceMatch.nodes` は版とノードごとの結果、`matched` は翻字と一致した数、`confirmed` は人の確認だけの数、`networkUsed` は外部取得の有無です。
+比較はCRLFだけをLFと同じとみなします。確定した不一致は違反（終了コード1）で、診断の `difference` に位置、両側の文字列、差の種類、出典を返します。
+
+## 登録空間
+
+`--registration-space`は登録台帳の登録空間を明示する任意の入力で、書式は `[a-z][a-z0-9-]*`、既定値はありません。
+`space.yaml`から推定しません。未入力でもspaceを省略したRecordRefは同じ台帳で解決しますが、
+明示spaceの解決と文字列表記への変換は判定不能です。別空間の参照は未取得となります。
+登録台帳の `replacedBy` は同じ台帳で解決する必要があるため、別空間を明示した場合は違反です。
+
+## 出力
+
+JSONは必ず `target.repository`・`target.commit`、`results`、`diagnostics`を含みます。
+ディレクトリ入力の `target.commit` は空文字であり、特定の記録版への適合の主張には使えません。
+bundle入力では特定できたcommitを返します。L3/L4のRecord別結果は `--record ID` で選択します。
+省略時は全体の集計です。選択時はそのRecordの判定だけを返すため、照合に不要な別Recordの読込失敗は含みません。
+`--record`は法令リポジトリ/L4入力、`--registration-space`は登録台帳を伴う入力、`--ast`は版パッケージ入力でだけ使えます。
+Rust APIでは `Report.records` からRecord別報告を取得できます。
+参照結果は `references`・`resolution` で返します。診断の元UTF-8バイト位置は `location.path/start/end`、
+バイト位置のないYAMLの意味診断は `location.file/pointer` です。位置を推測して埋めません。
+
+## 終了コード
+
+終了コードは0が合格、1が違反、2が引数・設定・出力エラー、3が未完了（または合格した対象なし）です。
+違反があれば1を優先し、違反がなく判定不能なら3になります。警告・保留は合否を変えません。
+HIST-06/12の警告専用の順序比較は、判定不能でも合否を変えません。
+`--format json`ではエラーの場合もJSONを一つだけ標準出力に返します。
+報告を出さずに終わったとき（引数の誤り、`--ast`の書き込みの失敗、中断等）は `{"error":{"kind","message"}}` を返します。
+`kind`の値と、終了コード3で「対象なし」と「未完了」を見分ける規則は、[出力JSONの契約](output-contract.md)にあります。
+
+## 中断
+
+Unixの次期仕様CLIは、検査中のSIGINT/SIGTERMを中断要求として扱います。実行中のgitプロセスグループを停止してから一時ディレクトリを回収し、終了コード3を返します。JSON出力は `{"error":{"kind":"incomplete","message":"validation interrupted"}}` です。git以外の検査も、ファイル・Revision・Record・法令リポジトリ・commit・参照ごとと、Markdownのトークン・ノードごとに中断を確認して打ち切ります。1回のYAML解析、1ファイルのCommonMark解析やハッシュ計算、ブロック中のファイル操作は中断できず、完了まで待ちます。
+
+検査・出力文字列の生成から戻った直後に中断フラグを1回確認し、その時点で結果を確定します。フラグが立っていれば、生成済みの違反結果も中断結果へ置き換えます。確定後のシグナルは出力を変更せず、繰り返しのシグナルも強制終了にはなりません。SIGKILL・abort・ホスト障害での回収は保証しません。Windows・v1alpha1・legacyの中断動作は従来どおりです。
+
+Rust APIでは `law_semantic::cancellation::with_flag` で中断フラグのスコープを与えられます（ライブラリはシグナルハンドラを登録しません）。スコープ内でフラグが立つと、次期仕様の公開検査関数（`checks::run`・`run_with_space`、`v1alpha2::check`、`fixref`の検査）は、選択したすべての結果を未完了にし、部分的な診断・参照結果・ASTを捨てて、VAL-04の判定不能の診断を1件返します。スコープの外では結果は変わりません。
+
+## 適合ケース
+
+次期仕様の`spec`・`schemas`・`conformance`は`vendor/loj-spec`へ固定しています。
+適合ケースは`cargo test -p law-semantic --test next_conformance --locked`で実行し、
+`LOJ_CONFORMANCE_REPORT_DIR`にディレクトリを設定すると、suiteごとのJSON結果を保存します。
+固定テストの成功は、未知の全入力への完全適合や法的正確性の証明ではありません。
