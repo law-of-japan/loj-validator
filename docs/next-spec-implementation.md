@@ -446,6 +446,10 @@ are left out; their own checks report them as unprocessable.
   version, then the smallest row). A Record that fits none is left out, every
   category is incomplete and the Record gets one unprocessable `CORE-05` error of
   common/v1alpha3.
+- VAL-03 asks a change check to record its `base` and legacy boundary with its
+  target, but `target` of the common/v1alpha3 report schema allows only
+  `repository`, `commit` and `path`. They are not recorded; the user-facing
+  documents (`conformance-levels.md`) say so.
 - Change checks are not combined: they compare snapshots package by package and
   Record by Record. Their diagnostics use common/v1alpha3 when either
   snapshot has a `loj-history/v1alpha2` history.

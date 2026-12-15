@@ -371,6 +371,38 @@ fn an_unreadable_manifest_is_undetermined_not_kept() {
             r.diagnostics
         );
     }
+    // Each side is reported on its own: an unknown version before the
+    // commit does not hide that the manifest after it is no YAML.
+    let parent = repo.commit(
+        C014_BASE,
+        &[(
+            PACKAGES[0],
+            Some("schemaVersion: loj/v9alpha9\n".to_owned()),
+        )],
+        "metadata",
+    );
+    let r = repo.migrate(
+        &parent,
+        &repo.moved(
+            C014_BASE,
+            vec![(PACKAGES[0], Some("schemaVersion: [\n".to_owned()))],
+        ),
+    );
+    assert_eq!(result(&r), ResultValue::Incomplete, "{:?}", r.diagnostics);
+    assert!(
+        r.diagnostics.iter().any(|d| d.rule == "BASIC-01"
+            && d.schema_version == "loj/v1alpha4"
+            && d.code.ends_with("/unprocessable")),
+        "{:?}",
+        r.diagnostics
+    );
+    assert!(
+        r.diagnostics
+            .iter()
+            .any(|d| d.rule == "CHG-04" && d.message.contains("revision 98mj5vgx not compared")),
+        "{:?}",
+        r.diagnostics
+    );
 }
 
 #[test]

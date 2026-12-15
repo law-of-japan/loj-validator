@@ -64,24 +64,33 @@ impl std::fmt::Display for BytesError {
 /// The bytes are empty, are not UTF-8, start with a byte order mark, or
 /// contain a NUL or a CR that is not followed by LF.
 pub fn strict_text(bytes: Vec<u8>) -> Result<String, BytesError> {
-    if bytes.is_empty() {
+    strict_bytes(&bytes)?;
+    String::from_utf8(bytes).map_err(|_| BytesError::Utf8)
+}
+
+/// The byte rules of [`strict_text`], checked without copying the bytes.
+///
+/// # Errors
+///
+/// As [`strict_text`].
+pub fn strict_bytes(b: &[u8]) -> Result<(), BytesError> {
+    if b.is_empty() {
         return Err(BytesError::Empty);
     }
-    let text = String::from_utf8(bytes).map_err(|_| BytesError::Utf8)?;
+    let text = std::str::from_utf8(b).map_err(|_| BytesError::Utf8)?;
     if text.starts_with('\u{feff}') {
         return Err(BytesError::Bom);
     }
     if text.contains('\0') {
         return Err(BytesError::Nul);
     }
-    let b = text.as_bytes();
     if b.iter()
         .enumerate()
         .any(|(i, c)| *c == b'\r' && b.get(i + 1) != Some(&b'\n'))
     {
         return Err(BytesError::BareCr);
     }
-    Ok(text)
+    Ok(())
 }
 
 /// VAL-04 (common/v1alpha3): the value of the `schemaVersion` line of a YAML

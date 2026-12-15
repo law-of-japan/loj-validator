@@ -36,7 +36,7 @@ fn read(path: &Path, name: &str, ctx: &mut Context, budget: &mut ReadBudget) -> 
     }
     if name == "law.yaml"
         && matches!(
-            crate::common::strict_text(bytes.clone()),
+            crate::common::strict_bytes(&bytes),
             Err(e) if e != crate::common::BytesError::Empty
         )
     {
@@ -51,16 +51,17 @@ fn read(path: &Path, name: &str, ctx: &mut Context, budget: &mut ReadBudget) -> 
             Some(version) => ctx.version = version,
             None => {
                 ctx.incomplete = true;
+                let len = bytes.len();
                 ctx.sources.push(Source {
                     path: name.into(),
-                    content: String::from_utf8(bytes.clone()).map_err(|e| e.into_bytes()),
+                    content: String::from_utf8(bytes).map_err(|e| e.into_bytes()),
                 });
                 ctx.diag_with_code(
                     "BASIC-01",
                     "loj/v1alpha2/unsupported-version",
                     "The schemaVersion line of a manifest with a byte violation gives no known version",
                     name,
-                    0..bytes.len(),
+                    0..len,
                 );
                 return None;
             }

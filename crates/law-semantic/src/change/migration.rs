@@ -111,13 +111,14 @@ impl Change<'_> {
             // CHG-04 / VAL-04: a manifest whose version this checker does not
             // process has no AST, and its version is not used to judge the
             // range of the migration either: both are unprocessable. The
-            // version of the other side is still judged.
+            // version of the other side is still judged. Each side is
+            // reported on its own.
             let (from, to) = (known_version(before, old), known_version(after, new));
-            let mut unprocessable = false;
+            let mut unreadable = false;
             for (side, snapshot) in [(from, before), (to, after)] {
-                unprocessable |= side.is_none() && self.unprocessable_package(snapshot, id, f);
+                unreadable |= side.is_none() && !self.unprocessable_package(snapshot, id, f);
             }
-            if (from.is_none() || to.is_none()) && !unprocessable {
+            if unreadable {
                 // A manifest that is no YAML mapping has no version to read
                 // and no AST: the package cannot be compared (CHG-04).
                 f.incomplete.insert(CH);
