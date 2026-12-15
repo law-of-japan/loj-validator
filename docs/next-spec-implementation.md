@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `3539c27ae382247a4c084cd340041fe6f6db43ff`, vendored as
+Target: loj-spec commit `50909a63453c01d0da831f21ad0d449077a6c076`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -13,7 +13,7 @@ Target: loj-spec commit `3539c27ae382247a4c084cd340041fe6f6db43ff`, vendored as
 | `v1alpha2` | L0, L1 of one `loj/v1alpha2` or `loj/v1alpha3` version package (built on the v1alpha1 pipeline) | BASIC, MAN, MD, HEAD, NUM, DIR, DISP, AST, SRC, ID, REF, PARA, TABLE, PRE, TOC, AMEND |
 | `v1alpha2/{marks,l2}` | L1 reserved scheme and opt-in L2 for one `loj/v1alpha3` package | AST-01, REF-02..08 |
 | `repository` | L0/L1 of every version, L3 `historyStructure`, L3 `evidence` | HIST, REV, TIME, TYPE, GLYPH |
-| `registry` | registry check of `loj-registry/v1alpha1` and `v1alpha2` Records; Record resolution | REG, RID |
+| `registry` | registry check of `loj-registry/v1alpha1`, `v1alpha2` and `v1alpha3` Records; Record resolution | REG, RID |
 | `xref` | L4 `relationResolution`, `relationConsistency`, `timeConsistency`, `displayConsistency` | XREF-01..03, XREF-05/06 |
 | `rebuild` | rebuild report check | REBR |
 | `change` | commit range traversal, snapshot acquisition (`change/snapshots`), declarations and snapshot comparisons (`change/policy`) | CHG-02..04 |
@@ -241,7 +241,7 @@ loj-validator check BUNDLE --registry DIR --reference REF
 ```
 
 Package reports for `loj/v1alpha3` use `schemas/common/v1alpha2/report.schema.json`
-(CORE-05 rows 3, 5, 6 and 8–10). Rows 1, 2, 4 and 7 retain `common/v1alpha1`.
+(CORE-05 rows 3, 5 and 6). Rows 1, 2, 4 and 7 retain `common/v1alpha1`.
 `law.yaml` and directories now default to the next specification; v1alpha1 is selected
 with `--profile v1alpha1`. Exit codes: 0 pass, 1 fail, 2 usage/tool error, 3 incomplete
 or nothing passed.
@@ -265,18 +265,19 @@ or nothing passed.
 |---|---|---|---|
 | loj/v1alpha2 | 232 | 232 | 1 (pkg-026, L2) |
 | loj/v1alpha3 | 284 | 284 | 0 |
-| loj/v1alpha4 | 30 | 30 | 0 |
-| common/v1alpha3 | 53 | 53 | 0 |
+| loj/v1alpha4 | 49 | 49 | 0 |
+| common/v1alpha3 | 65 | 65 | 0 |
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
 | loj-glyphs/v1alpha1 | 34 | 34 | 0 |
 | loj-glyphs/v1alpha2 | 5 | 5 | 0 |
 | loj-glyphs/v1alpha3 | 9 | 9 | 0 |
-| loj-collation/v1alpha1 | 22 | 22 | 0 |
+| loj-collation/v1alpha1 | 23 | 23 | 0 |
 | loj-registry/v1alpha1 | 16 | 16 | 0 |
 | loj-registry/v1alpha2 | 30 | 30 | 0 |
+| loj-registry/v1alpha3 | 5 | 5 | 0 |
 | loj-rebuild/v1alpha1 | 7 | 7 | 0 |
-| loj-rebuild/v1alpha2 | 8 | 8 | 0 |
+| loj-rebuild/v1alpha2 | 9 | 9 | 0 |
 
 `loj/v1alpha3` shares the `loj/v1alpha2` pipeline. The manifest's `schemaVersion`
 selects the schemas and is carried by every diagnostic and the AST. One difference
@@ -348,6 +349,31 @@ Since loj-spec 3539c27 the following rules are also checked:
 - CHG-02: collation records are dependent files of a version, and glyph notes
   must keep their positions relative to the text around a change (warning).
 
+Since loj-spec 50909a6 the following rules are also checked:
+
+- VAL-04: when a YAML file or `law.yaml` breaks the byte rules (CORE-03), its
+  `schemaVersion` is read from its one line that starts with `schemaVersion:`,
+  without YAML (`common::schema_version_line`). Only a known version of the file's
+  kind makes the byte violation a finding of that version; otherwise the file is
+  unprocessable (`incomplete`). An unknown version is reported under the newest
+  version of its kind (`loj/v1alpha4`, `loj-history/v1alpha2`, `loj-glyphs/v1alpha3`,
+  `loj-registry/v1alpha3`, `loj-rebuild/v1alpha2`).
+- MAN-03 (loj/v1alpha4): a main provision or supplement in the paragraph form split
+  over two or more files is MAN-03 instead of PARA-03/HEAD-03; mixing the forms stays
+  PARA-03/HEAD-03.
+- RID-01 (loj-registry/v1alpha3): a Record file name must equal its `id`; a file
+  stem that differs from the id other than by case claims its own name, so another
+  Record whose id is that name in any case is reported.
+- COLL-01/SRCM-01: a node whose collation record cannot be processed (an unreadable
+  `collation.yaml` or an unknown version) has the reason `unprocessableCollation`.
+- CHG-03 (common/v1alpha3): a `base` that is not in the bundle, equals `head` or is
+  not an ancestor of `head` fails the check without checking any commit; a bad
+  boundary keeps its common/v1alpha1 diagnostic. A `head` missing from the bundle
+  is undetermined.
+- CHG-04: a package whose `schemaVersion` is unknown before or after a change makes
+  the change check unprocessable (BASIC-01 of loj/v1alpha4, `/unprocessable`)
+  instead of a CHG-04 note.
+
 REF-08 rejects CommonMark links with a case-insensitive `lojxref:` prefix at
 L1, including references and autolinks. They are never counted as L2 marks.
 
@@ -364,7 +390,7 @@ Exceeding either limit makes L1 and L2 incomplete (VAL-04).
 Packages default to L0 and L1. Selecting L2 on `loj/v1alpha2` is incomplete.
 
 Each Record is checked under the registry version it declares, and its diagnostics
-carry that version. `loj-registry/v1alpha2` adds the required `names` list (REG-06):
+carry that version; `loj-registry/v1alpha3` Records use the common/v1alpha3 types. `loj-registry/v1alpha2` adds the required `names` list (REG-06):
 name ids are unique in the Record, no two names share `kind` and `value` (compared as
 code points, never normalized), every name has evidence, and `retracted` is refused.
 Schema errors in a name are REG-06 unless a common type (TYPE-03..05) owns them, and a
@@ -386,13 +412,17 @@ version, regenerate it from that version's Unihan archive and update the recorde
 
 ### Version combinations (CORE-05)
 
-`common/combination.rs` supports rows 1–13 of the table in `spec/README.md`. A check
+`common/combination.rs` supports rows 1–7, 11 and 13 of the table in `spec/README.md`
+(rows 8–10 and 12 are retired; rows 11 and 13 use `loj-registry/v1alpha3`). A check
 is run only when the versions of the files it reads fit one row; otherwise it is
 unprocessable (VAL-04): `incomplete`, with one `CORE-05` diagnostic of class
 `undetermined` (rule of `common/v1alpha1`), and no other finding of that check. A
-kind with no file fits any row. `loj-rebuild/v1alpha1` fits only rows 1, 2, 4 and 7
-(`loj/v1alpha2`), `loj-rebuild/v1alpha2` only rows 8–10 (`loj/v1alpha3`) and 12
-(`loj/v1alpha4`); rows 3, 5, 6, 11 and 13 have none. For a `loj-rebuild/v1alpha2`
+kind with no file fits any row. The rebuild report has its own table:
+`loj-rebuild/v1alpha1` fits rows 1, 2, 4 and 7, `loj-rebuild/v1alpha2` every other
+row. A row's rules follow its common version, and a checker may leave rows of a newer
+common version unprocessed: `checks::with_newest_common` limits the rows to a common
+version (the `loj-history/v1alpha1` suite runs as a common/v1alpha1 checker because its
+cases expect that version for inputs that also fit row 13). For a `loj-rebuild/v1alpha2`
 report, the rebuild check states the reason with an error-class `REBR-01`
 diagnostic of that version (coded `/unprocessable`, so still `incomplete`)
 instead of `CORE-05`, as its REBR-01 requires. Files that cannot be read or declare an unknown version
@@ -412,7 +442,7 @@ are left out; their own checks report them as unprocessable.
   combined, so `loj-registry/v1alpha2` with `loj/v1alpha3` packages fits row 6 only
   when the glyph notes are absent or `loj-glyphs/v1alpha2`.
 - When the inputs of L4 fit no row together but every Record that fits some row
-  fits one of rows 11–13, each Record takes its own row (the newest common
+  fits row 11 or 13, each Record takes its own row (the newest common
   version, then the smallest row). A Record that fits none is left out, every
   category is incomplete and the Record gets one unprocessable `CORE-05` error of
   common/v1alpha3.
@@ -424,7 +454,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 904 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 942 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are

@@ -23,24 +23,26 @@ L3の区分は `historyStructure`・`evidence`、L4は `relationResolution`・`r
 
 版パッケージは`loj/v1alpha2`・`loj/v1alpha3`と草案の`loj/v1alpha4`を読みます。`loj/v1alpha3`は、号の表示番号に
 「第一」のような順位表示（「第」と漢数字一成分）を認めます（DISP-01）。本文と別表で`role=header`を持つ行を扱い、別表の表と行をL2で参照できます。リンク先の`lojxref:`は予約され、L1の違反になります（REF-08）。
-登録台帳のRecordは`loj-registry/v1alpha1`と`loj-registry/v1alpha2`を読み、Recordごとに宣言した版で検査します。
+登録台帳のRecordは`loj-registry/v1alpha1`・`loj-registry/v1alpha2`と草案の`loj-registry/v1alpha3`を読み、Recordごとに宣言した版で検査します。
+`loj-registry/v1alpha3`では、Recordのファイル名が`id`と一致することをRID-01で検査します。
 `loj-registry/v1alpha2`では、名称（`names`）をREG-06で検査し、名称を参照の解決に使いません。
 字体注記は`loj-glyphs/v1alpha1`・`loj-glyphs/v1alpha2`と草案の`loj-glyphs/v1alpha3`を読み、ファイルごとに宣言した版で検査します。
 `loj-glyphs/v1alpha2`では、Unicode 15.1のUnihanでIRG出典がK0だけの互換漢字を`selected`とした注記を、
 L3根拠のGLYPH-06の違反にします。
 
-一緒に読むファイルの版は、仕様の対応表（CORE-05、組1〜7、草案の組8〜13）の組に当たらなければなりません。
+一緒に読むファイルの版は、仕様の対応表（CORE-05、組1〜7、草案の組11・13）の組に当たらなければなりません。
 当たらないときは、その検査を不合格にせず未完了（終了コード3）にし、CORE-05の診断を一つ出します。
 法令リポジトリのL3と再構築報告の検査は、履歴・版パッケージ・字体注記・再構築報告の版で判断します。
 たとえば、再構築報告`loj-rebuild/v1alpha1`を持つリポジトリで`loj/v1alpha3`の版パッケージを読むと未完了になります。
-再構築報告は`loj-rebuild/v1alpha1`と草案の`loj-rebuild/v1alpha2`を読みます。`loj-rebuild/v1alpha2`は、版パッケージが`loj/v1alpha3`（組8〜10）か`loj/v1alpha4`（組12）のときに検査します（REB-01）。
+再構築報告は`loj-rebuild/v1alpha1`と草案の`loj-rebuild/v1alpha2`を読みます。再構築報告の版は別の表で組に対応し、`loj-rebuild/v1alpha1`は組1・2・4・7、`loj-rebuild/v1alpha2`はそれ以外の組で検査します（REB-01）。
 組に当たらないときは、CORE-05の代わりに`loj-rebuild/v1alpha2`のREBR-01の診断で理由を示し、未完了にします。
 L0・L1は版パッケージごとの検査なので、組み合わせによらず実行します。
+YAMLやMarkdownがバイトの規則に反するファイルは、`schemaVersion:`で始まる行から版を読みます。知っている版ならその版の違反とし、読めないか知らない版なら未完了にします。
 登録台帳の検査はRecordの版がそろっていること、L4は登録台帳とリポジトリを合わせた版で判断します。
 
 ## 変更検査
 
-変更検査は、`--base`の後から`--head`までの各commitを、その親と比べて検査します。`--base`を省くと、`--head`から辿れるすべてのcommitを、最初のcommit（親のないcommit）から検査します。最初のcommitは変更前の版がないものとして検査します。法令（`--repository-kind law`、既定）では `revisionAdd`、登録台帳（`--repository-kind registry`）では `metadata` を宣言します。READMEだけを置く初回にも同じ規則を適用します。親のないcommitが二つ以上ある履歴では、それらを合わせるmergeのcommitがCHG-03の違反になります。検査するcommitが10,000を超えるときは、どのcommitも検査せずに未完了（終了コード3）とします。検査が1時間を超えたときも、次のcommitに進まずに未完了とします。ただし、それまでに違反を見つけていれば、結果は違反（終了コード1）です。
+変更検査は、`--base`の後から`--head`までの各commitを、その親と比べて検査します。`--base`を省くと、`--head`から辿れるすべてのcommitを、最初のcommit（親のないcommit）から検査します。最初のcommitは変更前の版がないものとして検査します。法令（`--repository-kind law`、既定）では `revisionAdd`、登録台帳（`--repository-kind registry`）では `metadata` を宣言します。READMEだけを置く初回にも同じ規則を適用します。親のないcommitが二つ以上ある履歴では、それらを合わせるmergeのcommitがCHG-03の違反になります。`--base`がbundleにない、`--head`そのもの、または`--head`から辿れないときは、どのcommitも検査せずにCHG-03の違反（終了コード1）とします。`--head`がbundleにないときは未完了です。検査するcommitが10,000を超えるときは、どのcommitも検査せずに未完了（終了コード3）とします。検査が1時間を超えたときも、次のcommitに進まずに未完了とします。ただし、それまでに違反を見つけていれば、結果は違反（終了コード1）です。
 旧リポジトリのcommitの上に始めた法令リポジトリでは、`--legacy-boundary`に旧履歴の境界（正本ブランチの最初のcommitの親）を与えます。境界とその祖先は旧履歴のcommitとして検査せず、境界を親とするcommitを最初のcommitとして、境界の木と比べずに検査します。`--base`が旧履歴のcommitのときも、最初のcommitから検査します。mergeの別の親から入る枝は、境界から辿れなければ検査します。境界はファイルやcommitメッセージから推定しません。省くと従来どおりです。境界がbundleにない、`--head`そのもの、`--head`から辿れない、または登録台帳の検査に与えたときは、どのcommitも検査せずにCHG-03の違反（終了コード1）とします。
 `LoJ-Change: migration`のcommitは、草案の`common/v1alpha3`で検査し、診断もこの版で出します。すべての版パッケージを`loj/v1alpha2`または`loj/v1alpha3`から`loj/v1alpha4`へ一度に移し、`loj/v1alpha4`のASTの対応表（`schemaVersion`だけを置き換える）で変換した旧ASTが新ASTと一致することを確かめます。`loj/v1alpha2`から移す版は、`lojref:`・`lojxref:`で始まるリンク（大文字・小文字を区別しない）を持ってはなりません。
 変えてよいのは版パッケージのファイルと、再構築報告の`schemaVersion`（`loj-rebuild/v1alpha1`から`v1alpha2`）だけです。字体注記は値を、履歴マニフェストはファイルを保ちます。移した後のファイルの版は対応表の組に当たらなければなりません。移す前か後の版のASTを作れないときは、その版をCHG-04の判定不能（終了コード3）とします。
