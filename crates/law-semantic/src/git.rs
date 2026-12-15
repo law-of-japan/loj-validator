@@ -1112,6 +1112,15 @@ pub(crate) mod tests {
             self.bundle_head(&commit)
         }
         /// Point `main` at `commit`, and bundle `main`.
+        /// Bundle `main` at `head` and `other` at `other`.
+        pub(crate) fn bundle_two(&self, head: &str, other: &str) -> PathBuf {
+            self.run(&["update-ref", "refs/heads/main", head], None);
+            self.run(&["update-ref", "refs/heads/other", other], None);
+            let path = self.0.join("two.bundle");
+            let bundle = path.to_string_lossy();
+            self.run(&["bundle", "create", &bundle, "main", "other"], None);
+            path
+        }
         pub(crate) fn bundle_head(&self, commit: &str) -> PathBuf {
             self.run(&["update-ref", "refs/heads/main", commit], None);
             let path = self.0.join("t.bundle");

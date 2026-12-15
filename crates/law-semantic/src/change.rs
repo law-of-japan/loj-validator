@@ -66,7 +66,8 @@ fn check(bundle: &Path, base: Option<&str>, head: &str) -> Report {
 /// before it. It is an input of the caller and never inferred from the files
 /// or the commit messages. A boundary that is not in the bundle, is `head`
 /// itself, is not reachable from `head`, or is given for a registry
-/// repository fails CHG-03 without any commit being checked.
+/// repository fails CHG-03 without any commit being checked, as does a `base`
+/// that is not in the bundle, is `head` itself or is not reachable from it.
 pub fn check_repository(
     bundle: &Path,
     base: Option<&str>,
@@ -113,6 +114,27 @@ struct Range<'a> {
     legacy_boundary: Option<&'a str>,
 }
 
+/// Why a given `base` does not meet the conditions of CHG-03 (a commit in the
+/// bundle, reachable from `head`, and not `head` itself), or `None` when it
+/// does. `base` is the resolved commit (`None` when it is not in the bundle).
+fn base_problem(b: &Bundle, base: Option<&str>, head: &str) -> Result<Option<String>, GitError> {
+    let Some(base) = base else {
+        return Ok(Some("base is not a commit in the bundle".into()));
+    };
+    Ok(if base == head {
+        Some(format!("base {base} is head itself"))
+    } else if !b.is_ancestor(base, head)? {
+        Some(format!("base {base} is not reachable from head"))
+    } else {
+        None
+    })
+}
+
+/// The common version of the CHG-03 findings on an unsuitable `base`, a
+/// rule of common/v1alpha3 (an unsuitable legacy boundary was already one of
+/// common/v1alpha1, and keeps that version).
+const BASE_COMMON: &str = "common/v1alpha3";
+
 /// Why a given legacy boundary does not meet the conditions of CHG-03, or
 /// `None` when it does. `boundary` is the resolved commit (`None` when it is
 /// not in the bundle) and `head` the resolved head commit.
@@ -157,14 +179,17 @@ fn check_bundle(
     limits: &Limits,
 ) -> Report {
     let start = Instant::now();
-    let base = range.base.map(|base| b.commit(base)).transpose();
-    let (base, head) = match (base, b.commit(range.head)) {
-        (Ok(base @ (None | Some(Some(_)))), Ok(Some(head))) => (base.flatten(), head),
-        (Err(e), _) | (_, Err(e)) => return undetermined(f, report.target, e.to_string()),
-        _ => {
-            let why = "base or head commit is not in the bundle".into();
+    let base = match range.base.map(|base| b.commit(base)).transpose() {
+        Ok(base) => base,
+        Err(e) => return undetermined(f, report.target, e.to_string()),
+    };
+    let head = match b.commit(range.head) {
+        Ok(Some(head)) => head,
+        Ok(None) => {
+            let why = "head commit is not in the bundle".into();
             return undetermined(f, report.target, why);
         }
+        Err(e) => return undetermined(f, report.target, e.to_string()),
     };
     report.target.insert("commit".into(), json!(head));
     f.applicable.insert(CH);
@@ -172,19 +197,33 @@ fn check_bundle(
         Ok(boundary) => boundary,
         Err(e) => return undetermined(f, report.target, e.to_string()),
     };
-    if let Some(boundary) = &boundary {
-        match boundary_problem(b, boundary.as_deref(), &head, repository) {
-            // Which commits are legacy commits is unknown, so none is checked.
-            Ok(Some(problem)) => {
-                f.error(CH, "CHG-03", COMMON, problem, "legacy boundary", "");
-                let mut r = f.into_report(&[CH]);
-                r.target = report.target;
-                return r;
-            }
+    // CHG-03: with a boundary or a `base` that does not meet its conditions,
+    // the range of commits (and which are legacy commits) is unknown, so no
+    // commit is checked and the check fails. Every such input is reported.
+    let mut range_problems = Vec::new();
+    if let Some(base) = &base {
+        match base_problem(b, base.as_deref(), &head) {
+            Ok(Some(problem)) => range_problems.push((problem, BASE_COMMON, "base")),
             Ok(None) => {}
             Err(e) => return undetermined(f, report.target, e.to_string()),
         }
     }
+    if let Some(boundary) = &boundary {
+        match boundary_problem(b, boundary.as_deref(), &head, repository) {
+            Ok(Some(problem)) => range_problems.push((problem, COMMON, "legacy boundary")),
+            Ok(None) => {}
+            Err(e) => return undetermined(f, report.target, e.to_string()),
+        }
+    }
+    if !range_problems.is_empty() {
+        for (problem, common, at) in range_problems {
+            f.error(CH, "CHG-03", common, problem, at, "");
+        }
+        let mut r = f.into_report(&[CH]);
+        r.target = report.target;
+        return r;
+    }
+    let base = base.flatten();
     let boundary = boundary.flatten();
     // The legacy commits are those reached from the boundary, so excluding it
     // leaves the canonical commits. A `base` among the legacy commits excludes

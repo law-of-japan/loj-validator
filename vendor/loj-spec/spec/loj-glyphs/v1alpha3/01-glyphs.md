@@ -4,7 +4,7 @@
 
 [前版](../v1alpha2/01-glyphs.md)の注記は、`illegible`・`basis: otherSource`の注記を除き、`schemaVersion`を替えて他の項目の値を保てば、注記の意味を保つ。`illegible`・`basis: otherSource`の注記は、`evidence`の各項目に`role`を加えなければ本版に合わない（[GLYPH-05](#glyph-05-注記の内容)）。前版はどの項目が読めない箇所かを記録せず、`role: readable`の項目も公布された本文のSourceを指しうるので、`role`はSourceの`kind`から機械で決められない。資料と箇所を読んで決める。資料の実体の指定は任意である。
 
-本版を含む組は組13だけで、組13は履歴マニフェストv1alpha2を使う（[対応表](../../README.md#組み合わせて使える版)）。履歴マニフェストの版の変更は版パッケージの移行（`migration`）の範囲の外なので、前版の注記を本版に移すことも`migration`に含められない（[CHG-02](../../common/v1alpha3/07-changes.md#chg-02-種類ごとの検査)）。組11の法令リポジトリは、一つの`metadata`のcommitで、履歴マニフェストを`loj-history/v1alpha2`に、すべての字体注記を本版に移して組13に移る。二つを別のcommitに分けると、その間の記録版は対応表にない組に当たり、処理不能となる（[VAL-04](../../common/v1alpha3/03-validation.md)）。組11へは、組5・6から、版パッケージを`migration`で移す。登録台帳の版は、登録台帳のリポジトリで別に揃える。組3からは、先に`metadata`で字体注記をv1alpha2にして組5に移る。組11と組13は再構築報告を含まないので、再構築報告を持つ法令リポジトリ（組1・2・4・7〜10・12）は組13に移れない（[対応表](../../README.md#組み合わせて使える版)の注記）。
+本版を含む組は組13だけで、組13は履歴マニフェストv1alpha2を使う（[対応表](../../README.md#組み合わせて使える版)）。履歴マニフェストの版の変更は版パッケージの移行（`migration`）の範囲の外なので、前版の注記を本版に移すことも`migration`に含められない（[CHG-02](../../common/v1alpha3/07-changes.md#chg-02-種類ごとの検査)）。組11の法令リポジトリは、一つの`metadata`のcommitで、履歴マニフェストを`loj-history/v1alpha2`に、すべての字体注記を本版に移して組13に移る。二つを別のcommitに分けると、その間の記録版は対応表にない組に当たり、処理不能となる（[VAL-04](../../common/v1alpha3/03-validation.md)）。組11へは、組5・6から、版パッケージを`migration`で移す。登録台帳の版は、登録台帳のリポジトリで別に揃える。組3からは、先に`metadata`で字体注記をv1alpha2にして組5に移る。再構築報告を持つ法令リポジトリも、報告を除くファイルを同じ手順で移せば組13に移れる。報告の版は、組11と組13のどちらでも`loj-rebuild/v1alpha2`である（[再構築報告の版](../../README.md#再構築報告の版)）。
 
 GLYPH-10には、`text.glyphCheck: verified`の版が`kind: promulgation`のSourceを指す条件を加えた。この条件は履歴マニフェストの記録を検査するので、前版の組で合格した記録が、本版の組では不合格になることがある。
 
@@ -14,7 +14,7 @@ GLYPH-10には、`text.glyphCheck: verified`の版が`kind: promulgation`のSour
 
 - 字体注記は、版ごとに一つのファイル（`glyphs.yaml`）とし、版パッケージのディレクトリに置く。履歴マニフェストのRevisionの`text.glyphNotes`から参照する。本ディレクトリの検査にかけるファイルは、Revisionの`glyphNotes`の値ではなく、自身のrevision_idのパスで決める（[HIST-08](../../loj-history/v1alpha2/01-history.md)）。
 - 字体注記のファイルは、版パッケージの`law.yaml`の`documents`に列挙しない。版パッケージの法令の入力には含まれない（MAN-02）。
-- `schemaVersion`は厳密に`loj-glyphs/v1alpha3`でなければならない（MUST）。ほかの値（知らない版を含む）のファイルは、処理不能として未完了とし、不合格にしない（[VAL-04](../../common/v1alpha3/03-validation.md)）。YAMLのデータモデルは[CORE-03](../../common/v1alpha3/01-overview.md)に従う。ファイルは、その`schemaVersion`のschemaに合わなければならない（MUST）。schemaは閉じており、未知のフィールドを拒否する。schemaに合わない箇所の診断の規則は、[VAL-07](../../common/v1alpha3/03-validation.md)による。
+- `schemaVersion`の値は`loj-glyphs/v1alpha3`とする。値の厳密な一致、schemaへの適合、YAMLのデータモデルは[CORE-02・CORE-03](../../common/v1alpha3/01-overview.md)、ほかの値（知らない版を含む）の処理不能は[VAL-04](../../common/v1alpha3/03-validation.md)、schemaに合わない箇所の診断の規則は[VAL-07](../../common/v1alpha3/03-validation.md)による。schemaは閉じており、未知のフィールドを拒否する。本要件は、これらの違反と処理不能の理由を報告する規則である。
 - `revision`は、その版のrevision_idでなければならない（MUST）。
 - 注記の`evidence`は、同じ記録版の履歴マニフェストのSourceを指す（[TYPE-03](../../common/v1alpha3/05-types.md)）。
 
@@ -36,11 +36,12 @@ GLYPH-10には、`text.glyphCheck: verified`の版が`kind: promulgation`のSour
 - 本文の中の〓（U+3013）には、すべて注記がなければならない（MUST）。
 - 読めない原因（印刷のかすれか、手元の複製の汚れ・破れ・撮影の不良か）で種類を分けない。一つの複製から原因を決められないことが多いためである。原因が分かる場合は、`verification.reason`に書いてよい。
 - 字の一部だけが見える場合も、どの字かを決められなければ`illegible`、どの字かは分かり、字体だけを決められなければ`ambiguous`とする。
-- 公布された本文の別の複製で読めた字は、公布された本文の字を読めたものとして扱い、読めない字としては注記しない（GLYPH-07）。
+- 公布された本文の別の複製で読めた字の扱いは、[GLYPH-07](#glyph-07-字体の根拠とする資料)による。
 
 ## GLYPH-03 本文に置く字
 
-- 判読困難・符号化不能の字には、〓（U+3013）を置かなければならない（MUST）。ただし、判読困難の字のうち、ほかの原典資料で読めた字は、GLYPH-06の6による。私用領域の文字、U+FFFD、画像を本文に置いてはならない（MUST NOT）。
+- 判読困難・符号化不能の字と、原典に印刷された〓の本文の字は、〓（U+3013）である。これらの字の注記の`recorded`を〓とする規則は[GLYPH-05](#glyph-05-注記の内容)にあり、`recorded`は本文と一致する（[GLYPH-04](#glyph-04-注記の位置)）。判読困難の字のうち、ほかの原典資料で読めた字は、GLYPH-06の6による。
+- 私用領域の文字、U+FFFD、画像を本文に置いてはならない（MUST NOT）。
 - 〓は本文の文字として数え、ノードの本文・ID・ASTの形は通常どおりとする。
 - 曖昧な字の本文の字は、GLYPH-06による。候補と判断の理由を注記に記録することで、選択が推測であることを明示する（[CHAR-04](../../common/v1alpha3/02-characters.md)）。
 
@@ -76,16 +77,16 @@ GLYPH-10には、`text.glyphCheck: verified`の版が`kind: promulgation`のSour
 | `id` | 必須 | ファイルの中で一意な識別子 |
 | `kind` | 必須 | GLYPH-02の種類 |
 | `candidates` | `ambiguous`・`variance`で必須 | 候補のコードポイント列の一覧（2件以上）。`recorded`が〓でなければ`recorded`を含む。`variance`では、本文に置いた字（公布された本文の字）と、置かなかった字（ほかの原典資料の字）とする |
-| `basis` | `ambiguous`で必須。`illegible`で任意 | 本文の字の決め方（GLYPH-06）。`unifiedDefault`／`otherSource`／`sameSource`／`provisional`／`undetermined`。`illegible`では`otherSource`／`undetermined`だけとし、省略は`undetermined`と同じ |
+| `basis` | `ambiguous`で必須。`illegible`で任意 | 本文の字の決め方（GLYPH-06）。`unifiedDefault`／`otherSource`／`sameSource`／`provisional`／`undetermined`。`illegible`で使える値は下の箇条による。省略は`undetermined`と同じ |
 | `description` | `unencodable`・`sourceEdit`で必須 | 字の説明（構成要素の記述、IDS等）。`sourceEdit`では訂正前の字句と訂正の方法 |
 | `ivd` | 異体字セレクタを含む`recorded`で必須 | 使ったIVDのコレクションと登録の並び。`collection`（例: `Moji_Joho`）と`sequence`（`recorded`の字と異体字セレクタのコードポイントの列。例: `845B E0100`） |
 | `evidence` | 必須 | 原典資料と箇所。画像の資料では頁・コマと位置。`variance`では、両方の字の資料を含む。`illegible`の`basis: otherSource`では、読めない箇所と、読めた資料の箇所を含み、各項目の`role`でどちらの箇所かを示す（`illegible`／`readable`） |
 | `verification` | 必須 | 確認状態 |
 
 - 各出典には[TYPE-03](../../common/v1alpha3/05-types.md)の`artifacts`で、同じ記録版の履歴マニフェストの当該Sourceにある実体のdigestを列挙できる。書式と参照先は取得せずにL3の根拠で確かめる。
-- 別資料で補った字の[原典照合](../../common/v1alpha3/03-validation.md#srcm-01-l3の原典照合)では、読めない箇所と読めた箇所の両方の実体を使う。一つでも出典に指定がなければ`unfixed`となる。注記の形式は指定の省略だけでは違反にならない。
+- 別資料で補った字の[原典照合](../../common/v1alpha3/03-validation.md#srcm-01-l3の原典照合)では、読めない箇所と読めた箇所の両方の実体を使う。実体の指定がない出典の扱いはSRCM-01による。注記の形式は指定の省略だけでは違反にならない。
 
-- `unencodable`・`literal`の`recorded`は〓でなければならない（MUST）。`illegible`の`recorded`も、`basis: otherSource`の場合を除き〓でなければならない（MUST）。`basis: undetermined`の`recorded`も〓とする。
+- `unencodable`・`literal`の`recorded`は〓でなければならない（MUST）。`illegible`の`recorded`も、`basis: otherSource`の場合を除き（`basis`を省略した場合を含む）〓でなければならない（MUST）。本文に置く字の要約は、GLYPH-03にある。
 - `illegible`の`basis`は、`otherSource`または`undetermined`でなければならない（MUST）。
 - `illegible`・`basis: otherSource`の注記は、次を満たさなければならない（MUST）。
   - `recorded`は〓を含まない。続いて読めない字は、一つの注記にまとめてよい。
@@ -101,7 +102,7 @@ GLYPH-10には、`text.glyphCheck: verified`の版が`kind: promulgation`のSour
    - K0単独出典とは、互換漢字自身について、[VAL-08](../../common/v1alpha3/03-validation.md)が固定するUnicode 15.1の[Unihanデータ](https://www.unicode.org/Public/15.1.0/ucd/Unihan.zip)で、IRG出典（`kIRG_*Source`）の値がすべて `kIRG_KSource` の `K0-` で始まる値であり、少なくとも一つあることをいう。K0はKS X 1001の出典である。IRG出典を一つも持たない字もこの条件に当たらない。
    - 統合漢字とK0単独出典の互換漢字（例: 連に対応するU+F99A、廉に対応するU+F9A2）の選択では、書体上の形が似ていても統合漢字を置く。`ambiguous`・`basis: unifiedDefault` として両候補を挙げ、`verification.reason` にK0単独出典であることを記録する。L3（根拠）では、K0単独出典の互換漢字をこの選択で `selected` とした注記を本要件の違反とする。K0とJ3の双方に出典を持つU+F970やU+F9D0にはこの例外を適用しない。
 3. 統合漢字と互換漢字のどちらに当たるか決められない場合は、統合漢字を本文に置き、`ambiguous`、`basis: unifiedDefault`として注記する。互換漢字を推測で選んではならない（MUST NOT）。
-   - 3a. 別々に符号化された字（例: 号 U+53F7／號 U+865F）のどちらに当たるか決められない場合は、入手できるほかの原典資料（御署名原本、法令全書等）で確かめることを推奨する（SHOULD）。確かめた字を本文に置き、`ambiguous`、`basis: otherSource`として、確かめた資料を`evidence`に記録する。公布された本文の字体を直接確かめたとは扱わない。公布された本文のより良い画像・別の複製で決められた字は、ほかの原典資料ではなく公布された本文の字として扱う（GLYPH-07）。
+   - 3a. 別々に符号化された字（例: 号 U+53F7／號 U+865F）のどちらに当たるか決められない場合は、入手できるほかの原典資料（御署名原本、法令全書等）で確かめることを推奨する（SHOULD）。確かめた字を本文に置き、`ambiguous`、`basis: otherSource`として、確かめた資料を`evidence`に記録する。公布された本文の字体を直接確かめたとは扱わない。公布された本文のより良い画像・別の複製で決められた字の扱いは、[GLYPH-07](#glyph-07-字体の根拠とする資料)による。
    - 3b. それでも決められない場合は、同じ原典資料の中で同じ字がはっきり印刷されている箇所の字体を本文に置いてよい（MAY）。`ambiguous`、`basis: sameSource`とし、根拠の箇所を`evidence`に記録する。この選択は推定であり、原典の字体を確かめたとは扱わない。
    - 3c. 3bの箇所もない場合は、本文の下書きに使った機械可読の資料（e-Gov等）がその箇所に置いている字を、仮に本文に置く。`ambiguous`、`basis: provisional`とし、候補と下書きの資料の箇所を記録する。字体の既定を、新字体・旧字体や時期で決めてはならない（MUST NOT）。
    - 下書きの資料がその箇所の字を持たない場合（資料の間で文言が違う等）は、〓を置き、`basis: undetermined`とする。
@@ -112,7 +113,7 @@ GLYPH-10には、`text.glyphCheck: verified`の版が`kind: promulgation`のSour
    - 字の一部が見えている場合は、見えている部分がほかの原典資料の字と合うことを確かめる。
    - 見えている部分がほかの原典資料の字と合わない場合と、ほかの原典資料の間で字が違う場合は、〓を置き、`illegible`（`basis: undetermined`または省略）として注記する。資料の間の食い違いは、これとは別に、文言の違いとしてGLYPH-07により`text.variances`に記録する。
    - 同じ原典資料のほかの箇所（3b）と下書きの資料（3c）の字は、読めない字の本文に置かない（`illegible`の`basis`の値はGLYPH-05による）。字体ではなく文言を推定することになるためである。ほかの原典資料がない場合、またはその箇所も読めない場合は、〓を置く。
-   - 後に公布された本文の別の複製で読めた場合は、その字を公布された本文の字とし（GLYPH-07）、注記を除く。
+   - 後に公布された本文の別の複製で読めた場合は、[GLYPH-07](#glyph-07-字体の根拠とする資料)による。
 
 ## GLYPH-07 字体の根拠とする資料
 
@@ -126,7 +127,7 @@ GLYPH-10には、`text.glyphCheck: verified`の版が`kind: promulgation`のSour
 
 ## GLYPH-08 踊り字
 
-- 踊り字は、原典に印刷された記号のまま転記しなければならない（MUST）。展開と、繰り返しの字を踊り字にする変換はしない（[CHAR-02](../../common/v1alpha3/02-characters.md)）。
+- 踊り字は、原典に印刷された記号のまま転記しなければならない（MUST）。展開と、繰り返しの字を踊り字にする変換の禁止は、[CHAR-02](../../common/v1alpha3/02-characters.md#char-02-字体の自動変換の禁止)による。
 - 使う文字は次のとおりとする。
 
   | 踊り字 | 文字 |
@@ -165,4 +166,4 @@ GLYPH-10には、`text.glyphCheck: verified`の版が`kind: promulgation`のSour
 - これにより、正規化による変化を、`recorded`と本文の比較（GLYPH-04）で常に検出できるようにする。
 - K0単独出典も注記対象の範囲に含む。GLYPH-06の選択の例外は、この範囲を狭めない。
 - 本要件はL3（根拠）の規則である。版パッケージのL0・L1では、これらの字の存在を違反にしない（BASIC-02、[v1alpha4](../../v1alpha4/01-overview.md)）。
-- 版パッケージのL1が不合格の場合は、その版の字体注記を判定せず、判定不能として報告する。不合格にしない。判定不能により、L3（根拠）は未完了になる（[VAL-04](../../common/v1alpha3/03-validation.md)）。注記はL1で導くノードIDと本文の位置で字を指すためである（[VAL-02](../../common/v1alpha3/03-validation.md)）。
+- 字体注記の判定は、版の意味AST（L1で導くノードIDと本文の位置）を使う。注記はそれらで字を指すためである。版パッケージのL1が不合格の場合の扱いは、[VAL-02](../../common/v1alpha3/03-validation.md#val-02-独立した判定)による（判定不能。L3（根拠）は未完了になる）。

@@ -3,7 +3,7 @@
   "cases": [
     {
       "id": "rebuild-001",
-      "title": "組8での祝日法の再構築",
+      "title": "組3の版での祝日法の再構築",
       "requirements": [
         "REB-01",
         "REBR-01",
@@ -29,6 +29,31 @@
               "file": "rebuild.yaml",
               "old": "loj-rebuild/v1alpha1",
               "new": "loj-rebuild/v1alpha2"
+            },
+            {
+              "file": "rebuild.yaml",
+              "old": "    glyphPreservation: preserved\n",
+              "new": ""
+            },
+            {
+              "file": "rebuild.yaml",
+              "old": "    glyphPreservation: preserved\n",
+              "new": ""
+            },
+            {
+              "file": "rebuild.yaml",
+              "old": "    glyphPreservation: preserved\n",
+              "new": ""
+            },
+            {
+              "file": "rebuild.yaml",
+              "old": "    glyphPreservation: normalized\n",
+              "new": ""
+            },
+            {
+              "file": "rebuild.yaml",
+              "old": "    glyphPreservation: preserved\n",
+              "new": ""
             },
             {
               "file": "versions/98mj5vgx/law.yaml",
@@ -248,6 +273,55 @@
               "file": "versions/zwgmz1rt/law.yaml",
               "old": "loj/v1alpha3",
               "new": "loj/v1alpha2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rebuild-009",
+      "title": "組13の版に付けた再構築報告",
+      "requirements": [
+        "REB-01",
+        "REBR-01"
+      ],
+      "check": "rebuild",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-rebuild/v1alpha2/valid/rebuild-009/repo"
+      },
+      "expected": "conformance/loj-rebuild/v1alpha2/expected/rebuild-009.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-rebuild/v1alpha2/valid/rebuild-009/repo",
+          "from": "conformance/loj-rebuild/v1alpha2/valid/rebuild-001/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "loj-history/v1alpha1",
+              "new": "loj-history/v1alpha2"
+            },
+            {
+              "file": "versions/98mj5vgx/law.yaml",
+              "old": "loj/v1alpha3",
+              "new": "loj/v1alpha4"
+            },
+            {
+              "file": "versions/zwgmz1rt/law.yaml",
+              "old": "loj/v1alpha3",
+              "new": "loj/v1alpha4"
+            },
+            {
+              "file": "versions/98mj5vgx/glyphs.yaml",
+              "old": "loj-glyphs/v1alpha1",
+              "new": "loj-glyphs/v1alpha3"
+            },
+            {
+              "file": "versions/zwgmz1rt/glyphs.yaml",
+              "old": "loj-glyphs/v1alpha1",
+              "new": "loj-glyphs/v1alpha3"
             }
           ]
         }

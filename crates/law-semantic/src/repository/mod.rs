@@ -147,9 +147,15 @@ pub(crate) fn load_history(repo: &Path, f: &mut Findings) -> Option<Value> {
             // VAL-04: unknown versions are unprocessable (incomplete), not read as this one.
             f.push(
                 HS,
-                crate::common::Diagnostic::error("HIST-01", HISTORY, "unsupported schemaVersion")
-                    .with_code("loj-history/v1alpha1/unsupported-version")
-                    .at_pointer("history.yaml", "/schemaVersion"),
+                // VAL-04: the newest history version of the combinations of
+                // common/v1alpha3, as the file's own version cannot be read.
+                crate::common::Diagnostic::error(
+                    "HIST-01",
+                    HISTORY_V2,
+                    "unsupported schemaVersion",
+                )
+                .with_code("loj-history/v1alpha2/unsupported-version")
+                .at_pointer("history.yaml", "/schemaVersion"),
             );
             f.incomplete.insert(HS);
             f.incomplete.insert(EVIDENCE);
@@ -313,16 +319,25 @@ pub(crate) fn check_with_fetch(
     if wants(Check::REBUILD) && !unprocessable {
         crate::rebuild::check(repo, h.as_ref(), &asts, &mut f);
     }
-    if h.as_ref()
-        .is_some_and(|doc| doc["schemaVersion"] == HISTORY_V2)
-    {
+    let history_v2 = h
+        .as_ref()
+        .is_some_and(|doc| doc["schemaVersion"] == HISTORY_V2);
+    // CORE-05 (common/v1alpha3): the common rules of a Record whose
+    // combination has common/v1alpha3 (11 and 13) are judged and reported
+    // under that version, whichever common version its kinds' texts cite.
+    let common_v3 = history_v2
+        || (!unprocessable
+            && h.as_ref().is_some_and(|h| {
+                versions(repo, h).is_ok_and(|v| v.record_common() == Some(collation::COMMON))
+            }));
+    if common_v3 {
         // History v2 retains the earlier rules but refers to common/v1alpha3.
         for (c, d) in &mut f.items {
             if !matches!(*c, HS | EVIDENCE) {
                 continue;
             }
             let version = match d.schema_version.as_str() {
-                HISTORY => HISTORY_V2,
+                HISTORY if history_v2 => HISTORY_V2,
                 crate::common::COMMON => collation::COMMON,
                 _ => continue,
             };

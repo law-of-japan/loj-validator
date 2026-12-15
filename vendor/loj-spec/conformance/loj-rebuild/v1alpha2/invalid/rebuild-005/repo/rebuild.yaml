@@ -5,22 +5,17 @@ legacy:
   frozenAt: 09710a8ea128543b04627eb70e353b9675c27177
 sourceChecks:
   - source: src-goshomei-s41-86
-    glyphPreservation: preserved
     evidence: [{source: src-goshomei-s41-86, locator: 2画像}]
     note: 改正法の本文は新字体（「第二条」「国を愛する心」）。建国記念の日の日付欄は、印刷の「二月十一日」を消して手書きで「政令で定める日」と訂正している。官報（昭和41年6月25日）と官報正誤は未確認
   - source: src-goshomei
-    glyphPreservation: preserved
     evidence: [{source: src-goshomei, locator: 2・3画像}]
     note: 官報より高い解像度で、「豊」「号」（附則第二項）を確認できた。項番号の全角・半角は決められない
   - source: src-kanpo-19480928
-    glyphPreservation: preserved
     evidence: [{source: src-kanpo-19480928, locator: 2コマ 正誤}]
   - source: src-egov
-    glyphPreservation: normalized
     evidence: [{source: src-egov, locator: 第一条}]
     note: 新字体で収録。字体の仮置きにだけ使った
   - source: src-kanpo-19480720
-    glyphPreservation: preserved
     evidence: [{source: src-kanpo-19480720, locator: 1コマ}]
     note: 旧字体（國、條）を保持。画像の解像度では「祝」の偏、「豊／豐」「号／號」「労／勞」「産／產」等を決められない
 mappings:

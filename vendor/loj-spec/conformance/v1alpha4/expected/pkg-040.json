@@ -1,0 +1,15 @@
+{
+  "results": [
+    {
+      "check": "L0",
+      "result": "incomplete"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "BASIC-01",
+      "class": "error",
+      "schemaVersion": "loj/v1alpha4"
+    }
+  ]
+}

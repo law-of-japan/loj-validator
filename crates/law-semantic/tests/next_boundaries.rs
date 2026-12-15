@@ -861,10 +861,116 @@ fn registry_versions_are_checked_by_their_own_record() {
         errors,
         [("RID-01".to_owned(), "loj-registry/v1alpha2".to_owned())]
     );
-    // Other versions stay unprocessable.
-    let mut v3 = record_v2("a7k2m9qd3x", json!([]));
-    v3["schemaVersion"] = json!("loj-registry/v1alpha3");
-    assert_eq!(registry(&[v3]).0, Some(ResultValue::Incomplete));
+    // Other versions, and values not exactly equal to a version, stay
+    // unprocessable (CORE-02).
+    for version in [
+        "loj-registry/v1alpha4",
+        "LOJ-registry/v1alpha3",
+        "loj-registry/v1alpha3 ",
+    ] {
+        let mut other = record_v3("a7k2m9qd3x");
+        other["schemaVersion"] = json!(version);
+        assert_eq!(
+            registry(&[other]).0,
+            Some(ResultValue::Incomplete),
+            "{version}"
+        );
+    }
+}
+
+fn record_v3(id: &str) -> Value {
+    let mut r = record_v2(id, json!([]));
+    r["schemaVersion"] = json!("loj-registry/v1alpha3");
+    r
+}
+
+/// Registry check of Records written under the given file names (without
+/// `.yaml`): the result and the (rule, schemaVersion) of each error.
+fn registry_files(records: &[(&str, Value)]) -> (Option<ResultValue>, Vec<(String, String)>) {
+    let dir = Scratch::new();
+    for (name, r) in records {
+        dir.write(&format!("records/{name}.yaml"), r.to_string());
+    }
+    let report = run_with_space(
+        &Input::Registry(dir.0.clone()),
+        &[Check::REGISTRY],
+        Some("loj"),
+    );
+    let mut errors: Vec<_> = report
+        .diagnostics
+        .iter()
+        .filter(|d| d.class == Class::Error)
+        .map(|d| (d.rule.clone(), d.schema_version.clone()))
+        .collect();
+    errors.sort();
+    (report.result(Check::REGISTRY), errors)
+}
+
+/// loj-registry/v1alpha3 reads the common types of common/v1alpha3 (a Source
+/// may hold `artifacts`), and RID-01 compares both the file name and the
+/// `id` of a Record whose two differ with the IDs of the other Records.
+#[test]
+fn registry_v1alpha3_compares_file_names_and_ids() {
+    let v3 = |rule: &str| (rule.to_owned(), "loj-registry/v1alpha3".to_owned());
+    let mut a = record_v3("a7k2m9qd3x");
+    a["sources"][0]["artifacts"] =
+        json!([{"digest": format!("sha256:{}", "0".repeat(64)), "mediaType": "application/pdf"}]);
+    let b = record_v3("b7k2m9qd3x");
+    assert_eq!(
+        registry_files(&[("a7k2m9qd3x", a.clone()), ("b7k2m9qd3x", b.clone())]),
+        (Some(ResultValue::Pass), vec![])
+    );
+    // Artifacts are not a field of the common types of v1alpha2 Records.
+    let mut a2 = a.clone();
+    a2["schemaVersion"] = json!("loj-registry/v1alpha2");
+    assert_eq!(
+        registry_files(&[("a7k2m9qd3x", a2)]).0,
+        Some(ResultValue::Fail)
+    );
+    // A unique file name whose `id` is another Record's ID (ignoring case).
+    let mut c = record_v3("A7K2M9QD3X");
+    c["id"] = json!("A7K2M9QD3X");
+    assert_eq!(
+        registry_files(&[("a7k2m9qd3x", a.clone()), ("c7k2m9qd3x", c)]),
+        (Some(ResultValue::Fail), vec![v3("REG-01"), v3("RID-01")])
+    );
+    // A unique `id` whose file name is another Record's alias.
+    let mut aliased = b.clone();
+    aliased["aliases"] = json!([{"id":"d7k2m9qd3x","evidence":[{"source":"s","locator":"1"}],
+        "verification":{"state":"confirmed"}}]);
+    assert_eq!(
+        registry_files(&[
+            ("b7k2m9qd3x", aliased.clone()),
+            ("d7k2m9qd3x", record_v3("e7k2m9qd3x"))
+        ]),
+        (Some(ResultValue::Fail), vec![v3("REG-01"), v3("RID-01")])
+    );
+    // The same ID twice within one Record is no collision: a file name that
+    // differs from the `id` only in case, or an alias equal to the `id`.
+    assert_eq!(
+        registry_files(&[("A7K2M9QD3X", a.clone())]),
+        (Some(ResultValue::Fail), vec![v3("REG-01")])
+    );
+    let mut own = a.clone();
+    own["aliases"] = json!([{"id":"A7K2M9QD3X","evidence":[{"source":"s","locator":"1"}],
+        "verification":{"state":"confirmed"}}]);
+    assert_eq!(registry_files(&[("a7k2m9qd3x", own)]).1, vec![]);
+    // A collision with a retired Record is the reuse of its ID (RID-05). The
+    // file names differ in more than case, for case-insensitive file systems.
+    let mut merged = record_v3("f7k2m9qd3x");
+    merged["aliases"] = json!([{"id":"h7k2m9qd3x","evidence":[{"source":"s","locator":"1"}],
+        "verification":{"state":"confirmed"}}]);
+    merged["status"] = json!("merged");
+    merged["replacedBy"] = json!([{"record":{"id":"a7k2m9qd3x"},
+        "evidence":[{"source":"s","locator":"2"}],"verification":{"state":"confirmed"}}]);
+    assert_eq!(
+        registry_files(&[
+            ("a7k2m9qd3x", a),
+            ("f7k2m9qd3x", merged),
+            ("H7K2M9QD3X", record_v3("g7k2m9qd3x"))
+        ]),
+        (Some(ResultValue::Fail), vec![v3("REG-01"), v3("RID-05")])
+    );
 }
 
 fn l2_body(body: &str) -> String {

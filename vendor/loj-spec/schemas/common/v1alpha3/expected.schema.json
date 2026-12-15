@@ -530,6 +530,7 @@
               },
               "reason": {
                 "enum": [
+                  "unprocessableCollation",
                   "missingEntry",
                   "duplicateEntry",
                   "unavailable",

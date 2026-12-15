@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "check": "change",
+      "result": "fail"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "CHG-02",
+      "schemaVersion": "common/v1alpha3",
+      "class": "error"
+    },
+    {
+      "rule": "BASIC-01",
+      "schemaVersion": "loj/v1alpha4",
+      "class": "error"
+    }
+  ]
+}

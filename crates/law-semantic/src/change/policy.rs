@@ -1072,6 +1072,53 @@ impl Change<'_> {
         self.compare(before, after, f);
     }
 
+    /// CHG-04 / VAL-04: the package of revision `id` in `snapshot` has a
+    /// `law.yaml` of a version this checker does not process, so the
+    /// judgments that compare its AST are unprocessable. The reason is
+    /// reported once per commit and file under BASIC-01, with the newest
+    /// version-package version of the combinations of common/v1alpha3, as
+    /// the version of the file cannot be read. Whether the package is such a
+    /// package (a `law.yaml` that is no YAML mapping has no version to read).
+    pub(super) fn unprocessable_package(
+        &self,
+        snapshot: &Snapshot,
+        id: &str,
+        f: &mut Findings,
+    ) -> bool {
+        if !matches!(snapshot.asts.get(id), Some(Ast::Unprocessable(_)))
+            && !snapshot.packages.get(id).is_some_and(|path| {
+                snapshot.documents.get(path).is_some_and(|law| {
+                    law["schemaVersion"]
+                        .as_str()
+                        .and_then(crate::v1alpha2::Version::parse)
+                        .is_none()
+                })
+            })
+        {
+            return false;
+        }
+        let Some(path) = snapshot.packages.get(id) else {
+            return false;
+        };
+        let message = format!(
+            "{}: {path} has a schemaVersion this checker does not process",
+            self.commit
+        );
+        if f.items.iter().any(|(_, d)| d.message == message) {
+            return true;
+        }
+        f.unprocessable(
+            CH,
+            crate::common::Diagnostic::error(
+                "BASIC-01",
+                crate::v1alpha2::SCHEMA_VERSION_V4,
+                message,
+            )
+            .at_pointer(path, "/schemaVersion"),
+        );
+        true
+    }
+
     /// CHG-02 / CHG-03 / CHG-04: compare the states before and after the commit.
     pub(super) fn compare(&self, before: &Snapshot, after: &Snapshot, f: &mut Findings) {
         let (commit, kind) = (self.commit, self.kind);
@@ -1159,6 +1206,11 @@ impl Change<'_> {
                             "CHG-02",
                             format!("{commit}: {kind} removes revision {id}"),
                         );
+                    }
+                }
+                (Ast::Unprocessable(_), _) | (_, Some(Ast::Unprocessable(_))) => {
+                    for snapshot in [before, after] {
+                        let _ = self.unprocessable_package(snapshot, id, f);
                     }
                 }
                 (Ast::Unbuildable(e), _) | (_, Some(Ast::Unbuildable(e))) => {

@@ -190,17 +190,33 @@ pub(super) fn structure(
             .iter()
             .any(|c| matches!(c, Content::Node(j) if nodes[*j].kind != Kind::Paragraph));
         let files = documents.iter().filter(|d| d.2 == "main").count();
+        // loj/v1alpha4 reports the split of a scope that must be one file
+        // under MAN-03; the earlier versions under the form's own rule.
+        let split = if ctx.version == crate::v1alpha2::Version::V1alpha4 {
+            "MAN-03"
+        } else {
+            "PARA-03"
+        };
         let message = if n.content.is_empty() {
-            Some("Main provision has no classification, article or paragraph")
+            Some((
+                "PARA-03",
+                "Main provision has no classification, article or paragraph",
+            ))
         } else if direct && structural {
-            Some("Main provision mixes paragraphs with classifications or articles")
+            Some((
+                "PARA-03",
+                "Main provision mixes paragraphs with classifications or articles",
+            ))
         } else if direct && files > 1 {
-            Some("Main provision in the paragraph form must be one file")
+            Some((
+                split,
+                "Main provision in the paragraph form must be one file",
+            ))
         } else {
             None
         };
-        if let Some(message) = message {
-            ctx.diag("PARA-03", message, &n.path, n.span.start, n.span.end);
+        if let Some((rule, message)) = message {
+            ctx.diag(rule, message, &n.path, n.span.start, n.span.end);
         }
     }
     amendment_shape(nodes, i, ctx);
@@ -214,10 +230,22 @@ pub(super) fn structure(
             .iter()
             .filter(|d| format!("{law}/{}", d.2) == n.id)
             .count();
-        if direct && (structural || files > 1) {
+        if direct && structural {
             ctx.diag(
                 "HEAD-03",
-                "Mixed supplement form or split direct paragraphs",
+                "Mixed supplement form",
+                &n.path,
+                n.span.start,
+                n.span.end,
+            );
+        } else if direct && files > 1 {
+            ctx.diag(
+                if ctx.version == crate::v1alpha2::Version::V1alpha4 {
+                    "MAN-03"
+                } else {
+                    "HEAD-03"
+                },
+                "A supplement in the direct paragraph form must be one file",
                 &n.path,
                 n.span.start,
                 n.span.end,

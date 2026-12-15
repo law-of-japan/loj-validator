@@ -1,0 +1,9 @@
+{
+  "diagnostics": [
+    {
+      "rule": "MAN-03",
+      "class": "error",
+      "schemaVersion": "loj/v1alpha4"
+    }
+  ]
+}

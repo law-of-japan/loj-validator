@@ -211,9 +211,12 @@ pub struct PackageCheck {
 }
 
 /// Validate a `law.yaml` path or its directory at the requested levels (L0, L1, L2).
+/// When the manifest gives no version this checker reads, the diagnostics
+/// carry `loj/v1alpha4`, the newest version-package version of the
+/// combinations of common/v1alpha3 (VAL-04).
 #[must_use]
 pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
-    check_with_fallback(input, levels, Version::V1alpha2)
+    check_with_fallback(input, levels, Version::V1alpha4)
 }
 
 /// Select the diagnostic vocabulary when the manifest cannot identify a supported
@@ -410,22 +413,35 @@ mod tests {
     fn a_file_that_is_not_utf8_is_reported_at_its_start_and_kept_as_bytes() {
         let dir = std::env::temp_dir().join(format!("loj2-source-bytes-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("law.yaml"), b"schemaVersion: \xff\n").unwrap();
+        let bytes = b"schemaVersion: loj/v1alpha2\n# \xff\n";
+        std::fs::write(dir.join("law.yaml"), bytes).unwrap();
         let checked = check(&dir, &[Check::L0]);
+        // VAL-04: the same byte in the schemaVersion line leaves no version
+        // to judge the bytes under: unprocessable, not failed.
+        let line = b"schemaVersion: loj/v1alpha2\xff\n";
+        std::fs::write(dir.join("law.yaml"), line).unwrap();
+        let unprocessable = check(&dir, &[Check::L0]);
         std::fs::remove_dir_all(&dir).unwrap();
         let d = &checked.report.diagnostics[0];
         assert_eq!(d.rule, "BASIC-02");
+        assert_eq!(d.schema_version, "loj/v1alpha2");
         assert_eq!(
             d.location,
             Some(json!({"path": "law.yaml", "start": 0, "end": 0}))
         );
+        assert_eq!(checked.report.result(Check::L0), Some(ResultValue::Fail));
         assert_eq!(checked.sources.len(), 1);
         assert_eq!(checked.sources[0]["path"], "law.yaml");
-        assert_eq!(
-            checked.sources[0]["bytes"],
-            json!(b"schemaVersion: \xff\n".to_vec())
-        );
+        assert_eq!(checked.sources[0]["bytes"], json!(bytes.to_vec()));
         assert!(checked.ast.is_none());
+        let d = &unprocessable.report.diagnostics;
+        assert_eq!(d.len(), 1);
+        assert_eq!(d[0].rule, "BASIC-01");
+        assert_eq!(
+            unprocessable.report.result(Check::L0),
+            Some(ResultValue::Incomplete)
+        );
+        assert_eq!(unprocessable.sources[0]["bytes"], json!(line.to_vec()));
     }
 
     /// The builder reads manifest fields with `expect`; the loader returns

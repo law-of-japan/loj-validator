@@ -21,10 +21,10 @@
   ```
 
 - 履歴マニフェストは、リポジトリの最上位の`history.yaml`とし、一つのRecordの履歴（Revisionの集合、そのRecordを終点とする関係、収録範囲、効力の終了）を記述する。
-- `schemaVersion`は厳密に`loj-history/v1alpha2`でなければならない（MUST）。ほかの値（知らない版を含む）のファイルは、処理不能として未完了とし、不合格にしない（[VAL-04](../../common/v1alpha3/03-validation.md)）。YAMLのデータモデルは[CORE-03](../../common/v1alpha3/01-overview.md)に従う。ファイルは、その`schemaVersion`のschemaに合わなければならない（MUST）。schemaは閉じており、未知のフィールドを拒否する。schemaに合わない箇所の診断の規則は、[VAL-07](../../common/v1alpha3/03-validation.md)による。
+- `schemaVersion`の値は`loj-history/v1alpha2`とする。値の厳密な一致、schemaへの適合、YAMLのデータモデルは[CORE-02・CORE-03](../../common/v1alpha3/01-overview.md)、ほかの値（知らない版を含む）の処理不能は[VAL-04](../../common/v1alpha3/03-validation.md)、schemaに合わない箇所の診断の規則は[VAL-07](../../common/v1alpha3/03-validation.md)による。schemaは閉じており、未知のフィールドを拒否する。本要件は、これらの違反と処理不能の理由を報告する規則である。
 - Record自体の属性（番号主張、外部識別子、同一性）は登録台帳に置き、履歴マニフェストに写してはならない（MUST NOT）。
 - 本文を収録していないRecordも、関係の終点になる場合や、Revisionを記録する場合は、法令リポジトリを持てる（MAY）。そのリポジトリには`history.yaml`だけを置き、`versions/`を置かなくてよい。その履歴マニフェストのRevisionは、本文のない起点（`origin: coverageStart`、`text.status: absent`）一つでよく、`coverage.state`は`unconfirmed`とする。
-- 履歴マニフェストの`label`等の表示用の値は、参照の解決・同一性の判断・順序の決定に使ってはならない（MUST NOT）。
+- 履歴マニフェストの`label`（Revisionの可読ラベル。[REV-02](02-revision-ids.md#rev-02-可読ラベル)）と、関係等のRecordRefの`label`は、表示用の値である。その扱い（参照の解決・同一性の判断・順序の決定に使わない）は、[CORE-02](../../common/v1alpha3/01-overview.md#core-02-ファイルの種類とschemaversion)による。
 
 ## HIST-02 トップレベル
 
@@ -39,7 +39,7 @@
 | `termination` | 任意 | 効力の終了（HIST-12） |
 
 - `record`のRecord IDは、各版パッケージの`law.yaml`の`law.id`と一致しなければならない（MUST）。
-- `sources`のSourceの`id`は、ファイルの中で一意でなければならない（MUST）。
+- `sources`のSourceの`id`がファイルの中で一意であることは、[TYPE-02](../../common/v1alpha3/05-types.md#type-02-source)による。違反はTYPE-02の規則で報告する。
 
 ## HIST-03 関係と内訳
 
@@ -105,7 +105,7 @@
   | 上の二行で、比べる一方が確定日でなく、区間の比較でも順序が決まらない。2行目では、`basis`が参照する関係が`promulgated`を持たない場合も含む | 判定不能。合格にも不合格にもしない |
   | `basedOn`が`unknown` | 保留 |
 
-- 区間の比較: 順序を比べる時点の一方または両方が、精度が月・年の`date`であるときは、それぞれの時点を区間として比べる。精度が月の`date`はその月の最初の日から最後の日まで、精度が年の`date`はその年の1月1日から12月31日まで、確定日はその日だけの区間とする。一方の区間の最後の日が、他方の区間の最初の日より前であれば、前者を先とする。区間が重なれば、順序は決まらない。`pending`・`unknown`・`notApplicable`と、`base`が確定日でない`derived`は、区間にしない。区間の比較は、確定日でない時点を確定日とみなすもの（TIME-02・TIME-03が禁じる）ではなく、区間の両端の確定した日付だけで順序を決めるものである。区間の比較は順序の検査だけに使い（条項参照の候補の決定（[XREF-08](../../common/v1alpha3/10-cross-record.md)）は、同じ区間の比べ方を自身の規則として定める）、確定日の定義（TIME-03）と、一致を比べる検査（[XREF-03](../../common/v1alpha3/10-cross-record.md)等）には使わない。
+- 区間の比較: 順序を比べる時点の一方または両方が、精度が月・年の`date`であるときは、それぞれの時点を[時点の区間](../../common/v1alpha3/06-time.md)（TIME-03）として比べる。区間の定義と、区間による順序の決め方はTIME-03による。区間を持たない時点（`pending`等）は、区間の比較で順序を決めない。
 - 基礎状態が収録開始の起点（`origin: coverageStart`）で、その施行時点が確定日でない場合は、1行目を比べず、報告しない。収録開始は法令上の出来事ではなく、施行時点が不明なのが通常だからである。
 - 順序の検査は警告しか出さないので、その判定不能は区分の結果に影響しない（[VAL-04](../../common/v1alpha3/03-validation.md)）。
 
@@ -139,9 +139,10 @@
 | `variances` | 任意 | 原典資料の間の文言の食い違い（loj-glyphsのGLYPH-07）。各項目は`scope`（Scope）、`readings`（資料ごとの文言。2件以上。各項目は`source`、`locator`、`raw`）、`verification`と、任意の`resolvedBy`（食い違いを解いた官報正誤のEvidence） |
 | `correctionsSurveyed` | 任意 | 官報正誤を確かめたか。`state`（`surveyed`／`unsurveyed`）と、`surveyed`では`evidence`（確かめた資料）、`unsurveyed`では`reason`。`surveyed`は`reason`を、`unsurveyed`は`evidence`を持たない |
 
-- `complete`・`partial`のRevisionの版パッケージは、存在しなければならない（MUST）。存在しなければ違反とする。版パッケージが存在するが読めない場合は、L3では判定せず、版パッケージのL0で扱う。
-- `absent`のRevisionに、版パッケージを置いてはならない（MUST NOT）。
-- 版パッケージのディレクトリ`versions/<revision_id>/`は、履歴マニフェストの`complete`・`partial`のRevisionと一対一に対応しなければならない（MUST）。`absent`のRevisionは、ディレクトリを持たない。
+- 版パッケージのディレクトリ`versions/<revision_id>/`は、履歴マニフェストの`complete`・`partial`のRevisionと一対一に対応しなければならない（MUST）。`absent`のRevisionは、ディレクトリを持たない。次は、どれも本要件の違反である。
+  - `complete`・`partial`のRevisionの版パッケージがない。版パッケージが存在するが読めない場合は、L3では判定せず、版パッケージのL0で扱う。
+  - `absent`のRevisionに、版パッケージのディレクトリがある。
+  - 履歴マニフェストのどのRevisionのrevision_idでもない名前のディレクトリが、`versions/`の下にある。
 - `glyphCheck: verified`の意味は、字体注記の要件（loj-glyphs）による。
 - 字体注記の検査（loj-glyphs。L3（根拠））にかけるファイルは、`complete`・`partial`のRevisionごとに、`versions/<自身のrevision_id>/glyphs.yaml`とする。`glyphNotes`の値では決めない。
   - 自身のパスに`glyphs.yaml`があるRevisionは、`glyphNotes`を持たなければならない（MUST）。値は、表のとおり自身のパスとする。
@@ -194,7 +195,7 @@
 - 関係を撤回するときは、それを根拠とする`termination`の項目を、同じ変更（`metadata`、[CHG-01](../../common/v1alpha3/07-changes.md)）で削る。関係の撤回は、Revisionの撤回・統合・分割（`revisionFix`）ではなく、関係の更新である。効力の終了を別の関係で表せる場合は、その関係を根拠とする項目に置き換える。撤回の事実と理由は、関係の側に残る（HIST-03）。
 - 登録台帳の`status`は登録の状態であり、効力の終了で変えない。効力の終了を登録台帳に写してはならない（MUST NOT）。
 - 終了の時点（`repealed`・`totallyRevised`では、撤回した内訳を除いて得た時点）より後に施行されるRevisionがあれば、警告とする。施行前に廃止された等の場合があるため、不合格にしない。
-  - 比べるのは、`status: active`のRevisionの施行時点`effective`と、終了の時点である。両方が確定日（[TIME-03](../../common/v1alpha3/06-time.md)）のときは日付（`value`）で比べ、Revisionの施行時点が終了の時点より後（同じ日を含めない）であれば警告とする。一方または両方が精度が月・年の`date`のときは、[HIST-06](#hist-06-版の時間の情報と順序)の区間の比較で、Revisionの施行時点の区間が終了の時点の区間より後と決まれば警告とする。
+  - 比べるのは、`status: active`のRevisionの施行時点`effective`と、終了の時点である。両方が確定日（[TIME-03](../../common/v1alpha3/06-time.md)）のときは日付（`value`）で比べ、Revisionの施行時点が終了の時点より後（同じ日を含めない）であれば警告とする。一方または両方が精度が月・年の`date`のときは、[HIST-06](#hist-06-版の時間の情報と順序)の区間の比較（区間は[TIME-03](../../common/v1alpha3/06-time.md)）で、Revisionの施行時点の区間が終了の時点の区間より後と決まれば警告とする。
   - それ以外の場合（`expired`の`pending`、Revisionの`unknown`、区間が重なる場合等）は、判定不能とする。この検査は警告しか出さないので、その判定不能は区分の結果に影響しない（[VAL-04](../../common/v1alpha3/03-validation.md)）。
 
 ## HIST-13 表の行のkeyの再使用

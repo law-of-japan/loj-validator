@@ -54,6 +54,12 @@ fn version<'a>(snapshot: &'a Snapshot, path: &str) -> Option<&'a str> {
     snapshot.documents.get(path)?["schemaVersion"].as_str()
 }
 
+/// The `schemaVersion` of a `law.yaml` of the snapshot, if this checker
+/// processes it (VAL-04).
+fn known_version<'a>(snapshot: &'a Snapshot, path: &str) -> Option<&'a str> {
+    version(snapshot, path).filter(|v| crate::v1alpha2::Version::parse(v).is_some())
+}
+
 /// The document without its top-level `schemaVersion`.
 fn without_version(doc: &Value) -> Value {
     let mut doc = doc.clone();
@@ -102,9 +108,19 @@ impl Change<'_> {
             let (Some(old), Some(new)) = (old, new) else {
                 continue;
             };
-            // A manifest whose version cannot be read has no AST either: the
-            // package cannot be compared (CHG-04), and is never taken as kept.
-            let (Some(from), Some(to)) = (version(before, old), version(after, new)) else {
+            // CHG-04 / VAL-04: a manifest whose version this checker does not
+            // process has no AST, and its version is not used to judge the
+            // range of the migration either: both are unprocessable. The
+            // version of the other side is still judged. Each side is
+            // reported on its own.
+            let (from, to) = (known_version(before, old), known_version(after, new));
+            let mut unreadable = false;
+            for (side, snapshot) in [(from, before), (to, after)] {
+                unreadable |= side.is_none() && !self.unprocessable_package(snapshot, id, f);
+            }
+            if unreadable {
+                // A manifest that is no YAML mapping has no version to read
+                // and no AST: the package cannot be compared (CHG-04).
                 f.incomplete.insert(CH);
                 f.note(
                     CH,
@@ -115,11 +131,12 @@ impl Change<'_> {
                     self.at,
                     "",
                 );
-                continue;
-            };
-            sources.insert(from);
-            targets.insert(to);
-            pairs.push((id.as_str(), from, to));
+            }
+            sources.extend(from);
+            targets.extend(to);
+            if let (Some(from), Some(to)) = (from, to) {
+                pairs.push((id.as_str(), from, to));
+            }
         }
         if sources.len() > 1 {
             self.error(

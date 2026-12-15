@@ -34,6 +34,39 @@ fn read(path: &Path, name: &str, ctx: &mut Context, budget: &mut ReadBudget) -> 
         );
         return None;
     }
+    if name == "law.yaml"
+        && matches!(
+            crate::common::strict_bytes(&bytes),
+            Err(e) if e != crate::common::BytesError::Empty
+        )
+    {
+        // VAL-04: with a byte violation, the version is read from the
+        // `schemaVersion` line alone. Unless it names a version this checker
+        // reads, the manifest is unprocessable, and its byte violation is
+        // reported under no version.
+        match crate::common::schema_version_line(&bytes)
+            .as_deref()
+            .and_then(Version::parse)
+        {
+            Some(version) => ctx.version = version,
+            None => {
+                ctx.incomplete = true;
+                let len = bytes.len();
+                ctx.sources.push(Source {
+                    path: name.into(),
+                    content: String::from_utf8(bytes).map_err(|e| e.into_bytes()),
+                });
+                ctx.diag_with_code(
+                    "BASIC-01",
+                    "loj/v1alpha2/unsupported-version",
+                    "The schemaVersion line of a manifest with a byte violation gives no known version",
+                    name,
+                    0..len,
+                );
+                return None;
+            }
+        }
+    }
     let source = match String::from_utf8(bytes) {
         Ok(s) => s,
         Err(e) => {

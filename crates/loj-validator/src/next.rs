@@ -20,7 +20,8 @@ pub const USAGE: &str =
   relationResolution, relationConsistency, timeConsistency, displayConsistency (L4).
   The default repository kind for change checks is law.
   Without --base, the change check covers every commit reachable from --head,
-  from the first commit (the commit without a parent) on.
+  from the first commit (the commit without a parent) on. A --base that is not
+  in the bundle, is --head or is not an ancestor of --head fails CHG-03.
   --legacy-boundary COMMIT is the parent of the first commit of a canonical
   branch started on a legacy repository commit: it and its ancestors are not
   checked, and its children are checked as first commits. It is never inferred;

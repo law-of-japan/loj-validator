@@ -552,7 +552,21 @@ fn suite(name: &str) {
         }
         let expected = read_json(&root.join(case["expected"].as_str().unwrap()));
         let checks = selected(case, &expected);
-        let actual = run(case, &checks, index["suite"].as_str().unwrap());
+        let suite = index["suite"].as_str().unwrap();
+        // The loj-history/v1alpha1 suite holds files of the rows of
+        // common/v1alpha1 only, and its expected results cite common/v1alpha1
+        // for history-only repositories, which under the whole table take
+        // row 11 of common/v1alpha3 (CORE-05, as common-057 expects). It is
+        // run as a checker of common/v1alpha1, which CORE-05 permits.
+        let actual = match suite {
+            "loj-history/v1alpha1" => {
+                law_semantic::checks::with_newest_common("common/v1alpha1", || {
+                    run(case, &checks, suite)
+                })
+                .unwrap()
+            }
+            _ => run(case, &checks, suite),
+        };
         let mut problems = problems(case, &expected, &actual);
         if !report_schema.is_valid(&actual.report.to_json()) {
             problems.push("report does not match report.schema.json".into());
@@ -629,6 +643,11 @@ fn registry_v1alpha1() {
 #[test]
 fn registry_v1alpha2() {
     suite("loj-registry/v1alpha2");
+}
+
+#[test]
+fn registry_v1alpha3() {
+    suite("loj-registry/v1alpha3");
 }
 
 #[test]
