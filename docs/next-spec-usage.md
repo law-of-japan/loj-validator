@@ -24,7 +24,7 @@ L3の区分は `historyStructure`・`evidence`、L4は `relationResolution`・`r
 版パッケージは`loj/v1alpha2`・`loj/v1alpha3`と草案の`loj/v1alpha4`を読みます。`loj/v1alpha3`は、号の表示番号に
 「第一」のような順位表示（「第」と漢数字一成分）を認めます（DISP-01）。本文と別表で`role=header`を持つ行を扱い、別表の表と行をL2で参照できます。リンク先の`lojxref:`は予約され、L1の違反になります（REF-08）。
 登録台帳のRecordは`loj-registry/v1alpha1`・`loj-registry/v1alpha2`と草案の`loj-registry/v1alpha3`を読み、Recordごとに宣言した版で検査します。
-`loj-registry/v1alpha3`では、Recordのファイル名が`id`と一致することをRID-01で検査します。
+`loj-registry/v1alpha3`では、Recordのファイル名が`id`と一致することをREG-01で検査し、一致しないRecordはファイル名と`id`の両方をIDの衝突（RID-01）の確認に使います。
 `loj-registry/v1alpha2`では、名称（`names`）をREG-06で検査し、名称を参照の解決に使いません。
 字体注記は`loj-glyphs/v1alpha1`・`loj-glyphs/v1alpha2`と草案の`loj-glyphs/v1alpha3`を読み、ファイルごとに宣言した版で検査します。
 `loj-glyphs/v1alpha2`では、Unicode 15.1のUnihanでIRG出典がK0だけの互換漢字を`selected`とした注記を、

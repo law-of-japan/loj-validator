@@ -361,9 +361,10 @@ Since loj-spec 50909a6 the following rules are also checked:
 - MAN-03 (loj/v1alpha4): a main provision or supplement in the paragraph form split
   over two or more files is MAN-03 instead of PARA-03/HEAD-03; mixing the forms stays
   PARA-03/HEAD-03.
-- RID-01 (loj-registry/v1alpha3): a Record file name must equal its `id`; a file
-  stem that differs from the id other than by case claims its own name, so another
-  Record whose id is that name in any case is reported.
+- REG-01/RID-01 (loj-registry/v1alpha3): a Record file name must equal its `id`
+  (REG-01); a file stem that differs from the id other than by case also claims its
+  own name, so another Record whose id is that name in any case is a RID-01
+  collision.
 - COLL-01/SRCM-01: a node whose collation record cannot be processed (an unreadable
   `collation.yaml` or an unknown version) has the reason `unprocessableCollation`.
 - CHG-03 (common/v1alpha3): a `base` that is not in the bundle, equals `head` or is
