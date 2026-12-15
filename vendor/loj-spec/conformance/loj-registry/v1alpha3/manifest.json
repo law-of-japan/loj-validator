@@ -1,0 +1,180 @@
+{
+  "suite": "loj-registry/v1alpha3",
+  "cases": [
+    {
+      "id": "reg-001",
+      "title": "名称を持つRecordと持たないRecord",
+      "requirements": [
+        "REG-01",
+        "REG-02",
+        "REG-06",
+        "RID-02"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha3/valid/reg-001/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha3/expected/reg-001.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha3/valid/reg-001/registry",
+          "from": "conformance/loj-registry/v1alpha2/valid/reg-001/registry",
+          "edits": [
+            {
+              "file": "records/19480720-law-178.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha2\n",
+              "new": "schemaVersion: loj-registry/v1alpha3\n"
+            },
+            {
+              "file": "records/19490516-law-70.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha2\n",
+              "new": "schemaVersion: loj-registry/v1alpha3\n"
+            },
+            {
+              "file": "records/19660625-act-86.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha2\n",
+              "new": "schemaVersion: loj-registry/v1alpha3\n"
+            },
+            {
+              "file": "records/20170616-law-63.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha2\n",
+              "new": "schemaVersion: loj-registry/v1alpha3\n"
+            },
+            {
+              "file": "records/qb952e5j3n.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha2\n",
+              "new": "schemaVersion: loj-registry/v1alpha3\n"
+            },
+            {
+              "file": "records/tfy1ccapzk.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha2\n",
+              "new": "schemaVersion: loj-registry/v1alpha3\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-002",
+      "title": "ファイル名とIDの不一致",
+      "requirements": [
+        "REG-01"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha3/invalid/reg-002/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha3/expected/reg-002.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha3/invalid/reg-002/registry",
+          "from": "conformance/loj-registry/v1alpha3/valid/reg-001/registry",
+          "edits": [
+            {
+              "file": "records/19660625-act-86.yaml",
+              "old": "id: 19660625-act-86\n",
+              "new": "id: 19660625-act-87\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-003",
+      "title": "別名と大小文字だけが違うRecord ID",
+      "requirements": [
+        "RID-01"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha3/invalid/reg-003/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha3/expected/reg-003.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha3/invalid/reg-003/registry",
+          "from": "conformance/loj-registry/v1alpha3/valid/reg-001/registry",
+          "edits": [
+            {
+              "file": "records/19480720-law-178.yaml",
+              "old": "status: active\n",
+              "new": "status: active\naliases:\n  - id: 19660625-ACT-86\n    evidence: [{source: src-egov, locator: 法令ID}]\n    verification: {state: unverified}\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-004",
+      "title": "ファイル名は一意だがidがほかのRecordのIDと衝突する",
+      "requirements": [
+        "REG-01",
+        "RID-01"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha3/invalid/reg-004/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha3/expected/reg-004.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha3/invalid/reg-004/registry",
+          "from": "conformance/loj-registry/v1alpha3/valid/reg-001/registry",
+          "edits": [
+            {
+              "file": "records/19660625-act-86.yaml",
+              "old": "id: 19660625-act-86\n",
+              "new": "id: 19480720-law-178\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-005",
+      "title": "idは一意だがファイル名がほかのRecordの別名と衝突する",
+      "requirements": [
+        "REG-01",
+        "RID-01"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha3/invalid/reg-005/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha3/expected/reg-005.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha3/invalid/reg-005/registry",
+          "from": "conformance/loj-registry/v1alpha3/valid/reg-001/registry",
+          "edits": [
+            {
+              "file": "records/19660625-act-86.yaml",
+              "old": "id: 19660625-act-86\n",
+              "new": "id: 19660625-act-87\n"
+            },
+            {
+              "file": "records/19480720-law-178.yaml",
+              "old": "status: active\n",
+              "new": "status: active\naliases:\n  - id: 19660625-ACT-86\n    evidence: [{source: src-egov, locator: 法令ID}]\n    verification: {state: unverified}\n"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

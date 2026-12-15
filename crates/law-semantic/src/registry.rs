@@ -1,11 +1,13 @@
-//! Registry checks (loj-registry/v1alpha1 and v1alpha2: REG, RID), reported
-//! apart from the conformance levels (REG-01), and Record resolution for L4
-//! (XREF-01).
+//! Registry checks (loj-registry/v1alpha1, v1alpha2 and v1alpha3: REG, RID),
+//! reported apart from the conformance levels (REG-01), and Record resolution
+//! for L4 (XREF-01).
 //!
 //! loj-registry/v1alpha2 is v1alpha1 with the required `names` list
-//! (REG-06). Each Record is checked under the version it declares, and its
-//! diagnostics carry that version. Names are never used for resolution
-//! (RID-03).
+//! (REG-06). loj-registry/v1alpha3 is v1alpha2 on the common types of
+//! common/v1alpha3 (a Source may carry `artifacts`), and compares both the
+//! file name and the `id` of a Record against the IDs of the others (RID-01).
+//! Each Record is checked under the version it declares, and its diagnostics
+//! carry that version. Names are never used for resolution (RID-03).
 use crate::common::findings::{common_type_rule, Findings};
 use crate::common::{load_yaml, Check, Loaded, Report, COMMON};
 use serde_json::{json, Value};
@@ -18,6 +20,9 @@ pub const SCHEMA: &str =
 pub const REGISTRY_V2: &str = "loj-registry/v1alpha2";
 pub const SCHEMA_V2: &str =
     include_str!("../../../vendor/loj-spec/schemas/loj-registry/v1alpha2/record.schema.json");
+pub const REGISTRY_V3: &str = "loj-registry/v1alpha3";
+pub const SCHEMA_V3: &str =
+    include_str!("../../../vendor/loj-spec/schemas/loj-registry/v1alpha3/record.schema.json");
 const R: Check = Check::REGISTRY;
 
 /// The supported registry version a Record declares, if any.
@@ -26,7 +31,20 @@ pub fn version(record: &Value) -> Option<&'static str> {
     match record["schemaVersion"].as_str() {
         Some(REGISTRY) => Some(REGISTRY),
         Some(REGISTRY_V2) => Some(REGISTRY_V2),
+        Some(REGISTRY_V3) => Some(REGISTRY_V3),
         _ => None,
+    }
+}
+
+/// The common version a registry version is read with (CORE-05): the
+/// common types of loj-registry/v1alpha3 are those of common/v1alpha3, and
+/// the earlier versions stay with common/v1alpha1.
+#[must_use]
+pub fn common_version(registry: &str) -> &'static str {
+    if registry == REGISTRY_V3 {
+        "common/v1alpha3"
+    } else {
+        COMMON
     }
 }
 
@@ -45,10 +63,14 @@ pub fn rule_version(record: &Value) -> &'static str {
 fn validator(version: &str) -> Option<&'static jsonschema::Validator> {
     static V1: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
     static V2: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+    static V3: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
     let types = crate::repository::history::TYPES;
     match version {
         REGISTRY => Some(V1.get_or_init(|| crate::common::validator(SCHEMA, &[types]))),
         REGISTRY_V2 => Some(V2.get_or_init(|| crate::common::validator(SCHEMA_V2, &[types]))),
+        REGISTRY_V3 => Some(V3.get_or_init(|| {
+            crate::common::validator(SCHEMA_V3, &[crate::repository::history::TYPES_V3])
+        })),
         _ => None,
     }
 }
@@ -66,15 +88,15 @@ fn classify(
     }
     if let Some((_, rule)) = common_type_rule(schema_path) {
         if rule != "TYPE-01" || !schema_path.starts_with("/properties/id") {
-            return (R, rule, COMMON);
+            return (R, rule, common_version(registry));
         }
     }
     if schema_path.starts_with("/properties/numbers") {
         return (R, "REG-03", registry);
     }
-    // REG-06 (v1alpha2): the form of each name. Common types inside a name
+    // REG-06 (v1alpha2 on): the form of each name. Common types inside a name
     // (claimRule, Evidence, Verification) are reported by their own rules above.
-    if registry == REGISTRY_V2 && schema_path.starts_with("/properties/names") {
+    if registry != REGISTRY && schema_path.starts_with("/properties/names") {
         return (R, "REG-06", registry);
     }
     // VAL-07: a missing top-level field is a constraint of the REG-02 table,
@@ -279,7 +301,8 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
     };
     files.sort();
     // RID-01/02: IDs and aliases never collide, ignoring case.
-    let mut issued: HashMap<String, (String, bool)> = HashMap::new();
+    // The value is the owner's ID, its file and whether it is retired.
+    let mut issued: HashMap<String, (String, String, bool)> = HashMap::new();
     let mut claim = |f: &mut Findings,
                      id: &str,
                      owner: &str,
@@ -287,8 +310,14 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
                      sv: &'static str,
                      path: &str,
                      ptr: &str| {
-        if let Some((prev, was_retired)) =
-            issued.insert(id.to_ascii_lowercase(), (owner.to_owned(), retired))
+        let key = id.to_ascii_lowercase();
+        // RID-01 (v1alpha3): one ID repeated within one Record (its file
+        // name and `id`, or an alias equal to either) is no collision.
+        if sv == REGISTRY_V3 && issued.get(&key).is_some_and(|(_, file, _)| file == path) {
+            return;
+        }
+        if let Some((prev, _, was_retired)) =
+            issued.insert(key, (owner.to_owned(), path.to_owned(), retired))
         {
             f.error(
                 R,
@@ -348,9 +377,16 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
         let Some(sv) = version(&rec) else {
             f.push(
                 R,
-                crate::common::Diagnostic::error("REG-01", REGISTRY, "unsupported schemaVersion")
-                    .with_code("loj-registry/v1alpha1/unsupported-version")
-                    .at_pointer(&rel, "/schemaVersion"),
+                // VAL-04: the version of the file cannot be read, so the
+                // reason carries the newest registry version of the
+                // combinations of common/v1alpha3.
+                crate::common::Diagnostic::error(
+                    "REG-01",
+                    REGISTRY_V3,
+                    "unsupported schemaVersion",
+                )
+                .with_code("loj-registry/v1alpha3/unsupported-version")
+                .at_pointer(&rel, "/schemaVersion"),
             );
             f.incomplete.insert(R);
             continue;
@@ -407,6 +443,12 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
             Some("merged" | "split" | "withdrawn")
         );
         claim(f, &id, &id, retired, sv, &rel, "/id");
+        // RID-01 (v1alpha3): a Record whose file name is not its `id` holds
+        // both as its IDs; the two are one ID of one Record when they agree
+        // ignoring case, so only a different file name is claimed again.
+        if sv == REGISTRY_V3 && !stem.eq_ignore_ascii_case(&id) {
+            claim(f, stem, &id, retired, sv, &rel, "");
+        }
         for (i, a) in rec["aliases"].as_array().into_iter().flatten().enumerate() {
             if let Some(a) = a["id"].as_str() {
                 claim(f, a, &id, retired, sv, &rel, &format!("/aliases/{i}"));
@@ -454,8 +496,8 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
 }
 
 fn check_record(rec: &Value, rel: &str, sv: &'static str, f: &mut Findings) {
-    if sv == REGISTRY_V2 {
-        check_names(rec, rel, f);
+    if sv != REGISTRY {
+        check_names(rec, rel, sv, f);
     }
     let empty = Vec::new();
     let sources: HashSet<&str> = rec["sources"]
@@ -471,7 +513,7 @@ fn check_record(rec: &Value, rel: &str, sv: &'static str, f: &mut Findings) {
             f.error(
                 R,
                 "TYPE-03",
-                COMMON,
+                common_version(sv),
                 format!("Evidence source {s} is not a Source of this file"),
                 rel,
                 &p,
@@ -589,7 +631,7 @@ fn check_record(rec: &Value, rel: &str, sv: &'static str, f: &mut Findings) {
 /// a `kind` and a `value` (compared as code points, never normalized).
 /// A name whose fields are not strings is a schema error reported as REG-06
 /// already, so it is skipped here rather than reported twice.
-fn check_names(rec: &Value, rel: &str, f: &mut Findings) {
+fn check_names(rec: &Value, rel: &str, sv: &'static str, f: &mut Findings) {
     let mut ids = HashSet::new();
     let mut pairs = HashSet::new();
     for (i, name) in rec["names"].as_array().into_iter().flatten().enumerate() {
@@ -598,7 +640,7 @@ fn check_names(rec: &Value, rel: &str, f: &mut Findings) {
                 f.error(
                     R,
                     "REG-06",
-                    REGISTRY_V2,
+                    sv,
                     format!("name id {id} is not unique in this Record"),
                     rel,
                     &format!("/names/{i}/id"),
@@ -610,7 +652,7 @@ fn check_names(rec: &Value, rel: &str, f: &mut Findings) {
                 f.error(
                     R,
                     "REG-06",
-                    REGISTRY_V2,
+                    sv,
                     format!(
                         "another name of this Record has the kind {kind} and the value {value}"
                     ),
@@ -699,7 +741,8 @@ mod space_tests {
     #[test]
     fn every_supported_version_has_its_own_schema() {
         assert!(validator(REGISTRY).is_some() && validator(REGISTRY_V2).is_some());
-        assert!(validator("loj-registry/v1alpha3").is_none());
+        assert!(validator(REGISTRY_V3).is_some());
+        assert!(validator("loj-registry/v1alpha4").is_none());
         let names = json!({"schemaVersion": REGISTRY_V2, "id": "a", "names": []});
         assert!(!validator(REGISTRY).unwrap().is_valid(&names));
     }
@@ -711,7 +754,16 @@ mod space_tests {
             REGISTRY_V2
         );
         assert_eq!(rule_version(&json!({"schemaVersion": REGISTRY})), REGISTRY);
-        for unknown in [json!({"schemaVersion": "loj-registry/v1alpha3"}), json!({})] {
+        assert_eq!(
+            rule_version(&json!({"schemaVersion": REGISTRY_V3})),
+            REGISTRY_V3
+        );
+        for unknown in [
+            json!({"schemaVersion": "loj-registry/v1alpha4"}),
+            json!({"schemaVersion": "Loj-registry/v1alpha3"}),
+            json!({"schemaVersion": " loj-registry/v1alpha3"}),
+            json!({}),
+        ] {
             assert_eq!(version(&unknown), None);
             assert_eq!(rule_version(&unknown), REGISTRY);
         }

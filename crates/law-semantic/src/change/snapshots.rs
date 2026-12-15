@@ -22,6 +22,10 @@ pub(crate) enum Ast {
     /// build an AST is not known, so it is neither compared nor treated as a
     /// revision that cannot build one.
     Undetermined(String),
+    /// The `schemaVersion` of the package's `law.yaml` is one this checker
+    /// does not process (VAL-04): no AST, and the judgments that compare it
+    /// are unprocessable, never undetermined under CHG-04 (CHG-04).
+    Unprocessable(String),
 }
 
 /// The state of a record version at one commit. It reads its files from an
@@ -233,6 +237,11 @@ impl Snapshot<'_> {
                     crate::v1alpha2::check(&self.directory.join(path), &[Check::L0, Check::L1]);
                 match pkg.ast {
                     Some(ast) => Ast::Built(ast),
+                    None if pkg.report.diagnostics.iter().any(|d| d.rule == "BASIC-01") => {
+                        Ast::Unprocessable(format!(
+                            "{path} has a schemaVersion this checker does not process"
+                        ))
+                    }
                     // L1 is incomplete whenever there is no AST; L0 tells a
                     // package that fails from one that could not be checked.
                     None if pkg.report.result(Check::L0) == Some(ResultValue::Incomplete) => {

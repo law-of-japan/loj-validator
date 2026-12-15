@@ -56,6 +56,9 @@
   | `enact-statement`、`toc`、`preamble` | なし（文書の直下。位置は[PRE-01](09-structures.md)・[PRE-02](09-structures.md)・[TOC-01](09-structures.md)） |
 
 - 兄弟の同じ種類・同じlevelの`number`は一意とする。
+- 表示番号を持たない次のコンテナの`number`は、同じ親の中のその種類のコンテナの原典上の順序（1から始まる連番）で、入力者が明示しなければならない（MUST）。原典に番号がないので、本文に番号を補わず、順序を属性で示す。番号のない構造も、法令の引用では順序で数えるためである。
+  - 対象は、`numbering=implicit`の項（[PARA-01](09-structures.md)）、列記（[LIST-01](09-structures.md)）、表（[TABLE-01](09-structures.md)）、改正規定（[AMEND-01](09-structures.md)）である。
+  - 違反は、対象の構造の要件（PARA-01、LIST-01、TABLE-01、AMEND-01）の規則で報告する。規則の正と報告する要件IDは分けてよく（[DDR-022](../../docs/design-decisions/022-spec-structure.md)）、診断の規則を構造ごとに保つことで、構造の要件だけを読んで違反を引けるためである。
 - Paragraph、Item、Subitem、List、Cell、Preamble、EnactStatement、Tocは、子を除く自身の本文に、空白以外の文字を持たなければならない（MUST）。空白の字は[MD-04](03-markdown.md)による。コメントだけでも空でない原文となるが、法的な内容の有無は判定しない。表のセルの空の欄の書き方は[TABLE-03](09-structures.md)による。
 - Tableは1つ以上のRowを、Rowは1つ以上のCellを持たなければならない（MUST）。TableとRowの直下に、空白だけの行以外の本文を置いてはならない（MUST NOT）。
 
@@ -91,5 +94,5 @@
 - 番号を含む全文を`text`に残し、検出したtokenを`display`に保存する。表示のない第1項の`display`は空文字列とする。
 - 第1項でも、認識できる数字のtokenで始まれば検査する。番号を意図しない数字で紛らわしい場合は、原典の確認を要し、自動で修正しない。
 - 原典で番号のない第1項の本文が、数字のtoken（例: 「２　…」）で始まる場合は、本版では表せない。`numbering=implicit`は項が一つの親や、ほかの項に番号がある親では使えない（PARA-01）。未対応の構造として`unsupportedFeatures`に申告する（BASIC-03）。
-- `numbering=implicit`の項には表示番号を置かない。検査を行わず、`display`は空文字列とする（[PARA-01](09-structures.md)）。
-- List、Table、Row、Cell、Amendment、AmendmentContent、Preamble、EnactStatement、Tocの`display`は空文字列とする。Listは表示番号を持たず、検査を行わない（[LIST-01](09-structures.md)）。
+- `numbering=implicit`の項（[PARA-01](09-structures.md#para-01-無番号の項)）と列記（[LIST-01](09-structures.md#list-01-列記)）は、表示番号を持たない。これらには表示番号の検査を行ってはならない（MUST NOT）。本文の先頭が数字や漢数字（例: 列記の各行の頭に置いた「一」（ひとつ））で始まっても、表示番号とみなさず、本文に残す。
+- 表示番号を持たないノードの`display`は、[AST-01](06-semantic-model.md)による（空文字列）。

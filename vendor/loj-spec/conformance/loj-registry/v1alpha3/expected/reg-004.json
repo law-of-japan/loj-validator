@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "check": "registry",
+      "result": "fail"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "REG-01",
+      "schemaVersion": "loj-registry/v1alpha3",
+      "class": "error"
+    },
+    {
+      "rule": "RID-01",
+      "schemaVersion": "loj-registry/v1alpha3",
+      "class": "error"
+    }
+  ]
+}

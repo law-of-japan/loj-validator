@@ -4,32 +4,34 @@
 
 - 規範のJSON表現は[AST Schema](../../schemas/v1alpha4/ast.schema.json)による。`schemaVersion`、Manifestと同じ`law`、`root`を持つ。
 - ノードは`kind`、`id`、`number`、`display`、`content`を持つ。Articleは`status`を、Subitemは`level`を、Paragraphは`numbering`を、Rowは`key`を、Amendmentは`instruction`（`explicit`／`implicit`。[AMEND-01](09-structures.md)）を持つ。Rowは`role`（[TABLE-02](09-structures.md)）を、Amendmentは`number`を、Cellは`rowspan`・`colspan`を（[TABLE-03](09-structures.md)）、Paragraphは`caption`を（[PARA-02](09-structures.md)）持てる。ほかのフィールドを持ってはならない（MUST NOT）。
-- `number`は正規の番号の文字列とする。範囲のラベルの削除条のArticleは、範囲の番号（[HEAD-04](04-headings.md)）とする。番号を持たないLaw、MainProvision、SupplementaryProvision、AppendedMaterial、AmendmentContent、EnactStatement、Toc、Preamble、Rowは`null`とする。Amendmentの`number`は、同じ親の中の改正規定の順序とする（[AMEND-01](09-structures.md)）。Listの`number`は、同じ親の中の列記の順序とする（[LIST-01](09-structures.md)）。Cellの`number`は行の中での位置（1始まり）とする。
-- `display`は次のとおりとする。Lawは`law.title`、MainProvisionは空文字列、SupplementaryProvisionは附則の見出しの原文のラベル（HEAD-03）、AppendedMaterialは宣言した`title`。List、Table、Row、Cell、Amendment、AmendmentContent、EnactStatement、Toc、Preambleは空文字列。
+- `number`は正規の番号の文字列とする。範囲のラベルの削除条のArticleは、範囲の番号（[HEAD-04](04-headings.md)）とする。番号を持たないLaw、MainProvision、SupplementaryProvision、AppendedMaterial、AmendmentContent、EnactStatement、Toc、Preamble、Rowは`null`とする。Amendment・List・Tableの`number`と、`numbering=implicit`のParagraphの`number`は、同じ親の中の順序（[DIR-02](05-directives.md)）である。Cellの`number`は行の中での位置（1始まり）とする。
+- `display`は次のとおりとする。Lawは`law.title`、MainProvisionは空文字列、SupplementaryProvisionは附則の見出しの原文のラベル（HEAD-03）、AppendedMaterialは宣言した`title`。List、Table、Row、Cell、Amendment、AmendmentContent、EnactStatement、Toc、Preambleは空文字列。Paragraph・Item・Subitemは、表示番号の要件（[DISP-01](05-directives.md)）による（`numbering=implicit`の項と表示のない第1項は空文字列）。
 - `content`は、textのオブジェクトまたは子ノードの、順序のある配列でなければならない（MUST）。textは原文のMarkdownであり、HTMLにした結果ではない。
-- textでは、L2の参照の印と条項参照の印（[REF-02・09](08-references.md)）のうちインラインリンクのものを、そのリンクのテキスト（原文のMarkdownのまま）に置き換える。印のリンク先とtitleは、textに残さない。置き換えは、リンク先の形、印の位置、参照先の有無によらない。参照リンク・自動リンクの印と、印でないリンク（`loj:`、`http(s):`、`#`、相対パス等）は、置き換えずに残す。このため、インラインリンクの印を付けても外しても、意味ASTは変わらない。
-- 親と子は次のとおりとする。
+- textでは、L2の参照の印と条項参照の印（認識は[REF-02](08-references.md#ref-02-印の構文)）のうちインラインリンクのものを、そのリンクのテキスト（原文のMarkdownのまま）に置き換える。印のリンク先とtitleは、textに残さない。置き換えは、リンク先の形、印の位置、参照先の有無によらない。参照リンク・自動リンクの印と、印でないリンク（`loj:`、`http(s):`、`#`、相対パス等）は、置き換えずに残す。このため、インラインリンクの印を付けても外しても、意味ASTは変わらない。
+- 親と子は次のとおりとなる。この表は、入力の要件から導かれる意味ASTの親と子の要約である。各行の制約の正と、違反を報告する規則は、「正の要件」の列の要件による。列に本要件（AST-01）を挙げた制約だけを、AST-01の規則で報告する。
 
-  | 親 | 許す子・回数 |
-  |---|---|
-  | Law | EnactStatement 0〜1、Toc 0〜1、Preamble 0〜1、MainProvision ちょうど1、SupplementaryProvision 0以上、AppendedMaterial 0以上。この順 |
-  | MainProvision | rank 1〜5の分類・Articleの群、またはParagraphの群のどちらか、計1以上（[PARA-03](09-structures.md)） |
-  | Part/Chapter/Section/Subsection/Division | 自身より大きいrankの分類またはArticle、計1以上 |
-  | Article（active） | Paragraph 1以上 |
-  | Article（deleted） | 子なし、本文なし |
-  | SupplementaryProvision | 分類・Articleの群、またはParagraphの群のどちらか、計1以上 |
-  | Paragraph | Item 0以上、List 0以上、Table 0以上、Amendment 0以上、text 1以上。ItemとListの両方は持たない（[LIST-02](09-structures.md)） |
-  | Item | level=1のSubitem 0以上、List 0以上、Table 0以上、Amendment 0以上、text 1以上。SubitemとListの両方は持たない（LIST-02） |
-  | Subitem | 次のlevelのSubitem 0以上、List 0以上、Table 0以上、Amendment 0以上、text 1以上（level 10は子のSubitemを持たない）。SubitemとListの両方は持たない（LIST-02） |
-  | Amendment | text 1以上、その後にAmendmentContent ちょうど1。この順。`instruction`が`implicit`のものは、AmendmentContent ちょうど1だけ（[AMEND-01](09-structures.md)） |
-  | AmendmentContent | rank 1〜5の分類・Articleの群、Paragraphの群、Itemの群、同じlevelのSubitemの群、Listの群、Tableの群のどれか一つ（計1以上）、またはtext ちょうど1（[AMEND-02](09-structures.md)）。改正内容の中のParagraph・Item・SubitemはAmendmentを子に持たない |
-  | Table | Row 1以上 |
-  | Row | Cell 1以上 |
-  | List | text ちょうど1（[LIST-01](09-structures.md)） |
-  | Cell | text ちょうど1 |
-  | EnactStatement、Toc、Preamble | text ちょうど1 |
-  | AppendedMaterial | 不透明ならtext 1以上。構造を記録した場合はtext 0以上、Table 1以上。出現の順 |
+  | 親 | 許す子・回数 | 正の要件 |
+  |---|---|---|
+  | Law | EnactStatement 0〜1、Toc 0〜1、Preamble 0〜1、MainProvision ちょうど1、SupplementaryProvision 0以上、AppendedMaterial 0以上。この順 | [PRE-01](09-structures.md#pre-01-前文)、[PRE-02](09-structures.md#pre-02-制定文)、[TOC-01](09-structures.md#toc-01-目次)（前置部分）、[MAN-03](02-manifest.md#man-03-読み込みの順序とファイルの分割)（区間の順と、`main`のscopeに1つ以上のファイルが要ること。本則はちょうど1になる）、[HEAD-03](04-headings.md#head-03-附則と附属資料のscope)（附則・附属資料） |
+  | MainProvision | rank 1〜5の分類・Articleの群、またはParagraphの群のどちらか、計1以上（[PARA-03](09-structures.md)） | [HEAD-02](04-headings.md#head-02-分類と所属)、[PARA-03](09-structures.md#para-03-項の形式の本則) |
+  | Part/Chapter/Section/Subsection/Division | 自身より大きいrankの分類またはArticle、計1以上 | 本要件（子の数。下の箇条）、[HEAD-02](04-headings.md#head-02-分類と所属)（rankと所属） |
+  | Article（active） | Paragraph 1以上 | [HEAD-04](04-headings.md#head-04-削除条) |
+  | Article（deleted） | 子なし、本文なし | [HEAD-04](04-headings.md#head-04-削除条) |
+  | SupplementaryProvision | 分類・Articleの群、またはParagraphの群のどちらか、計1以上 | 本要件（子の数。下の箇条）、[HEAD-02](04-headings.md#head-02-分類と所属)（所属）、[HEAD-03](04-headings.md#head-03-附則と附属資料のscope)（形式の混在） |
+  | Paragraph | Item 0以上、List 0以上、Table 0以上、Amendment 0以上、text 1以上。ItemとListの両方は持たない（[LIST-02](09-structures.md)） | [DIR-02](05-directives.md#dir-02-対応入れ子空の禁止)、[LIST-02](09-structures.md#list-02-列記の範囲) |
+  | Item | level=1のSubitem 0以上、List 0以上、Table 0以上、Amendment 0以上、text 1以上。SubitemとListの両方は持たない（LIST-02） | [DIR-02](05-directives.md#dir-02-対応入れ子空の禁止)、[LIST-02](09-structures.md#list-02-列記の範囲) |
+  | Subitem | 次のlevelのSubitem 0以上、List 0以上、Table 0以上、Amendment 0以上、text 1以上（level 10は子のSubitemを持たない）。SubitemとListの両方は持たない（LIST-02） | [DIR-02](05-directives.md#dir-02-対応入れ子空の禁止)、[LIST-02](09-structures.md#list-02-列記の範囲) |
+  | Amendment | text 1以上、その後にAmendmentContent ちょうど1。この順。`instruction`が`implicit`のものは、AmendmentContent ちょうど1だけ（[AMEND-01](09-structures.md)） | [AMEND-01](09-structures.md#amend-01-改正規定と改正内容) |
+  | AmendmentContent | rank 1〜5の分類・Articleの群、Paragraphの群、Itemの群、同じlevelのSubitemの群、Listの群、Tableの群のどれか一つ（計1以上）、またはtext ちょうど1（[AMEND-02](09-structures.md)）。改正内容の中のParagraph・Item・SubitemはAmendmentを子に持たない | [AMEND-02](09-structures.md#amend-02-改正内容の中身) |
+  | Table | Row 1以上 | [DIR-02](05-directives.md#dir-02-対応入れ子空の禁止) |
+  | Row | Cell 1以上 | [DIR-02](05-directives.md#dir-02-対応入れ子空の禁止) |
+  | List | text ちょうど1（[LIST-01](09-structures.md)） | [DIR-02](05-directives.md#dir-02-対応入れ子空の禁止)、[LIST-01](09-structures.md#list-01-列記) |
+  | Cell | text ちょうど1 | [DIR-02](05-directives.md#dir-02-対応入れ子空の禁止)、[TABLE-03](09-structures.md#table-03-セル) |
+  | EnactStatement、Toc、Preamble | text ちょうど1 | [DIR-02](05-directives.md#dir-02-対応入れ子空の禁止)、[PRE-01](09-structures.md#pre-01-前文)、[PRE-02](09-structures.md#pre-02-制定文)、[TOC-01](09-structures.md#toc-01-目次) |
+  | AppendedMaterial | 不透明ならtext 1以上。構造を記録した場合はtext 0以上、Table 1以上。出現の順 | [HEAD-03](04-headings.md#head-03-附則と附属資料のscope)、[TABLE-01](09-structures.md#table-01-表の構造) |
 
+- 分類（Part、Chapter、Section、Subsection、Division）は、子（自身より大きいrankの分類またはArticle）を1つ以上持たなければならない（MUST）。改正内容の中の分類も同じである。違反は、本要件の規則で報告する。
+- 附則（SupplementaryProvision）は、子（分類・Article、またはParagraph）を1つ以上持たなければならない（MUST）。違反は、本要件の規則で報告する。
 - textを許すのは、Paragraph、Item、Subitem、List、Cell、Amendment、AmendmentContent、EnactStatement、Toc、Preamble、AppendedMaterialだけである。
 - 子の前後に本文を許し、出現の順を保持しなければならない（MUST）。連続するtextは結合して一つの要素とし、空文字列のtextを作らない。
 - AppendedMaterialの本文は最初の見出しの行末の直後からscopeの末尾までとし、子の表の区間を除く。
@@ -45,8 +47,8 @@
 | `loj/v1alpha2` | リンク先が`lojref:`または`lojxref:`で始まるリンクを持たない | 最上位の`schemaVersion`だけを`loj/v1alpha4`に置き換える |
 | `loj/v1alpha3` | なし | 最上位の`schemaVersion`だけを`loj/v1alpha4`に置き換える |
 
-- 各MarkdownファイルのCommonMarkのインラインリンク、参照リンク、自動リンクについて、エスケープと文字参照を解いたリンク先の先頭をASCIIの大小文字を区別せずに調べる。コード内の字列、未使用の定義、画像のリンク先そのものは含めない。
-- `law`、全ノードの順序・種類・属性・ID、`text`、`display`を含む残りの値はすべて保存する。このため、字体注記（[組11・12](../loj-glyphs/v1alpha2/01-glyphs.md)・[組13](../loj-glyphs/v1alpha3/01-glyphs.md)）の`node`・`offset`と[Scope](../common/v1alpha3/05-types.md)の`nodes`はそのまま使える。
+- 調べるリンクと、リンク先の先頭の調べ方（エスケープと文字参照を解き、ASCIIの大小文字を区別しない。コード内の字列、未使用の定義、画像のリンク先を含めない）は、印の認識（[REF-02](08-references.md#ref-02-印の構文)）と同じとする。ただし、各Markdownファイルの見出しの中のリンクも調べる。
+- `law`、全ノードの順序・種類・属性・ID、`text`、`display`を含む残りの値はすべて保存する。このため、字体注記（[組11](../loj-glyphs/v1alpha2/01-glyphs.md)・[組13](../loj-glyphs/v1alpha3/01-glyphs.md)）の`node`・`offset`と[Scope](../common/v1alpha3/05-types.md)の`nodes`はそのまま使える。
 - 前提を満たさない入力、表にない移行元、逆向きの変換には対応を定めない。比較できない版の扱いは[CHG-04](../common/v1alpha3/07-changes.md)による。
 
 ## AST-02 意味の検査

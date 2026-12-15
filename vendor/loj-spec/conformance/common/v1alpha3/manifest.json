@@ -290,7 +290,7 @@
     },
     {
       "id": "common-014",
-      "title": "組7から組12へ報告と両版を同時に移す",
+      "title": "組7から組11へ報告と両版を同時に移す",
       "requirements": [
         "AST-01",
         "CHG-01",
@@ -309,7 +309,7 @@
     },
     {
       "id": "common-015",
-      "title": "組10から組12へ両版を移す",
+      "title": "再構築報告を持つ組5・6から組11へ両版を移す",
       "requirements": [
         "AST-01",
         "CHG-01",
@@ -751,7 +751,7 @@
     },
     {
       "id": "common-040",
-      "title": "組13のRecordが組11・12のRecordを起点とする関係を記録する",
+      "title": "組13のRecordが組11のRecordを起点とする関係を記録する",
       "requirements": [
         "CORE-05",
         "XREF-01",
@@ -1038,6 +1038,226 @@
       },
       "expected": "conformance/common/v1alpha3/expected/common-053.json",
       "success": true
+    },
+    {
+      "id": "common-054",
+      "title": "組11の履歴マニフェストv1alpha1の時点値を共通の型v1alpha3の規則で判定する",
+      "requirements": [
+        "CORE-05",
+        "TIME-01",
+        "VAL-07"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-054/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-054.json",
+      "success": true
+    },
+    {
+      "id": "common-055",
+      "title": "組11の履歴マニフェストv1alpha1の時点値の違反を共通の型v1alpha3の規則で報告する",
+      "requirements": [
+        "CORE-05",
+        "TIME-01",
+        "VAL-07"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-055/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-055.json",
+      "success": false,
+      "rejectedBy": "schema"
+    },
+    {
+      "id": "common-056",
+      "title": "履歴だけの法令リポジトリの履歴マニフェストv1alpha1を組11の共通の型v1alpha3の規則で判定する",
+      "requirements": [
+        "CORE-05",
+        "TIME-01",
+        "VAL-07"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-056/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-056.json",
+      "success": true
+    },
+    {
+      "id": "common-057",
+      "title": "履歴だけの法令リポジトリの履歴マニフェストv1alpha1の時点値の違反を共通の型v1alpha3の規則で報告する",
+      "requirements": [
+        "CORE-05",
+        "TIME-01",
+        "VAL-07"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-057/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-057.json",
+      "success": false,
+      "rejectedBy": "schema"
+    },
+    {
+      "id": "common-058",
+      "title": "処理不能の字体注記を組の決定から除き、履歴マニフェストの時点値の違反を共通の型v1alpha3の規則で報告する",
+      "requirements": [
+        "CORE-05",
+        "TIME-01",
+        "VAL-07",
+        "VAL-04"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-058/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-058.json",
+      "success": false,
+      "rejectedBy": "schema"
+    },
+    {
+      "id": "common-059",
+      "title": "処理しない版へ移すmigrationのASTの比較が処理不能",
+      "requirements": [
+        "CHG-02",
+        "CHG-04",
+        "VAL-04"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/invalid/common-059/repo.bundle",
+        "base": "49c8ce5430bc19c2d9ecf953d7e7b8f07c13f098",
+        "head": "342d874f4a52701c03dbb3b6cda6acc104d0602a"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-059.json",
+      "success": false
+    },
+    {
+      "id": "common-060",
+      "title": "処理しない版へ移すmigrationで、範囲の外の履歴マニフェストを変える",
+      "requirements": [
+        "CHG-02",
+        "CHG-04",
+        "VAL-04"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/invalid/common-060/repo.bundle",
+        "base": "49c8ce5430bc19c2d9ecf953d7e7b8f07c13f098",
+        "head": "819e9eea98cc67b2d57006ff9f58addf0e32eceb"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-060.json",
+      "success": false
+    },
+    {
+      "id": "common-061",
+      "title": "処理しない版の版パッケージを持つリポジトリに、正本のデータの外のファイルを加える",
+      "requirements": [
+        "CHG-02",
+        "CHG-04",
+        "VAL-04"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/valid/common-061/repo.bundle",
+        "base": "f2ab015bbadde12ebd6e76d288eaacf656a4a023",
+        "head": "59c22513775f844fa5bec9f15144c492141db8eb"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-061.json",
+      "success": true
+    },
+    {
+      "id": "common-062",
+      "title": "headそのものをbaseとして与える",
+      "requirements": [
+        "CHG-03"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/invalid/common-062/repo.bundle",
+        "base": "92c4da24ecce6907f3d8f24709c4b98db7091826",
+        "head": "92c4da24ecce6907f3d8f24709c4b98db7091826"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-062.json",
+      "success": false
+    },
+    {
+      "id": "common-063",
+      "title": "リポジトリにないcommitをbaseとして与える",
+      "requirements": [
+        "CHG-03"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/invalid/common-063/repo.bundle",
+        "base": "a2ed8ceb395f9c145df709722967a79fdb8e7942",
+        "head": "92c4da24ecce6907f3d8f24709c4b98db7091826"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-063.json",
+      "success": false
+    },
+    {
+      "id": "common-064",
+      "title": "headから親を辿って到達できないcommitをbaseとして与える",
+      "requirements": [
+        "CHG-03"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/invalid/common-064/repo.bundle",
+        "base": "d4b1aed2048ee1c825dc13d89e168efb250b2401",
+        "head": "92c4da24ecce6907f3d8f24709c4b98db7091826"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-064.json",
+      "success": false
+    },
+    {
+      "id": "common-065",
+      "title": "headそのものを旧履歴の境界とbaseの両方として与える",
+      "requirements": [
+        "CHG-03"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/invalid/common-065/repo.bundle",
+        "base": "92c4da24ecce6907f3d8f24709c4b98db7091826",
+        "head": "92c4da24ecce6907f3d8f24709c4b98db7091826",
+        "legacyBoundary": "92c4da24ecce6907f3d8f24709c4b98db7091826"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-065.json",
+      "success": false
     }
   ]
 }

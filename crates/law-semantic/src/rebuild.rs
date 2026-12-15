@@ -44,9 +44,9 @@ fn validator(version: &str) -> &'static jsonschema::Validator {
 }
 
 /// The common-type version of the combinations a rebuild report v1alpha2
-/// belongs to, from the version of the packages read with it: rows 8 to 10
-/// (`loj/v1alpha3`) use common/v1alpha2, row 12 (`loj/v1alpha4`)
-/// common/v1alpha3. Without a readable package, rows 8 to 10 are assumed.
+/// belongs to, from the version of the packages read with it: rows with
+/// `loj/v1alpha3` use common/v1alpha2, rows with `loj/v1alpha4`
+/// common/v1alpha3. Without a readable package, common/v1alpha2 is assumed.
 fn common_v2(repo: &Path, h: Option<&Value>) -> &'static str {
     let v4 = h
         .and_then(|h| crate::repository::versions(repo, h).ok())
@@ -197,8 +197,10 @@ fn load(repo: &Path, f: &mut Findings) -> Option<Value> {
     let Some(version) = version(&doc) else {
         f.push(
             RB,
-            crate::common::Diagnostic::error("REBR-01", REBUILD, "unsupported schemaVersion")
-                .with_code("loj-rebuild/v1alpha1/unsupported-version")
+            // VAL-04: the newest rebuild-report version of the combinations
+            // of common/v1alpha3, as the file's own version cannot be read.
+            crate::common::Diagnostic::error("REBR-01", REBUILD_V2, "unsupported schemaVersion")
+                .with_code("loj-rebuild/v1alpha2/unsupported-version")
                 .at_pointer(FILE, "/schemaVersion"),
         );
         f.incomplete.insert(RB);
@@ -376,7 +378,7 @@ mod tests {
             .collect()
     }
 
-    /// rebuild-006 of loj-rebuild/v1alpha2 (row 8) moved to row 12: the
+    /// rebuild-006 of loj-rebuild/v1alpha2 moved to `loj/v1alpha4`: the
     /// common types are named after common/v1alpha3, the report's own rules
     /// after loj-rebuild/v1alpha2, whatever the row.
     #[test]

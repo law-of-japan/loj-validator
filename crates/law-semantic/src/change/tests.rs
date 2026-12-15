@@ -219,11 +219,19 @@ fn asts_tell_unbuildable_revisions_from_unchecked_packages() {
             "{case_id}"
         );
     }
-    // An unsupported schemaVersion makes the package check incomplete (L0):
-    // the revision is not known to be unable to build an AST.
+    // An unsupported schemaVersion is unprocessable (VAL-04): the revision
+    // is not known to be unable to build an AST (CHG-04).
     let mut s = read_snapshot(&b, &commit, Some(RepositoryKind::Law)).unwrap();
     let law = s.directory.join(&s.packages[id]);
     std::fs::write(&law, "schemaVersion: loj/v9\n").unwrap();
+    s.build_asts(|_| true);
+    assert!(matches!(s.asts.get(id), Some(Ast::Unprocessable(_))));
+    // A package check that does not complete for another reason (a file
+    // that cannot be read) leaves it undetermined.
+    let mut s = read_snapshot(&b, &commit, Some(RepositoryKind::Law)).unwrap();
+    let law = s.directory.join(&s.packages[id]);
+    std::fs::remove_file(&law).unwrap();
+    std::fs::create_dir(&law).unwrap();
     s.build_asts(|_| true);
     assert_eq!(
         s.asts.get(id),
@@ -1108,9 +1116,59 @@ fn without_base_a_first_commit_is_checked_against_no_record() {
         r.diagnostics
     );
     assert_eq!(r.target["commit"], first);
-    // A `base` missing from the bundle stays undetermined.
-    let r = check(&s.bundle_head(&first), Some(&"0".repeat(40)), &first);
+    // A `head` missing from the bundle stays undetermined.
+    let r = check(&s.bundle_head(&first), None, &"0".repeat(40));
     assert_eq!(result(&r), ResultValue::Incomplete, "{:?}", r.diagnostics);
+}
+
+/// CHG-03 (common/v1alpha3): a `base` that is not in the repository, is
+/// `head` itself or is not reachable from `head` leaves the range unknown:
+/// no commit is checked, and the check fails rather than passing or being
+/// incomplete. With an unsuitable boundary too, both are reported, the
+/// boundary under common/v1alpha1 as before.
+#[test]
+fn an_unsuitable_base_fails_without_checking_any_commit() {
+    let s = Scratch::new();
+    let blob = s.run(&["hash-object", "-w", "--stdin"], Some(b""));
+    let spec = format!("100755 blob {blob}\thistory.yaml\n");
+    let tree = s.run(&["mktree"], Some(spec.as_bytes()));
+    let msg = "first\n\nLoJ-Change: revisionAdd\n";
+    let first = s.run(&["commit-tree", &tree, "-m", msg], None);
+    let msg = "second\n\nLoJ-Change: metadata\n";
+    let second = s.run(&["commit-tree", &tree, "-p", &first, "-m", msg], None);
+    // Another root, not reachable from `second`.
+    let other = s.run(&["commit-tree", &tree, "-m", "other root"], None);
+    let bundle = s.bundle_two(&second, &other);
+    let chg03 = || ("CHG-03".to_owned(), "common/v1alpha3".to_owned());
+    let range_findings = |r: &Report| {
+        r.diagnostics
+            .iter()
+            .map(|d| (d.rule.clone(), d.schema_version.clone()))
+            .collect::<Vec<_>>()
+    };
+    for base in [second.clone(), "0".repeat(40), other.clone()] {
+        let r = check(&bundle, Some(&base), &second);
+        assert_eq!(result(&r), ResultValue::Fail, "{base}: {:?}", r.diagnostics);
+        // The executable history.yaml of the first commit is not checked.
+        assert_eq!(range_findings(&r), [chg03()], "{base}");
+    }
+    let r = check_repository(
+        &bundle,
+        Some(&second),
+        &second,
+        Some(&second),
+        RepositoryKind::Law,
+    );
+    assert_eq!(result(&r), ResultValue::Fail);
+    assert_eq!(
+        range_findings(&r),
+        [chg03(), ("CHG-03".to_owned(), "common/v1alpha1".to_owned())]
+    );
+    // A suitable `base` checks the commits after it (the empty history
+    // manifest cannot be read, so the check is incomplete, but not failed).
+    let r = check(&bundle, Some(&first), &second);
+    assert_eq!(result(&r), ResultValue::Incomplete, "{:?}", r.diagnostics);
+    assert!(r.diagnostics.iter().all(|d| d.rule != "CHG-03"));
 }
 
 /// CHG-02: a symbolic link or submodule as canonical data fails the commit

@@ -37,13 +37,6 @@
           "source": {
             "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha1/types.schema.json#/$defs/localId"
           },
-          "glyphPreservation": {
-            "enum": [
-              "preserved",
-              "normalized",
-              "unknown"
-            ]
-          },
           "evidence": {
             "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha1/types.schema.json#/$defs/evidenceList"
           },
@@ -55,7 +48,6 @@
         "additionalProperties": false,
         "required": [
           "source",
-          "glyphPreservation",
           "evidence"
         ]
       },

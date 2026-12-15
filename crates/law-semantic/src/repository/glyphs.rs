@@ -353,9 +353,11 @@ fn load(repo: &Path, n: &str, f: &mut Findings) -> Option<Value> {
             let Some((sv, schema)) = version(&v).and_then(|sv| Some((sv, validator(sv)?))) else {
                 f.unprocessable(
                     EV,
+                    // VAL-04: the newest glyph-notes version of the
+                    // combinations of common/v1alpha3.
                     crate::common::Diagnostic::error(
                         "GLYPH-01",
-                        GLYPHS,
+                        super::GLYPHS_V3,
                         "unsupported schemaVersion",
                     )
                     .at_pointer(n, "/schemaVersion"),

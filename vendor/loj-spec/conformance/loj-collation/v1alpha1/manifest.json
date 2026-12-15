@@ -418,6 +418,28 @@
       },
       "expected": "conformance/loj-collation/v1alpha1/expected/coll-022.json",
       "success": false
+    },
+    {
+      "id": "coll-023",
+      "title": "大文字・小文字だけが違うschemaVersionの照合記録",
+      "requirements": [
+        "SRCM-01",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03",
+        "CORE-02",
+        "VAL-04"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/invalid/coll-023/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-023.json",
+      "success": false,
+      "rejectedBy": "schema"
     }
   ]
 }

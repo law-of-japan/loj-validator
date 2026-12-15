@@ -1,6 +1,6 @@
 //! Boundaries of `migration` beyond the fixed cases of common/v1alpha3. Each
-//! test edits the trees of common-014 (row 7 before, row 12 after the move)
-//! or common-015 (row 10 before) and checks one commit.
+//! test edits the trees of common-014 (`loj/v1alpha2` before, `loj/v1alpha4`
+//! after the move) or common-015 (`loj/v1alpha3` before) and checks one commit.
 use super::super::check;
 use crate::common::{Report, ResultValue};
 use crate::git::tests::Scratch;
@@ -319,7 +319,8 @@ fn a_loj_v1alpha3_package_moves_without_the_link_precondition() {
 #[test]
 fn an_unreadable_manifest_is_undetermined_not_kept() {
     let repo = Repo::new("common-014");
-    for text in ["schemaVersion: [\n", "law: {}\n"] {
+    {
+        let text = "schemaVersion: [\n";
         let r = repo.migrate(
             C014_BASE,
             &repo.moved(C014_BASE, vec![(PACKAGES[0], Some(text.to_owned()))]),
@@ -334,6 +335,38 @@ fn an_unreadable_manifest_is_undetermined_not_kept() {
             r.diagnostics.iter().any(|d| d.rule == "CHG-04"
                 && d.schema_version == "common/v1alpha3"
                 && d.message.contains("revision 98mj5vgx not compared")),
+            "{text:?}: {:?}",
+            r.diagnostics
+        );
+    }
+    // CHG-04 / VAL-04: a manifest without a version, or of a version this
+    // checker does not process, is unprocessable: the reason is reported
+    // under BASIC-01 of loj/v1alpha4, not as an undetermined CHG-04, and its
+    // version is not used to judge the range of the migration.
+    for text in [
+        "law: {}\n",
+        "schemaVersion: loj/v9alpha9\n",
+        "schemaVersion: Loj/v1alpha4\n",
+    ] {
+        let r = repo.migrate(
+            C014_BASE,
+            &repo.moved(C014_BASE, vec![(PACKAGES[0], Some(text.to_owned()))]),
+        );
+        assert_eq!(
+            result(&r),
+            ResultValue::Incomplete,
+            "{text:?}: {:?}",
+            r.diagnostics
+        );
+        assert!(
+            r.diagnostics.iter().any(|d| d.rule == "BASIC-01"
+                && d.schema_version == "loj/v1alpha4"
+                && d.code.ends_with("/unprocessable")),
+            "{text:?}: {:?}",
+            r.diagnostics
+        );
+        assert!(
+            r.diagnostics.iter().all(|d| d.rule != "CHG-04"),
             "{text:?}: {:?}",
             r.diagnostics
         );

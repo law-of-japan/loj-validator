@@ -299,53 +299,63 @@ impl Comparison<'_> {
     }
 }
 
-// A missing optional file has different semantics from a refused or unreadable one.
-fn optional(repo: &Path, store: &mut Store, file: &str, f: &mut Findings) -> Option<Value> {
-    let path = match store.paths.resolve_yaml(file) {
-        Ok(p) => p,
-        Err(e) if e.io && matches!(repo.join(file).try_exists(), Ok(false)) => return None,
-        Err(e) => {
-            f.note(
-                SM,
-                Class::Undetermined,
-                "SRCM-01",
-                COMMON,
-                e.message,
-                file,
-                "",
-            );
-            return None;
-        }
-    };
-    let Ok(Some(bytes)) = store.budget.read_file(&path) else {
+/// How an optional file of a revision was read.
+enum Optional {
+    /// The file is not there.
+    Missing,
+    /// The file was read but violates its format (reported).
+    Invalid,
+    /// The file could not be read, or its version cannot be read (VAL-04).
+    Unprocessable,
+    Read(Value),
+}
+
+/// Why an optional file is unprocessable (VAL-04): under the format rule of
+/// a collation record (COLL-01), else as an undetermined SRCM-01 note.
+fn unprocessable(file: &str, message: impl Into<String>, f: &mut Findings) {
+    if file.ends_with("/collation.yaml") {
+        f.unprocessable(
+            SM,
+            Diagnostic::error("COLL-01", COLL, message).at_pointer(file, ""),
+        );
+    } else {
         f.note(
             SM,
             Class::Undetermined,
             "SRCM-01",
             COMMON,
-            "Cannot read input within budget",
+            message,
             file,
             "",
         );
-        return None;
+    }
+}
+
+// A missing optional file has different semantics from a refused or unreadable one.
+fn optional(repo: &Path, store: &mut Store, file: &str, f: &mut Findings) -> Optional {
+    let path = match store.paths.resolve_yaml(file) {
+        Ok(p) => p,
+        Err(e) if e.io && matches!(repo.join(file).try_exists(), Ok(false)) => {
+            return Optional::Missing
+        }
+        Err(e) => {
+            unprocessable(file, e.message, f);
+            return Optional::Unprocessable;
+        }
     };
-    match crate::common::parse_yaml_bytes(bytes) {
-        Loaded::Ok(v, _) => Some(v),
+    let Ok(Some(bytes)) = store.budget.read_file(&path) else {
+        unprocessable(file, "Cannot read input within budget", f);
+        return Optional::Unprocessable;
+    };
+    match crate::common::parse_yaml_bytes(bytes, crate::common::kind_prefix(&path)) {
+        Loaded::Ok(v, _) => Optional::Read(v),
         Loaded::Invalid(msg) if file.ends_with("/collation.yaml") => {
             f.error(SM, "COLL-01", COLL, msg, file, "");
-            None
+            Optional::Invalid
         }
-        _ => {
-            f.note(
-                SM,
-                Class::Undetermined,
-                "SRCM-01",
-                COMMON,
-                "Cannot read input",
-                file,
-                "",
-            );
-            None
+        Loaded::Invalid(msg) | Loaded::Unreadable(msg) => {
+            unprocessable(file, format!("Cannot read input: {msg}"), f);
+            Optional::Unprocessable
         }
     }
 }
@@ -354,26 +364,29 @@ fn optional(repo: &Path, store: &mut Store, file: &str, f: &mut Findings) -> Opt
 /// lists in two or more entries (COLL-01), which are matched to no entry.
 type Entries<'a> = (HashMap<&'a str, &'a Value>, BTreeSet<&'a str>);
 
+/// The entries of a collation record; `None` when its version is unknown
+/// (VAL-04): then no entry is read, and the reason is reported under COLL-01.
 fn entries<'a>(
     doc: &'a Value,
     h: &Value,
     texts: Option<&glyphs::Texts>,
     file: &str,
     f: &mut Findings,
-) -> Entries<'a> {
+) -> Option<Entries<'a>> {
     let mut entries = HashMap::new();
     let mut duplicates = BTreeSet::new();
     if doc["schemaVersion"] != COLL {
-        f.note(
+        f.unprocessable(
             SM,
-            Class::Undetermined,
-            "VAL-04",
-            COMMON,
-            "Unknown collation version",
-            file,
-            "/schemaVersion",
+            Diagnostic::error(
+                "COLL-01",
+                COLL,
+                "Unsupported schemaVersion of the collation record",
+            )
+            .with_code("loj-collation/v1alpha1/unsupported-version")
+            .at_pointer(file, "/schemaVersion"),
         );
-        return (entries, duplicates);
+        return None;
     }
     static V: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
     let schema = V.get_or_init(|| {
@@ -394,7 +407,7 @@ fn entries<'a>(
         }
     });
     if !schema.is_valid(doc) {
-        return (entries, duplicates);
+        return Some((entries, duplicates));
     }
     for (i, entry) in list(&doc["entries"]).iter().enumerate() {
         bindings(h, &entry["evidence"], SM, file, f);
@@ -432,7 +445,7 @@ fn entries<'a>(
             }
         }
     }
-    (entries, duplicates)
+    Some((entries, duplicates))
 }
 
 /// SRCM-01: the nodes in the gaps of a partial text, which are not compared,
@@ -504,7 +517,10 @@ pub(super) fn check(
             .map(glyphs::Texts::from_ast);
         let doc = optional(repo, &mut store, &file, f);
         let mut entries = (HashMap::new(), BTreeSet::new());
-        if let Some(d) = &doc {
+        // SRCM-01: an unprocessable collation record is not read; every node
+        // of the revision is undetermined (`unprocessableCollation`).
+        let mut unprocessable = matches!(doc, Optional::Unprocessable);
+        if let Optional::Read(d) = &doc {
             if h["schemaVersion"] != HISTORY_V2 {
                 f.note(
                     SM,
@@ -515,8 +531,10 @@ pub(super) fn check(
                     &file,
                     "",
                 );
+            } else if let Some(read) = self::entries(d, h, texts.as_ref(), &file, f) {
+                entries = read;
             } else {
-                entries = self::entries(d, h, texts.as_ref(), &file, f);
+                unprocessable = true;
             }
         }
         let Some(texts) = texts else {
@@ -531,12 +549,11 @@ pub(super) fn check(
             );
             continue;
         };
-        let before = f.items.len();
         let glyphs = optional(repo, &mut store, &notes_path, f);
-        let notes = match glyphs.as_ref() {
-            None if f.items.len() == before => &[][..],
-            None => continue,
-            Some(d)
+        let notes = match &glyphs {
+            Optional::Missing => &[][..],
+            Optional::Invalid | Optional::Unprocessable => continue,
+            Optional::Read(d)
                 if d["revision"] == id
                     && glyphs::version(d)
                         .and_then(glyphs::validator)
@@ -544,7 +561,7 @@ pub(super) fn check(
             {
                 list(&d["notes"])
             }
-            Some(_) => {
+            Optional::Read(_) => {
                 f.note(
                     SM,
                     Class::Undetermined,
@@ -576,6 +593,8 @@ pub(super) fn check(
             f.applicable.insert(SM);
             let (result, reason) = if unresolved_gap {
                 ("undetermined", "unresolvedGap")
+            } else if unprocessable {
+                ("undetermined", "unprocessableCollation")
             } else if duplicates.contains(node.as_str()) {
                 ("undetermined", "duplicateEntry")
             } else {

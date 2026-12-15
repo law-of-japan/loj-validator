@@ -1,0 +1,12 @@
+schemaVersion: loj-history/v1alpha1
+record: {id: 5jr8n3y2qe}
+sources: []
+relations: []
+revisions:
+  - id: d5g8j3m6
+    origin: enactment
+    effective: {state: unknown}
+    applicability: {state: unsurveyed}
+    text: {status: absent}
+    status: active
+coverage: {state: unconfirmed}
