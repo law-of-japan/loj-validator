@@ -423,7 +423,8 @@ kind with no file fits any row. The rebuild report has its own table:
 row. A row's rules follow its common version, and a checker may leave rows of a newer
 common version unprocessed: `checks::with_newest_common` limits the rows to a common
 version (the `loj-history/v1alpha1` suite runs as a common/v1alpha1 checker because its
-cases expect that version for inputs that also fit row 13). For a `loj-rebuild/v1alpha2`
+cases expect that version for history-only inputs, which also fit row 11;
+loj-spec#396). For a `loj-rebuild/v1alpha2`
 report, the rebuild check states the reason with an error-class `REBR-01`
 diagnostic of that version (coded `/unprocessable`, so still `incomplete`)
 instead of `CORE-05`, as its REBR-01 requires. Files that cannot be read or declare an unknown version
@@ -450,7 +451,7 @@ are left out; their own checks report them as unprocessable.
 - VAL-03 asks a change check to record its `base` and legacy boundary with its
   target, but `target` of the common/v1alpha3 report schema allows only
   `repository`, `commit` and `path`. They are not recorded; the user-facing
-  documents (`conformance-levels.md`) say so.
+  documents (`conformance-levels.md`) say so (loj-spec#397).
 - Change checks are not combined: they compare snapshots package by package and
   Record by Record. Their diagnostics use common/v1alpha3 when either
   snapshot has a `loj-history/v1alpha2` history.
