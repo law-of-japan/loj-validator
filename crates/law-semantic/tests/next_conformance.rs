@@ -523,6 +523,132 @@ fn problems(case: &Value, expected: &Value, actual: &Actual) -> Vec<String> {
     problems
 }
 
+/// The rows of the CORE-05 table each suite's expected results assume
+/// (spec/README.md, "適合ケースが前提とする組"), keyed by the index's `suite`.
+const SUITE_ROWS: &[(&str, &[u8])] = &[
+    ("common/v1alpha1", &[1, 2, 4, 7]),
+    ("common/v1alpha3", &[11, 13]),
+    ("loj/v1alpha2", &[1, 2, 4, 7]),
+    ("loj/v1alpha3", &[3, 5, 6]),
+    ("loj/v1alpha4", &[11, 13]),
+    ("loj-history/v1alpha1", &[1, 2, 4, 7]),
+    ("loj-collation/v1alpha1", &[13]),
+    ("loj-glyphs/v1alpha1", &[1, 2]),
+    ("loj-glyphs/v1alpha2", &[4, 7]),
+    ("loj-glyphs/v1alpha3", &[13]),
+    ("loj-registry/v1alpha1", &[1, 4]),
+    ("loj-registry/v1alpha2", &[2, 7]),
+    ("loj-registry/v1alpha3", &[11, 13]),
+    ("loj-rebuild/v1alpha1", &[1, 2, 4, 7]),
+    ("loj-rebuild/v1alpha2", &[3, 5, 6, 11, 13]),
+];
+
+/// Cases whose expected results assume rows outside their suite's rows, run
+/// with the rows they assume instead. coll-010 of loj-collation/v1alpha1
+/// (rows 13) is a Record of loj/v1alpha4 and loj-history/v1alpha1, which
+/// fits row 11 only, and its title names row 11; with row 13 alone it is
+/// unprocessable (CORE-05), not the SRCM-01 result the case expects.
+const CASE_ROWS: &[(&str, &[u8])] = &[("coll-010", &[11])];
+
+fn suite_rows(suite: &str) -> &'static [u8] {
+    SUITE_ROWS
+        .iter()
+        .find(|(s, _)| *s == suite)
+        .unwrap_or_else(|| panic!("no rows for suite {suite}"))
+        .1
+}
+
+/// The table of the vendored spec/README.md, so that [`SUITE_ROWS`] cannot
+/// drift from the pinned specification.
+fn readme_suite_rows() -> Vec<(String, Vec<u8>)> {
+    let readme = fs::read_to_string(root().join("spec/README.md")).unwrap();
+    let section = readme
+        .split("\n## ")
+        .find(|s| s.starts_with("適合ケースが前提とする組"))
+        .expect("spec/README.md has the section of suite rows");
+    section
+        .lines()
+        .filter_map(|line| {
+            let cells: Vec<&str> = line
+                .strip_prefix('|')?
+                .strip_suffix('|')?
+                .split('|')
+                .map(str::trim)
+                .collect();
+            let [suite, rows] = cells[..] else {
+                panic!("unexpected row: {line}")
+            };
+            if suite == "スイート" || suite.starts_with("---") {
+                return None;
+            }
+            let rows = rows.split('・').map(|n| n.parse().unwrap()).collect();
+            Some((suite.to_owned(), rows))
+        })
+        .collect()
+}
+
+#[test]
+fn suite_rows_follow_the_specification() {
+    let readme = readme_suite_rows();
+    assert!(!readme.is_empty());
+    let mut ours: Vec<(String, Vec<u8>)> = SUITE_ROWS
+        .iter()
+        .map(|(s, r)| ((*s).to_owned(), r.to_vec()))
+        .collect();
+    let mut theirs = readme.clone();
+    ours.sort();
+    theirs.sort();
+    assert_eq!(ours, theirs, "SUITE_ROWS differs from spec/README.md");
+    let names: std::collections::BTreeSet<&str> = SUITE_ROWS.iter().map(|(s, _)| *s).collect();
+    assert_eq!(names.len(), SUITE_ROWS.len(), "a suite is listed twice");
+    // Every row is a row of the table.
+    for (suite, rows) in SUITE_ROWS {
+        assert!(
+            law_semantic::checks::with_combinations(rows, || ()).is_some(),
+            "{suite}: {rows:?}"
+        );
+    }
+    // Every suite of the vendored conformance cases has its rows.
+    for dir in SUITES {
+        let index = read_json(&root().join(format!("conformance/{dir}/manifest.json")));
+        let suite = index["suite"].as_str().unwrap();
+        assert!(names.contains(suite), "{dir}: {suite}");
+    }
+    assert_eq!(SUITES.len(), SUITE_ROWS.len());
+    // Every exception names a case of the vendored suites.
+    for (id, _) in CASE_ROWS {
+        assert!(
+            SUITES.iter().any(|dir| {
+                read_json(&root().join(format!("conformance/{dir}/manifest.json")))["cases"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|c| c["id"] == *id)
+            }),
+            "{id}"
+        );
+    }
+}
+
+/// The suite directories run by the tests below.
+const SUITES: &[&str] = &[
+    "v1alpha2",
+    "v1alpha3",
+    "v1alpha4",
+    "common/v1alpha1",
+    "common/v1alpha3",
+    "loj-collation/v1alpha1",
+    "loj-glyphs/v1alpha1",
+    "loj-glyphs/v1alpha2",
+    "loj-glyphs/v1alpha3",
+    "loj-history/v1alpha1",
+    "loj-registry/v1alpha1",
+    "loj-registry/v1alpha2",
+    "loj-registry/v1alpha3",
+    "loj-rebuild/v1alpha1",
+    "loj-rebuild/v1alpha2",
+];
+
 fn suite(name: &str) {
     let root = root();
     let index = read_json(&root.join(format!("conformance/{name}/manifest.json")));
@@ -553,20 +679,27 @@ fn suite(name: &str) {
         let expected = read_json(&root.join(case["expected"].as_str().unwrap()));
         let checks = selected(case, &expected);
         let suite = index["suite"].as_str().unwrap();
-        // The loj-history/v1alpha1 suite holds files of the rows of
-        // common/v1alpha1 only, and its expected results cite common/v1alpha1
-        // for history-only repositories, which under the whole table take
-        // row 11 of common/v1alpha3 (CORE-05, as common-057 expects). It is
-        // run as a checker of common/v1alpha1, which CORE-05 permits.
-        let actual = match suite {
-            "loj-history/v1alpha1" => {
-                law_semantic::checks::with_newest_common("common/v1alpha1", || {
-                    run(case, &checks, suite)
-                })
-                .unwrap()
-            }
-            _ => run(case, &checks, suite),
-        };
+        // CONF-01 (common/v1alpha3): a case is judged as the result of a
+        // checker that processes only the rows its suite assumes.
+        let id = case["id"].as_str().unwrap();
+        let rows = CASE_ROWS
+            .iter()
+            .find(|(c, _)| *c == id)
+            .map_or_else(|| suite_rows(suite), |(_, rows)| *rows);
+        let actual =
+            law_semantic::checks::with_combinations(rows, || run(case, &checks, suite)).unwrap();
+        if rows != suite_rows(suite) {
+            // The exception must stay needed: once the specification fixes
+            // the case or its suite's rows, drop it from CASE_ROWS.
+            let strict = law_semantic::checks::with_combinations(suite_rows(suite), || {
+                run(case, &checks, suite)
+            })
+            .unwrap();
+            assert!(
+                !problems(case, &expected, &strict).is_empty(),
+                "{id} passes with the rows of {suite}; remove it from CASE_ROWS"
+            );
+        }
         let mut problems = problems(case, &expected, &actual);
         if !report_schema.is_valid(&actual.report.to_json()) {
             problems.push("report does not match report.schema.json".into());
@@ -663,4 +796,73 @@ fn rebuild_v1alpha1() {
 #[test]
 fn rebuild_v1alpha2() {
     suite("loj-rebuild/v1alpha2");
+}
+
+fn history_structure(path: &str, rows: &[u8]) -> Value {
+    law_semantic::checks::with_combinations(rows, || {
+        law_semantic::checks::run_with_space(
+            &law_semantic::checks::Input::Repository(root().join(path)),
+            &[Check::HISTORY_STRUCTURE],
+            Some("loj"),
+        )
+        .to_json()
+    })
+    .unwrap()
+}
+
+/// CONF-01 (common/v1alpha3): an input that fits rows of two common versions
+/// takes its combination among the rows processed, so the diagnostics' rules
+/// follow them; an input that fits only rows left out is unprocessable.
+#[test]
+fn the_rows_processed_decide_the_combination_of_a_record() {
+    // A history-only repository of loj-history/v1alpha1 fits rows 1-7 and 11.
+    let history_only = "conformance/loj-history/v1alpha1/invalid/hist-015/repo";
+    for (rows, common) in [
+        (&[1, 2, 4, 7][..], "common/v1alpha1"),
+        (&[11, 13][..], "common/v1alpha3"),
+    ] {
+        let report = history_structure(history_only, rows);
+        assert_eq!(report["results"][0]["result"], "fail", "{rows:?}");
+        let diagnostics = report["diagnostics"].as_array().unwrap();
+        assert!(
+            diagnostics
+                .iter()
+                .any(|d| d["rule"] == "TIME-03" && d["schemaVersion"] == common),
+            "{rows:?}: {diagnostics:?}"
+        );
+        // Diagnostics of the common types follow the row; those of the
+        // history manifest keep its own version.
+        assert!(
+            diagnostics
+                .iter()
+                .filter(|d| d["schemaVersion"].as_str().unwrap().starts_with("common/"))
+                .all(|d| d["schemaVersion"] == common),
+            "{rows:?}: {diagnostics:?}"
+        );
+    }
+    // A repository of loj-history/v1alpha2 fits row 13 only.
+    let row_13 = "conformance/loj-collation/v1alpha1/valid/coll-003/repo";
+    assert_eq!(
+        history_structure(row_13, &[13])["results"][0]["result"],
+        "pass"
+    );
+    let report = history_structure(row_13, &[1, 2, 4, 7]);
+    assert_eq!(report["results"][0]["result"], "incomplete");
+    assert!(
+        report["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["rule"] == "CORE-05" && d["class"] == "undetermined"),
+        "{report}"
+    );
+}
+
+#[test]
+fn only_rows_of_the_table_restrict_the_checks() {
+    use law_semantic::checks::with_combinations;
+    assert_eq!(with_combinations(&[1, 13], || 1), Some(1));
+    for rows in [&[][..], &[8], &[12], &[0], &[11, 14]] {
+        assert_eq!(with_combinations(rows, || ()), None, "{rows:?}");
+    }
 }

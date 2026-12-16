@@ -16,6 +16,16 @@
         },
         "path": {
           "type": "string"
+        },
+        "base": {
+          "description": "The base given to a change check (CHG-03), recorded with commit as its head (VAL-03). Omitted when no base was given or the report holds no change check.",
+          "type": "string",
+          "minLength": 1
+        },
+        "legacyBoundary": {
+          "description": "The legacy boundary given to a change check (CHG-03), recorded with commit as its head (VAL-03). Omitted when no boundary was given or the report holds no change check.",
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -23,7 +33,7 @@
         "commit"
       ],
       "additionalProperties": false,
-      "$comment": "VAL-03: a result must identify the record version it was judged on."
+      "$comment": "VAL-03: a result must identify the record version it was judged on. For a change check, commit is the head."
     },
     "results": {
       "type": "array",

@@ -106,20 +106,23 @@ pub fn run_with_space(input: &Input, checks: &[Check], space: Option<&str>) -> R
     run_with_fetch(input, checks, space, None)
 }
 
-/// Run `f` with only the rows of the CORE-05 table whose common version is
-/// at most `common` (`common/v1alpha1`, `common/v1alpha2` or
-/// `common/v1alpha3`), as a checker of that common version does: CORE-05
-/// lets a checker leave rows unprocessed (MAY), and a Record that fits only
-/// the rows left out is unprocessable. `None` for an unknown common version.
-/// The restriction holds for the checks `f` runs on this thread.
-pub fn with_newest_common<T>(common: &str, f: impl FnOnce() -> T) -> Option<T> {
-    let newest = match common {
-        "common/v1alpha1" => 1,
-        "common/v1alpha2" => 2,
-        "common/v1alpha3" => 3,
-        _ => return None,
-    };
-    Some(crate::common::combination::with_newest_common(newest, f))
+/// Run `f` processing only the rows of the CORE-05 table numbered in `rows`.
+/// CONF-01 (common/v1alpha3) runs each conformance case so, with the rows its
+/// suite assumes (spec/README.md, "適合ケースが前提とする組"): a Record's
+/// combination is chosen among those rows only, and a Record that fits only
+/// rows left out is unprocessable (VAL-04). `None`, without running `f`, when
+/// `rows` is empty or names a number that is no row of the table. The
+/// restriction holds for the checks `f` runs on this thread; every other
+/// caller processes the whole table.
+pub fn with_combinations<T>(rows: &[u8], f: impl FnOnce() -> T) -> Option<T> {
+    let known: std::collections::BTreeSet<u8> = crate::common::combination::row_numbers().collect();
+    if rows.is_empty() || rows.iter().any(|r| !known.contains(r)) {
+        return None;
+    }
+    Some(crate::common::combination::with_rows(
+        &rows.iter().copied().collect(),
+        f,
+    ))
 }
 
 /// Optional source of missing artifacts. Receives only a SHA-256 hex digest and the remaining byte limit.
