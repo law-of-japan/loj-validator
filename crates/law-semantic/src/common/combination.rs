@@ -115,24 +115,39 @@ const fn rebuild_version(number: u8) -> &'static str {
 }
 
 std::thread_local! {
-    /// The newest common version whose rows this thread processes (`n` of
-    /// `common/v1alpha<n>`); see [`with_newest_common`].
-    static NEWEST_COMMON: std::cell::Cell<u8> = const { std::cell::Cell::new(3) };
+    /// The rows this thread processes, or `None` for the whole table; see
+    /// [`with_rows`].
+    static PROCESSED: std::cell::RefCell<Option<BTreeSet<u8>>> = const { std::cell::RefCell::new(None) };
 }
 
-/// Run `f` processing only the rows whose common version is `common/v1alpha1`
-/// up to `common/v1alpha<newest>`. CORE-05 lets a checker leave rows of the
-/// table unprocessed (MAY); the files that fit only those rows are then
-/// unprocessable. Every other caller processes the whole table.
-pub(crate) fn with_newest_common<T>(newest: u8, f: impl FnOnce() -> T) -> T {
-    struct Restore(u8);
+/// The numbers of the rows of the table, in order.
+pub(crate) fn row_numbers() -> impl Iterator<Item = u8> {
+    TABLE.iter().map(|c| c.number)
+}
+
+/// Run `f` processing only the rows numbered in `rows`, as CONF-01
+/// (common/v1alpha3) requires when a conformance case is run: a Record's
+/// combination (CORE-05) is chosen among those rows only, and a Record that
+/// fits only rows left out is unprocessable (VAL-04). Numbers that are no row
+/// of the table are ignored. Every other caller processes the whole table.
+pub(crate) fn with_rows<T>(rows: &BTreeSet<u8>, f: impl FnOnce() -> T) -> T {
+    struct Restore(Option<BTreeSet<u8>>);
     impl Drop for Restore {
         fn drop(&mut self) {
-            NEWEST_COMMON.with(|n| n.set(self.0));
+            let previous = self.0.take();
+            PROCESSED.with(|p| *p.borrow_mut() = previous);
         }
     }
-    let _restore = Restore(NEWEST_COMMON.with(|n| n.replace(newest)));
+    let _restore = Restore(PROCESSED.with(|p| p.replace(Some(rows.clone()))));
     f()
+}
+
+fn processed(number: u8) -> bool {
+    PROCESSED.with(|p| {
+        p.borrow()
+            .as_ref()
+            .is_none_or(|rows| rows.contains(&number))
+    })
 }
 
 /// The common version (`common/v1alpha<n>`) of a combination number.
@@ -182,11 +197,10 @@ impl Versions {
     fn fitting(&self) -> Vec<u8> {
         let fits =
             |set: &BTreeSet<&str>, version: Option<&str>| set.iter().all(|v| Some(*v) == version);
-        let newest = NEWEST_COMMON.with(std::cell::Cell::get);
         TABLE
             .iter()
             .filter(|c| {
-                c.common <= newest
+                processed(c.number)
                     && fits(&self.loj, Some(c.loj))
                     && fits(&self.history, Some(c.history))
                     && fits(&self.glyphs, Some(c.glyphs))
@@ -319,11 +333,11 @@ mod tests {
         );
     }
 
-    /// A checker may leave rows unprocessed (CORE-05): restricted to the rows
-    /// of common/v1alpha1, a history-only Record takes row 1, and a Record
-    /// that fits only later rows fits none.
+    /// CONF-01 (common/v1alpha3): restricted to the rows of a suite, a
+    /// Record takes its combination among them, and a Record that fits only
+    /// rows left out fits none.
     #[test]
-    fn rows_beyond_the_newest_processed_common_version_are_left_out() {
+    fn rows_left_out_are_not_processed() {
         let history_only = Versions {
             history: [HISTORY].into(),
             ..Default::default()
@@ -332,10 +346,33 @@ mod tests {
             history: [H2].into(),
             ..Default::default()
         };
-        with_newest_common(1, || {
+        with_rows(&[1, 2, 4, 7].into(), || {
             assert_eq!(history_only.fitting(), [1, 2, 4, 7]);
             assert_eq!(history_only.record_common(), Some("common/v1alpha1"));
             assert!(row_13.misfit().is_some());
+        });
+        with_rows(&[11, 13].into(), || {
+            assert_eq!(history_only.fitting(), [11]);
+            assert_eq!(history_only.record_common(), Some("common/v1alpha3"));
+            assert_eq!(row_13.record_combination(), Some(13));
+        });
+        // Rows that no common version bounds (loj-rebuild/v1alpha2: 3, 5, 6,
+        // 11 and 13): a history-only Record takes row 11, a Record of
+        // loj/v1alpha2 fits none.
+        with_rows(&[3, 5, 6, 11, 13].into(), || {
+            assert_eq!(history_only.record_combination(), Some(11));
+            assert!(versions(&[L2], &[], false, &[]).misfit().is_some());
+            assert_eq!(
+                versions(&[L3], &[], false, &[]).record_combination(),
+                Some(3)
+            );
+        });
+        // Nested restrictions restore the outer one.
+        with_rows(&[13].into(), || {
+            with_rows(&[1].into(), || {
+                assert_eq!(history_only.fitting(), [1]);
+            });
+            assert!(history_only.misfit().is_some());
         });
         // The whole table again once the restriction ends.
         assert_eq!(history_only.record_combination(), Some(11));

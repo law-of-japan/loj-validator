@@ -40,7 +40,7 @@
   - `space`が入力の登録空間と異なるRecordRefは、他の登録空間のRecordを指す。本版の検査は、一つの登録台帳だけを入力とするので、他の登録空間のRecordを未取得として報告しなければならない（MUST）。未取得の扱いは[VAL-04](#val-04-結果の値)による。L4の扱いは[XREF-01](10-cross-record.md)に、登録台帳の中の参照で同じ登録台帳での解決を求めるものは、その要件による。
   - 別の登録空間の同じRecord IDは、別のRecordである。Recordは登録空間とRecord IDの組で指すためである。
 - 登録空間の識別子が入力に与えられない場合は、その識別子を要する判定を判定不能として報告しなければならない（MUST）。その判定を不合格にしてはならない（MUST NOT）。識別子を要する判定は、`space`を書いたRecordRefの解決と、文字列表記（[FIXREF-02](08-references.md)）への変換である。登録台帳の検査でも同じく、`space`を書いた`replacedBy`の`record`が同じ登録空間かを判定不能とし、同じ登録台帳での解決の要求（[REG-02](../../loj-registry/v1alpha3/01-registry.md)）の違反にしない。
-- 判定の結果には、対象とした記録版（リポジトリ、正本のcommit等）を記録しなければならない（MUST）。変更検査では、リポジトリ、`head`、与えた`base`と旧履歴の境界（[CHG-03](07-changes.md#chg-03-種類の宣言)）を記録する。変更検査の結果は、これらで決まる範囲のcommitについての結果であり、範囲の外のcommitの合格を示さない。
+- 判定の結果には、対象とした記録版（リポジトリ、正本のcommit等）を記録しなければならない（MUST）。変更検査では、リポジトリ、`head`、与えた`base`と旧履歴の境界（[CHG-03](07-changes.md#chg-03-種類の宣言)）を記録する。[報告のschema](../../../schemas/common/v1alpha3/report.schema.json)では、`target`の`repository`と`commit`に記録版のリポジトリとcommit（変更検査では`head`）を、変更検査で与えた`base`と旧履歴の境界を`target`の`base`と`legacyBoundary`に記録する。変更検査の結果は、これらで決まる範囲のcommitについての結果であり、範囲の外のcommitの合格を示さない。
 - どの記録版についての判定かを特定できない結果を、適合の主張に使ってはならない（MUST NOT）。
 
 ## VAL-04 結果の値
