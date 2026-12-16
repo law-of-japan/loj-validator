@@ -104,7 +104,38 @@ pub fn check_repository(
         head,
         legacy_boundary,
     };
-    check_bundle(&b, f, report, &range, repository, &LIMITS)
+    let mut compared_v3 = false;
+    let mut r = check_bundle(&b, f, report, &range, repository, &LIMITS, &mut compared_v3);
+    record_range(&mut r, &range, compared_v3);
+    r
+}
+
+/// VAL-03 (common/v1alpha3): a change check records the `base` and the legacy
+/// boundary it was given, as `base` and `legacyBoundary` of `target`, next to
+/// `commit` (its `head`). Only a report of common/v1alpha3 has them: the
+/// `target` of the common/v1alpha1 and v1alpha2 report schemas holds no
+/// other field. The report is of common/v1alpha3 on the same condition as
+/// its diagnostics: a commit was compared under its rules (a history
+/// manifest of loj-history/v1alpha2 on either side, see `Change::common`),
+/// or a diagnostic cites it (a migration, a `base` that fails CHG-03). A
+/// value is recorded as given, and only when given and nonempty.
+fn record_range(report: &mut Report, range: &Range, compared_v3: bool) {
+    let v3 = compared_v3
+        || report
+            .diagnostics
+            .iter()
+            .any(|d| d.schema_version == migration::COMMON);
+    if !v3 {
+        return;
+    }
+    for (key, value) in [
+        ("base", range.base),
+        ("legacyBoundary", range.legacy_boundary),
+    ] {
+        if let Some(value) = value.filter(|v| !v.is_empty()) {
+            report.target.entry(key).or_insert_with(|| json!(value));
+        }
+    }
 }
 
 /// The commits a change check covers, as given by the caller.
@@ -177,6 +208,7 @@ fn check_bundle(
     range: &Range,
     repository: RepositoryKind,
     limits: &Limits,
+    compared_v3: &mut bool,
 ) -> Report {
     let start = Instant::now();
     let base = match range.base.map(|base| b.commit(base)).transpose() {
@@ -356,6 +388,7 @@ fn check_bundle(
                 common: policy::common_of(before, after),
                 ..change
             };
+            *compared_v3 |= change.common == migration::COMMON;
             change.check_snapshots(
                 parent.map(String::as_str),
                 before,

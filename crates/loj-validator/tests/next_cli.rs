@@ -295,6 +295,53 @@ fn change_and_reference() {
         .is_some_and(|c| c.len() == 40));
 }
 
+/// VAL-03: a change check of common/v1alpha3 shows the `base` and legacy
+/// boundary it recorded, in JSON and in text; one of common/v1alpha1 has
+/// neither.
+#[test]
+fn change_reports_show_the_recorded_range() {
+    let c = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../vendor/loj-spec/conformance/common"
+    );
+    let head = "92c4da24ecce6907f3d8f24709c4b98db7091826";
+    let bundle = format!("{c}/v1alpha3/invalid/common-065/repo.bundle");
+    let args = [
+        "check".to_owned(),
+        bundle,
+        format!("--head={head}"),
+        format!("--base={head}"),
+        format!("--legacy-boundary={head}"),
+    ];
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let (code, r) = json(&args);
+    assert_eq!(code, 1, "{r}");
+    assert_eq!(r["target"]["commit"], head);
+    assert_eq!(r["target"]["base"], head);
+    assert_eq!(r["target"]["legacyBoundary"], head);
+    let (code, text) = run(&args);
+    assert_eq!(code, 1, "{text}");
+    assert!(
+        text.starts_with(&format!(
+            "target: commit {head} (base {head}, legacyBoundary {head})\n"
+        )),
+        "{text}"
+    );
+    let head = "70a843cb063993a7119820ea1504689dca39c49b";
+    let args = [
+        "check".to_owned(),
+        format!("{c}/v1alpha1/valid/common-065/repo.bundle"),
+        format!("--head={head}"),
+        "--legacy-boundary=106dac1ef387d3ac814f2e858975588c915fdc03".to_owned(),
+    ];
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let (code, r) = json(&args);
+    assert_eq!(code, 0, "{r}");
+    assert!(r["target"].get("legacyBoundary").is_none(), "{r}");
+    let (_, text) = run(&args);
+    assert!(!text.contains("target:"), "{text}");
+}
+
 #[test]
 fn registration_space_and_record_selection_are_explicit_cli_inputs() {
     for arg in [

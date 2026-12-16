@@ -90,7 +90,7 @@ YAMLやMarkdownがバイトの規則に反するファイルは、`schemaVersion
 
 JSONは必ず `target.repository`・`target.commit`、`results`、`diagnostics`を含みます。
 ディレクトリ入力の `target.commit` は空文字であり、特定の記録版への適合の主張には使えません。
-bundle入力では特定できたcommitを返します。L3/L4のRecord別結果は `--record ID` で選択します。
+bundle入力では特定できたcommitを返します。変更検査では`target.commit`が`--head`のcommitで、報告の共通の版が`common/v1alpha3`のときは、与えた`--base`と`--legacy-boundary`を`target.base`と`target.legacyBoundary`に記録し、人が読む出力の先頭にも`target:`の行で示します。`common/v1alpha1`・`common/v1alpha2`の報告には記録しないので、実行した引数と合わせて保存してください。L3/L4のRecord別結果は `--record ID` で選択します。
 省略時は全体の集計です。選択時はそのRecordの判定だけを返すため、照合に不要な別Recordの読込失敗は含みません。
 `--record`は法令リポジトリ/L4入力、`--registration-space`は登録台帳を伴う入力、`--ast`は版パッケージ入力でだけ使えます。
 Rust APIでは `Report.records` からRecord別報告を取得できます。
