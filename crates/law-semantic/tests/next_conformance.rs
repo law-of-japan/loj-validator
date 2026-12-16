@@ -523,6 +523,44 @@ fn problems(case: &Value, expected: &Value, actual: &Actual) -> Vec<String> {
     problems
 }
 
+/// VAL-03: a change check records with `target` the `base` and legacy
+/// boundary it was given, as `base` and `legacyBoundary`, where the report
+/// schema has them (common/v1alpha3). The common/v1alpha1 suite's reports
+/// keep the `target` of its schema.
+fn change_target(case: &Value, suite: &str, report: &Value) -> Vec<String> {
+    let input = &case["input"];
+    let target = &report["target"];
+    let mut problems = Vec::new();
+    if target["commit"].as_str().is_none_or(str::is_empty)
+        && report["results"][0]["result"] != "incomplete"
+    {
+        problems.push(format!("target has no commit: {target}"));
+    }
+    // A report with a diagnostic of common/v1alpha3 is of that version and
+    // must record the range; one without may still be (a commit compared
+    // under its rules, which the report does not show), so a value recorded
+    // there must be the one given. a_change_check_records_its_base_and_legacy_boundary
+    // tests a report of common/v1alpha3 without diagnostics.
+    let v3 = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|d| d["schemaVersion"] == "common/v1alpha3");
+    for (given, recorded) in [("base", "base"), ("legacyBoundary", "legacyBoundary")] {
+        let want = match suite {
+            "common/v1alpha3" if v3 || target.get(recorded).is_some() => input.get(given),
+            _ => None,
+        };
+        if target.get(recorded) != want {
+            problems.push(format!(
+                "target {recorded}: expected {want:?}, got {:?}",
+                target.get(recorded)
+            ));
+        }
+    }
+    problems
+}
+
 /// The rows of the CORE-05 table each suite's expected results assume
 /// (spec/README.md, "適合ケースが前提とする組"), keyed by the index's `suite`.
 const SUITE_ROWS: &[(&str, &[u8])] = &[
@@ -701,6 +739,9 @@ fn suite(name: &str) {
             );
         }
         let mut problems = problems(case, &expected, &actual);
+        if case["input"]["kind"] == "change" {
+            problems.extend(change_target(case, suite, &actual.report.to_json()));
+        }
         if !report_schema.is_valid(&actual.report.to_json()) {
             problems.push("report does not match report.schema.json".into());
         }
@@ -865,4 +906,88 @@ fn only_rows_of_the_table_restrict_the_checks() {
     for rows in [&[][..], &[8], &[12], &[0], &[11, 14]] {
         assert_eq!(with_combinations(rows, || ()), None, "{rows:?}");
     }
+}
+
+fn change(bundle: &str, base: Option<&str>, head: &str, boundary: Option<&str>) -> Value {
+    law_semantic::checks::run_with_space(
+        &law_semantic::checks::Input::Change {
+            repository: law_semantic::checks::RepositoryKind::Law,
+            bundle: root().join(bundle),
+            base: base.map(Into::into),
+            head: head.into(),
+            legacy_boundary: boundary.map(Into::into),
+        },
+        &[Check::CHANGE],
+        Some("loj"),
+    )
+    .to_json()
+}
+
+/// VAL-03 (common/v1alpha3): a change check records the `base` and legacy
+/// boundary it was given, each only when given, and only in a report of
+/// common/v1alpha3, whose schema has them.
+#[test]
+fn a_change_check_records_its_base_and_legacy_boundary() {
+    let v3 = law_semantic::common::validator(
+        include_str!("../../../vendor/loj-spec/schemas/common/v1alpha3/report.schema.json"),
+        &[include_str!(
+            "../../../vendor/loj-spec/schemas/common/v1alpha3/types.schema.json"
+        )],
+    );
+    let v1 = law_semantic::common::validator(
+        include_str!("../../../vendor/loj-spec/schemas/common/v1alpha1/report.schema.json"),
+        &[include_str!(
+            "../../../vendor/loj-spec/schemas/common/v1alpha3/types.schema.json"
+        )],
+    );
+    let fields = |r: &Value| {
+        (
+            r["target"].get("base").cloned(),
+            r["target"].get("legacyBoundary").cloned(),
+        )
+    };
+    // A repository of loj-history/v1alpha1 with a legacy boundary (common-065,
+    // 066): its commits are compared under common/v1alpha1, whose report
+    // schema has no place for them.
+    let bundle = "conformance/common/v1alpha1/valid/common-065/repo.bundle";
+    let head = "70a843cb063993a7119820ea1504689dca39c49b";
+    let boundary = "106dac1ef387d3ac814f2e858975588c915fdc03";
+    let base = "43922c828b2701a9d2e2f6bddb735e8785e65e40";
+    let r = change(bundle, Some(base), head, Some(boundary));
+    assert_eq!(r["results"][0]["result"], "pass", "{r}");
+    assert_eq!(r["target"]["commit"], head);
+    assert_eq!(fields(&r), (None, None));
+    assert!(v1.is_valid(&r), "{r}");
+    // Both given, unsuitable: CHG-03 of common/v1alpha3 for `base`
+    // (common-065 of common/v1alpha3).
+    let bundle = "conformance/common/v1alpha3/invalid/common-065/repo.bundle";
+    let head = "92c4da24ecce6907f3d8f24709c4b98db7091826";
+    let r = change(bundle, Some(head), head, Some(head));
+    assert_eq!(r["results"][0]["result"], "fail", "{r}");
+    assert_eq!(fields(&r), (Some(json!(head)), Some(json!(head))));
+    assert!(v3.is_valid(&r), "{r}");
+    // A repository of loj-history/v1alpha2 (common-036), compared under
+    // common/v1alpha3, with and without `base`.
+    let bundle = "conformance/common/v1alpha3/valid/common-036/repo.bundle";
+    let head = "89a83dbdaadb629db03799262fcbb8a54f07b5e3";
+    let base = "4f6f40b545150e3521902578fde9bd0ad71a20e5";
+    let r = change(bundle, Some(base), head, None);
+    assert_eq!(fields(&r), (Some(json!(base)), None));
+    assert!(v3.is_valid(&r), "{r}");
+    let r = change(bundle, None, head, None);
+    assert_eq!(r["target"]["commit"], head);
+    assert_eq!(fields(&r), (None, None));
+    // An unsuitable `base` fails CHG-03 of common/v1alpha3 before any commit
+    // is compared, and is recorded as given (common-063).
+    let bundle = "conformance/common/v1alpha3/invalid/common-063/repo.bundle";
+    let missing = "a2ed8ceb395f9c145df709722967a79fdb8e7942";
+    let r = change(
+        bundle,
+        Some(missing),
+        "92c4da24ecce6907f3d8f24709c4b98db7091826",
+        None,
+    );
+    assert_eq!(r["results"][0]["result"], "fail", "{r}");
+    assert_eq!(fields(&r), (Some(json!(missing)), None));
+    assert!(v3.is_valid(&r), "{r}");
 }

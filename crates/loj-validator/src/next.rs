@@ -26,6 +26,8 @@ pub const USAGE: &str =
   branch started on a legacy repository commit: it and its ancestors are not
   checked, and its children are checked as first commits. It is never inferred;
   one that is not an ancestor of --head (or is given for a registry) fails CHG-03.
+  A change report of common/v1alpha3 records the given --base and
+  --legacy-boundary as target.base and target.legacyBoundary (VAL-03).
   --registration-space SPACE supplies the registry space ([a-z][a-z0-9-]*);
   no default is inferred from space.yaml. --record ID selects a repository/records report.
   --ast is package-only; --registration-space requires a registry input.
@@ -313,6 +315,22 @@ pub fn execute(args: &Args) -> (String, i32) {
         );
     }
     let mut s = String::new();
+    // VAL-03: the range a change check recorded (common/v1alpha3 reports).
+    let range: Vec<String> = ["base", "legacyBoundary"]
+        .iter()
+        .filter_map(|k| Some(format!("{k} {}", report.target.get(*k)?.as_str()?)))
+        .collect();
+    if !range.is_empty() {
+        s.push_str(&format!(
+            "target: commit {} ({})\n",
+            report
+                .target
+                .get("commit")
+                .and_then(|c| c.as_str())
+                .unwrap_or(""),
+            range.join(", ")
+        ));
+    }
     for (c, r) in &report.results {
         s.push_str(&format!("{}: {}\n", c.label(), r.as_str()));
     }

@@ -326,6 +326,7 @@ fn git_failure_is_incomplete_not_a_finding() {
         },
         RepositoryKind::Law,
         &LIMITS,
+        &mut false,
     );
     assert_eq!(result(&r), ResultValue::Incomplete);
     assert!(
@@ -730,6 +731,7 @@ fn check_with(path: &Path, base: Option<&str>, head: &str, limits: &Limits) -> R
         &range,
         RepositoryKind::Law,
         limits,
+        &mut false,
     )
 }
 
@@ -1316,4 +1318,59 @@ fn links_and_submodules_are_judged_by_mode() {
             r.diagnostics
         );
     }
+}
+
+/// VAL-03 (common/v1alpha3): `base` and `legacyBoundary` are recorded as
+/// given, each only when given and nonempty, and only in a report of
+/// common/v1alpha3; a merged report keeps the values of the first.
+#[test]
+fn the_given_range_is_recorded_only_in_a_report_of_common_v1alpha3() {
+    let range = |base, legacy_boundary| Range {
+        base,
+        head: "h",
+        legacy_boundary,
+    };
+    let fields = |r: &Report| {
+        (
+            r.target.get("base").cloned(),
+            r.target.get("legacyBoundary").cloned(),
+        )
+    };
+    for (base, boundary) in [
+        (Some("b"), Some("l")),
+        (Some("b"), None),
+        (None, Some("l")),
+        (None, None),
+        (Some(""), Some("")),
+    ] {
+        let want = (
+            base.filter(|b| !b.is_empty()).map(|b| json!(b)),
+            boundary.filter(|b| !b.is_empty()).map(|b| json!(b)),
+        );
+        // Compared under common/v1alpha3.
+        let mut r = Report::default();
+        record_range(&mut r, &range(base, boundary), true);
+        assert_eq!(fields(&r), want, "{base:?} {boundary:?}");
+        // A diagnostic of common/v1alpha3.
+        let mut r = Report::default();
+        r.diagnostics.push(crate::common::Diagnostic::error(
+            "CHG-03",
+            "common/v1alpha3",
+            "x",
+        ));
+        record_range(&mut r, &range(base, boundary), false);
+        assert_eq!(fields(&r), want, "{base:?} {boundary:?}");
+        // A report of common/v1alpha1.
+        let mut r = Report::default();
+        r.diagnostics
+            .push(crate::common::Diagnostic::error("CHG-03", COMMON, "x"));
+        record_range(&mut r, &range(base, boundary), false);
+        assert_eq!(fields(&r), (None, None), "{base:?} {boundary:?}");
+    }
+    let mut first = Report::default();
+    record_range(&mut first, &range(Some("b1"), Some("l1")), true);
+    let mut second = Report::default();
+    record_range(&mut second, &range(Some("b2"), Some("l2")), true);
+    first.merge(second);
+    assert_eq!(fields(&first), (Some(json!("b1")), Some(json!("l1"))));
 }

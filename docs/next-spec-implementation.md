@@ -455,10 +455,17 @@ are left out; their own checks report them as unprocessable.
   version, then the smallest row). A Record that fits none is left out, every
   category is incomplete and the Record gets one unprocessable `CORE-05` error of
   common/v1alpha3.
-- VAL-03 asks a change check to record its `base` and legacy boundary with its
-  target; since loj-spec 0f0880b, `target` of the common/v1alpha3 report schema
-  has optional `base` and `legacyBoundary` for them. They are not recorded yet
-  (issue #149); the user-facing documents (`conformance-levels.md`) say so.
+- VAL-03 (common/v1alpha3) asks a change check to record its `base` and legacy
+  boundary with its target, as `base` and `legacyBoundary` of `target` next to
+  `commit` (the `head`). They are recorded as given, each only when given, and
+  only in a report of common/v1alpha3, since the `target` of the common/v1alpha1
+  and v1alpha2 report schemas allows nothing else. The condition is the one of
+  the change check's diagnostics: a commit compared with a `loj-history/v1alpha2`
+  history manifest on either side, or a diagnostic of common/v1alpha3 (a
+  migration, an unsuitable `base`, CHG-03). A check that ends with only
+  common/v1alpha1 findings (an unsuitable boundary alone), or whose commits are
+  all compared under common/v1alpha1, does not record them. `Report::merge`
+  keeps the first report's values.
 - Change checks are not combined: they compare snapshots package by package and
   Record by Record. Their diagnostics use common/v1alpha3 when either
   snapshot has a `loj-history/v1alpha2` history.
