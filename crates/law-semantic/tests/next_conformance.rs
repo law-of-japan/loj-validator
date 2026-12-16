@@ -536,11 +536,19 @@ fn change_target(case: &Value, suite: &str, report: &Value) -> Vec<String> {
     {
         problems.push(format!("target has no commit: {target}"));
     }
+    // A report with a diagnostic of common/v1alpha3 is of that version and
+    // must record the range; one without may still be (a commit compared
+    // under its rules, which the report does not show), so a value recorded
+    // there must be the one given. a_change_check_records_its_base_and_legacy_boundary
+    // tests a report of common/v1alpha3 without diagnostics.
+    let v3 = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|d| d["schemaVersion"] == "common/v1alpha3");
     for (given, recorded) in [("base", "base"), ("legacyBoundary", "legacyBoundary")] {
-        // A report of common/v1alpha3 records the value as given; whether
-        // the report is of that version is tested apart.
-        let want = match (suite, target.get(recorded)) {
-            ("common/v1alpha3", Some(_)) => input.get(given),
+        let want = match suite {
+            "common/v1alpha3" if v3 || target.get(recorded).is_some() => input.get(given),
             _ => None,
         };
         if target.get(recorded) != want {
