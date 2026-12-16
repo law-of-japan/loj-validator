@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `50909a63453c01d0da831f21ad0d449077a6c076`, vendored as
+Target: loj-spec commit `0f0880bfce0c1b85bd912af3ec39d11cd8a165f6`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -420,11 +420,18 @@ unprocessable (VAL-04): `incomplete`, with one `CORE-05` diagnostic of class
 `undetermined` (rule of `common/v1alpha1`), and no other finding of that check. A
 kind with no file fits any row. The rebuild report has its own table:
 `loj-rebuild/v1alpha1` fits rows 1, 2, 4 and 7, `loj-rebuild/v1alpha2` every other
-row. A row's rules follow its common version, and a checker may leave rows of a newer
-common version unprocessed: `checks::with_newest_common` limits the rows to a common
-version (the `loj-history/v1alpha1` suite runs as a common/v1alpha1 checker because its
-cases expect that version for history-only inputs, which also fit row 11;
-loj-spec#396). For a `loj-rebuild/v1alpha2`
+row. A row's rules follow its common version. The CLI processes every row; when a
+Record fits several, it takes the one of the newest common version, then the smallest
+number. CONF-01 (common/v1alpha3) judges each conformance case as the result of a
+checker that processes only the rows its suite assumes (spec/README.md,
+"適合ケースが前提とする組"): `checks::with_combinations` limits the rows, and
+`next_conformance.rs` runs every suite with its rows, checked against the table of the
+vendored `spec/README.md`. So a history-only repository of `loj-history/v1alpha1`
+(rows 1–7 and 11) takes row 1 in that suite (rows 1, 2, 4 and 7) and row 11 in
+common/v1alpha3 (rows 11 and 13). One case is run with other rows: coll-010 of
+`loj-collation/v1alpha1` (row 13) is a Record of row 11 only, as its title says, and
+expects a source-match result, not the unprocessable result row 13 alone gives; the
+test checks that the exception is still needed. For a `loj-rebuild/v1alpha2`
 report, the rebuild check states the reason with an error-class `REBR-01`
 diagnostic of that version (coded `/unprocessable`, so still `incomplete`)
 instead of `CORE-05`, as its REBR-01 requires. Files that cannot be read or declare an unknown version
@@ -449,9 +456,9 @@ are left out; their own checks report them as unprocessable.
   category is incomplete and the Record gets one unprocessable `CORE-05` error of
   common/v1alpha3.
 - VAL-03 asks a change check to record its `base` and legacy boundary with its
-  target, but `target` of the common/v1alpha3 report schema allows only
-  `repository`, `commit` and `path`. They are not recorded; the user-facing
-  documents (`conformance-levels.md`) say so (loj-spec#397).
+  target; since loj-spec 0f0880b, `target` of the common/v1alpha3 report schema
+  has optional `base` and `legacyBoundary` for them. They are not recorded yet
+  (issue #149); the user-facing documents (`conformance-levels.md`) say so.
 - Change checks are not combined: they compare snapshots package by package and
   Record by Record. Their diagnostics use common/v1alpha3 when either
   snapshot has a `loj-history/v1alpha2` history.
