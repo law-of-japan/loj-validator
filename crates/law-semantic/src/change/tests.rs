@@ -1389,8 +1389,8 @@ fn the_given_range_is_recorded_only_in_a_report_of_common_v1alpha3() {
 /// CHG-06 (CHG-03 before common/v1alpha3): a merge commit and a first
 /// commit declaring another kind are not compared, so they are reported under
 /// the rules their own tree is read by (CORE-05). A history-only Record fits
-/// rows 1-7 and 11: every row processed, it takes row 11 (common/v1alpha3);
-/// with rows 1, 2, 4 and 7 only, row 1 (common/v1alpha1).
+/// rows 1, 3, 4, 5 and 11: every row processed, it takes row 11 (common/v1alpha3);
+/// with rows 1 and 4 only, row 1 (common/v1alpha1).
 #[test]
 fn uncompared_commits_follow_the_combination_of_their_tree() {
     let s = Scratch::new();
@@ -1458,7 +1458,7 @@ fn uncompared_commits_follow_the_combination_of_their_tree() {
     let r = check(&bundle, None, &merge);
     assert_eq!(result(&r), ResultValue::Fail);
     assert_eq!(errors(&r), expected("CHG-06", "common/v1alpha3"));
-    let r = crate::common::combination::with_rows(&BTreeSet::from([1, 2, 4, 7]), || {
+    let r = crate::common::combination::with_rows(&BTreeSet::from([1, 4]), || {
         check(&bundle, None, &merge)
     });
     assert_eq!(result(&r), ResultValue::Fail);

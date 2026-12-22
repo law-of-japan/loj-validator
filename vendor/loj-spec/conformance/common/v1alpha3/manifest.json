@@ -290,7 +290,7 @@
     },
     {
       "id": "common-014",
-      "title": "組7から組11へ報告と両版を同時に移す",
+      "title": "組4から組11へ報告と両版を同時に移す",
       "requirements": [
         "AST-03",
         "CHG-01",
@@ -310,7 +310,7 @@
     },
     {
       "id": "common-015",
-      "title": "再構築報告を持つ組5・6から組11へ両版を移す",
+      "title": "再構築報告を持つ組5から組11へ両版を移す",
       "requirements": [
         "AST-03",
         "CHG-01",
@@ -1616,6 +1616,67 @@
       },
       "expected": "conformance/common/v1alpha3/expected/common-081.json",
       "success": true
+    },
+    {
+      "id": "common-082",
+      "title": "組11のRecordをloj-registry/v1alpha1の登録台帳と読む",
+      "requirements": [
+        "CORE-05",
+        "XREF-01"
+      ],
+      "check": "L4",
+      "category": "relationResolution",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-082/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-082/source"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-082.json",
+      "success": true
+    },
+    {
+      "id": "common-083",
+      "title": "組11のRecordとloj-registry/v1alpha1の登録台帳で、別名で書いた関係の起点",
+      "requirements": [
+        "CORE-05",
+        "VAL-03",
+        "XREF-01"
+      ],
+      "check": "L4",
+      "category": "relationResolution",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-083/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-083/source"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-083.json",
+      "success": true
+    },
+    {
+      "id": "common-084",
+      "title": "版の違うRecordのファイルが混ざる登録台帳",
+      "requirements": [
+        "CORE-05",
+        "VAL-04"
+      ],
+      "check": "L4",
+      "category": "relationResolution",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/invalid/common-084/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/invalid/common-084/source"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-084.json",
+      "success": false
     }
   ]
 }

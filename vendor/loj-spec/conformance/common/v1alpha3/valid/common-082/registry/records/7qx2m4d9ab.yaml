@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "loj-registry/v1alpha1",
+  "id": "7qx2m4d9ab",
+  "status": "active",
+  "identity": {
+    "evidence": [
+      {
+        "source": "sample",
+        "locator": "一頁"
+      }
+    ],
+    "verification": {
+      "state": "confirmed"
+    }
+  },
+  "collection": {
+    "state": "collected"
+  },
+  "repository": {
+    "location": "https://example.org/7qx2m4d9ab",
+    "canonicalBranch": "main"
+  },
+  "sources": [
+    {
+      "id": "sample",
+      "kind": "other",
+      "title": "架空資料",
+      "glyphPreservation": "preserved"
+    }
+  ],
+  "numbers": [],
+  "externalIds": [],
+  "aliases": [
+    {
+      "id": "kumo-hokan-ho",
+      "evidence": [
+        {
+          "source": "sample",
+          "locator": "一頁"
+        }
+      ],
+      "verification": {
+        "state": "confirmed"
+      }
+    }
+  ]
+}

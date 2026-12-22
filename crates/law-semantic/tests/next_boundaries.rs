@@ -1120,7 +1120,7 @@ fn scope_labels_naming_appendices_are_undetermined() {
 
 /// TYPE-07 aligns scope labels for loj/v1alpha4 versions as for loj/v1alpha3,
 /// and reports with common/v1alpha3, the common version of the combinations
-/// with loj/v1alpha4 (CORE-05 combinations 11 to 13).
+/// with loj/v1alpha4 (CORE-05 combinations 11 and 13).
 #[test]
 fn scope_labels_are_aligned_for_loj_v1alpha4_versions() {
     for (case, result, class) in [
@@ -1655,10 +1655,10 @@ fn a_rebuild_report_with_loj_v1alpha3_is_not_a_combination() {
     for c in REPOSITORY_CHECKS {
         assert_eq!(combination_1.result(c), Some(ResultValue::Pass), "{c:?}");
     }
-    // Rows 3, 5 and 6 have no rebuild report version (spec/README.md).
+    // Rows 3 and 5 go with loj-rebuild/v1alpha2 only (spec/README.md).
     assert!(redeclare(&dir.0, "law.yaml", "loj/v1alpha2", "loj/v1alpha3") > 0);
     assert_unprocessable_combination(&repository(&dir));
-    // With glyph notes of v1alpha2 too (rows 5 and 6), it stays unprocessable.
+    // With glyph notes of v1alpha2 too (row 5), it stays unprocessable.
     assert!(
         redeclare(
             &dir.0,
@@ -1813,7 +1813,7 @@ fn cross_record_checks_read_the_registry_and_repositories_together() {
         combination_1.result(Check::DISPLAY_CONSISTENCY),
         Some(ResultValue::Incomplete)
     );
-    // loj-registry/v1alpha2 with loj/v1alpha2 and a rebuild report: row 2.
+    // loj-registry/v1alpha2 with loj/v1alpha2 and a rebuild report: row 1.
     for entry in std::fs::read_dir(registry.0.join("records")).unwrap() {
         let path = entry.unwrap().path();
         let text = std::fs::read_to_string(&path).unwrap();
@@ -1835,7 +1835,7 @@ fn cross_record_checks_read_the_registry_and_repositories_together() {
         Some(ResultValue::Incomplete)
     );
     assert!(misfit.diagnostics.iter().any(|d| d.rule == "CORE-05"));
-    // Without it, row 6 (glyph notes of the fixture are absent or v1alpha2).
+    // Without it, row 5 (glyph notes of the fixture are absent or v1alpha2).
     if repo.0.join("rebuild.yaml").exists() {
         std::fs::remove_file(repo.0.join("rebuild.yaml")).unwrap();
     }
@@ -2095,4 +2095,214 @@ fn heading_markers_attach_to_the_next_line_only() {
     );
     let result = check(&text);
     assert!(rules(&result).is_empty(), "{:?}", result.report.diagnostics);
+}
+
+const L4_CASES: &str = "conformance/common/v1alpha3";
+
+/// L4 of the repositories `repos` of the case directory `dir` with its
+/// `registry`, processing every row of the CORE-05 table as the CLI does.
+fn cross_records(dir: &Scratch, repos: &[&str], check: Check) -> law_semantic::common::Report {
+    run_with_space(
+        &Input::Records {
+            registry: dir.0.join("registry"),
+            repositories: repos.iter().map(|r| dir.0.join(r)).collect(),
+        },
+        &[check],
+        Some("loj"),
+    )
+}
+
+/// Move every Record of the registry of `dir` to the version `to`.
+fn move_registry(dir: &Scratch, from: &str, to: &str) {
+    for entry in std::fs::read_dir(dir.0.join("registry/records")).unwrap() {
+        let path = entry.unwrap().path();
+        let mut record: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(record["schemaVersion"], from);
+        record["schemaVersion"] = json!(to);
+        // `names` is required from loj-registry/v1alpha2 on, and unknown before.
+        if to == "loj-registry/v1alpha1" {
+            record.as_object_mut().unwrap().remove("names");
+        } else {
+            record["names"] = json!([]);
+        }
+        std::fs::write(&path, record.to_string()).unwrap();
+    }
+}
+
+fn cited(report: &law_semantic::common::Report) -> Vec<(&str, &str, Class)> {
+    report
+        .diagnostics
+        .iter()
+        .map(|d| (d.rule.as_str(), d.schema_version.as_str(), d.class))
+        .collect()
+}
+
+/// spec/README.md, "登録台帳の版": every common version is read with every
+/// registry version. An alias resolves only under common/v1alpha1 and
+/// v1alpha2 with a registry whose RID-03 uses it.
+#[test]
+fn the_registry_version_is_independent_of_the_packages() {
+    const REGISTRIES: [&str; 3] = [
+        "loj-registry/v1alpha1",
+        "loj-registry/v1alpha2",
+        "loj-registry/v1alpha3",
+    ];
+    for loj in ["loj/v1alpha2", "loj/v1alpha3", "loj/v1alpha4"] {
+        for registry in REGISTRIES {
+            // common-082 names the origin of its relation by `id`, 083 by an alias.
+            for (case, alias) in [("common-082", false), ("common-083", true)] {
+                let dir = fixture(&format!("{L4_CASES}/valid/{case}"));
+                if registry != REGISTRIES[0] {
+                    move_registry(&dir, REGISTRIES[0], registry);
+                }
+                if loj != "loj/v1alpha4" {
+                    assert!(redeclare(&dir.0, "law.yaml", "loj/v1alpha4", loj) > 0);
+                }
+                let report = cross_records(&dir, &["source"], Check::RELATION_RESOLUTION);
+                let resolves =
+                    !alias || (loj != "loj/v1alpha4" && registry != "loj-registry/v1alpha3");
+                let at = format!("{case}, {loj}, {registry}: {:?}", report.diagnostics);
+                assert_eq!(
+                    report.result(Check::RELATION_RESOLUTION),
+                    Some(if resolves {
+                        ResultValue::Pass
+                    } else {
+                        ResultValue::Incomplete
+                    }),
+                    "{at}"
+                );
+                assert!(
+                    report.diagnostics.iter().all(|d| d.rule == "XREF-01"),
+                    "{at}"
+                );
+                assert_eq!(report.diagnostics.is_empty(), resolves, "{at}");
+            }
+        }
+    }
+}
+
+/// CORE-05 / VAL-04: a registry of mixed versions is read with no
+/// combination, so each Record given with its repository has one reason and
+/// nothing is judged, whatever the versions of its files.
+#[test]
+fn a_mixed_registry_leaves_every_record_unprocessable() {
+    let dir = fixture(&format!("{L4_CASES}/invalid/common-067"));
+    let records = dir.0.join("registry/records");
+    let first = records.join("7qx2m4d9ab.yaml");
+    let text = std::fs::read_to_string(&first).unwrap();
+    std::fs::write(
+        &first,
+        text.replace("loj-registry/v1alpha3", "loj-registry/v1alpha2"),
+    )
+    .unwrap();
+    for check in [
+        Check::RELATION_RESOLUTION,
+        Check::RELATION_CONSISTENCY,
+        Check::TIME_CONSISTENCY,
+        Check::DISPLAY_CONSISTENCY,
+        Check::CLAUSE_REFERENCE,
+    ] {
+        for repos in [&["source"][..], &["target"], &["source", "target"]] {
+            let report = cross_records(&dir, repos, check);
+            assert_eq!(
+                report.result(check),
+                Some(ResultValue::Incomplete),
+                "{check:?} {repos:?}"
+            );
+            assert_eq!(
+                cited(&report),
+                vec![("CORE-05", "common/v1alpha3", Class::Error); repos.len()],
+                "{check:?} {repos:?}"
+            );
+            assert!(report.references.is_empty() && report.clause_references.is_empty());
+        }
+    }
+    // A fixed reference through it is not fetched.
+    let report = run_with_space(
+        &Input::Reference {
+            bundle: dir.0.join("absent.bundle"),
+            registry: dir.0.join("registry"),
+            reference: "loj:loj/8ab2m4d9cd".into(),
+        },
+        &[Check::REFERENCE],
+        Some("loj"),
+    );
+    assert_eq!(
+        report.result(Check::REFERENCE),
+        Some(ResultValue::Incomplete)
+    );
+    assert_eq!(report.resolution.unwrap()["result"], "notFetched");
+}
+
+/// CORE-05 (common/v1alpha3): a Record of loj/v1alpha3 packages fits row 3
+/// with a loj-registry/v1alpha3 registry. It is not judged together with a
+/// Record of row 11, but it does not stop the judgments of that Record, and a
+/// clause reference to its package is unprocessable for the package version.
+#[test]
+fn a_record_of_an_earlier_combination_does_not_stop_the_others() {
+    let dir = fixture(&format!("{L4_CASES}/invalid/common-067"));
+    let both = ["source", "target"];
+    let report = cross_records(&dir, &both, Check::CLAUSE_REFERENCE);
+    assert_eq!(
+        report.result(Check::CLAUSE_REFERENCE),
+        Some(ResultValue::Incomplete)
+    );
+    assert_eq!(report.clause_references.len(), 1);
+    assert_eq!(report.clause_references[0]["result"], "unprocessable");
+    // The history of the target is read: its candidate revision is named.
+    assert_eq!(
+        report.clause_references[0]["revisions"],
+        json!(["98mj5vgx"])
+    );
+    let mut diagnostics = cited(&report);
+    diagnostics.sort_by_key(|(_, version, _)| *version);
+    assert_eq!(
+        diagnostics,
+        [
+            ("CORE-05", "common/v1alpha1", Class::Undetermined),
+            ("CORE-05", "common/v1alpha3", Class::Error),
+        ]
+    );
+
+    // A violation of the row 11 Record is still reported.
+    let withdrawn = dir.0.join("registry/records/7qx2m4d9ab.yaml");
+    let mut record: Value =
+        serde_json::from_str(&std::fs::read_to_string(&withdrawn).unwrap()).unwrap();
+    record["status"] = json!("withdrawn");
+    std::fs::write(&withdrawn, record.to_string()).unwrap();
+    let report = cross_records(&dir, &both, Check::CLAUSE_REFERENCE);
+    assert_eq!(
+        report.result(Check::CLAUSE_REFERENCE),
+        Some(ResultValue::Fail)
+    );
+    assert_eq!(report.clause_references[0]["result"], "nonexistent");
+
+    // Alone, the earlier Record is judged by its own combination.
+    let dir = fixture(&format!("{L4_CASES}/invalid/common-067"));
+    let alone = cross_records(&dir, &["target"], Check::RELATION_RESOLUTION);
+    assert_eq!(
+        alone.result(Check::RELATION_RESOLUTION),
+        Some(ResultValue::Pass),
+        "{:?}",
+        alone.diagnostics
+    );
+    // Without a Record of common/v1alpha3, nothing is judged by Record.
+    assert!(
+        redeclare(
+            &dir.0.join("source"),
+            "law.yaml",
+            "loj/v1alpha4",
+            "loj/v1alpha2"
+        ) > 0
+    );
+    let report = cross_records(&dir, &both, Check::RELATION_RESOLUTION);
+    assert_eq!(
+        report.result(Check::RELATION_RESOLUTION),
+        Some(ResultValue::Incomplete)
+    );
+    assert!(report.records.is_empty());
+    assert!(cited(&report)
+        .iter()
+        .all(|d| *d == ("CORE-05", "common/v1alpha1", Class::Undetermined)));
 }

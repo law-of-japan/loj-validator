@@ -323,6 +323,11 @@ fn resolve(
         *out = json!({"result": "notFetched"});
         return;
     };
+    if reg.is_mixed() {
+        // CORE-05: a registry of mixed versions is not read.
+        *out = json!({"result": "notFetched"});
+        return;
+    }
     if p.space != reg.space {
         return not_fetched(
             f,

@@ -1,6 +1,6 @@
 # loj-registry/v1alpha3 — 登録台帳
 
-本ディレクトリは、法令を同定するRecordの集合である登録台帳と、Record IDの要件を定める。[loj-registry/v1alpha2](../v1alpha2/01-registry.md)の要件を、共通の型の版[common/v1alpha3](../../common/v1alpha3/01-overview.md)と組む形に揃えた版である。v1alpha2のRecordは、`schemaVersion`を替えれば本版のRecordとして同じ意味を持つ（v1alpha3の共通の型のSourceは、資料の実体`artifacts`を任意で持てる）。本ディレクトリの要件と[Recordのファイルのschema](../../../schemas/loj-registry/v1alpha3/record.schema.json)を規範とする。共通の型は[共通の型](../../common/v1alpha3/05-types.md)による。
+本ディレクトリは、法令を同定するRecordの集合である登録台帳と、Record IDの要件を定める。[loj-registry/v1alpha2](../v1alpha2/01-registry.md)の要件を、共通の型の版[common/v1alpha3](../../common/v1alpha3/01-overview.md)の要件と型を引く形に揃えた版である。どの共通の型の版の組と一緒に読めるかは、[登録台帳の版](../../README.md#登録台帳の版)による。v1alpha2のRecordは、`schemaVersion`を替えれば本版のRecordとして同じ意味を持つ（v1alpha3の共通の型のSourceは、資料の実体`artifacts`を任意で持てる）。本ディレクトリの要件と[Recordのファイルのschema](../../../schemas/loj-registry/v1alpha3/record.schema.json)を規範とする。共通の型は[共通の型](../../common/v1alpha3/05-types.md)による。
 
 ## REG-01 置き場所と形式
 

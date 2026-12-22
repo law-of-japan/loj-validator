@@ -124,14 +124,20 @@ pub fn check_with_space(
     } else {
         Some(unread.join("; "))
     };
-    // CORE-05 of common/v1alpha3: when the inputs fit no one combination but
-    // every Record that fits one has a combination of common/v1alpha3 (11-13),
-    // the combination is decided per Record. A Record that fits none is
-    // unprocessable alone: its own judgments are left undetermined and the
-    // others go on, reading it neither as a counterpart nor as a target.
+    // CORE-05 of common/v1alpha3: when the inputs fit no one combination, the
+    // combination is decided per Record, if a Record has one of common/v1alpha3
+    // (11 or 13) or none has any (a registry of mixed versions among others).
+    // - A Record that fits none is unprocessable alone: its own judgments are
+    //   left undetermined and the others go on, reading it neither as a
+    //   counterpart nor as a target.
+    // - The earlier common versions do not decide per Record, so a Record of
+    //   their combinations is judged only when every input fits the same one.
+    //   Its own judgments are unprocessable, but it has a combination, so the
+    //   others read it as a counterpart and as a target.
     let mut misfits = Vec::new();
+    let mut unjudged = std::collections::BTreeSet::new();
     // The common version of the diagnostics of a Record judged by its own
-    // combination (11-13). With one combination of all inputs, every Record
+    // combination (11 or 13). With one combination of all inputs, every Record
     // is judged by the common version of that combination.
     let mut commons: BTreeMap<String, &'static str> = BTreeMap::new();
     let why = match why {
@@ -143,17 +149,22 @@ pub fn check_with_space(
                     break;
                 };
                 v.registry.clone_from(&reg.versions);
-                let combination = v.record_combination();
-                if combination.is_some() {
-                    commons.insert(id.clone(), V3);
-                }
-                per_record.push((id.clone(), combination));
+                per_record.push((id.clone(), v.record_common()));
             }
-            if !per_record.is_empty() && per_record.iter().all(|(_, c)| c.is_none_or(|c| c >= 11)) {
-                misfits = per_record
-                    .into_iter()
-                    .filter_map(|(id, c)| c.is_none().then_some(id))
-                    .collect();
+            if per_record.iter().any(|(_, c)| *c == Some(V3))
+                || (!per_record.is_empty() && per_record.iter().all(|(_, c)| c.is_none()))
+            {
+                for (id, common) in per_record {
+                    match common {
+                        None => misfits.push(id),
+                        Some(V3) => {
+                            commons.insert(id, V3);
+                        }
+                        Some(_) => {
+                            unjudged.insert(id);
+                        }
+                    }
+                }
                 None
             } else {
                 Some(why)
@@ -161,7 +172,11 @@ pub fn check_with_space(
         }
         why => why,
     };
-    if why.is_none() && misfits.is_empty() && versions.record_common() == Some(V3) {
+    if why.is_none()
+        && misfits.is_empty()
+        && unjudged.is_empty()
+        && versions.record_common() == Some(V3)
+    {
         for id in manifests.keys() {
             commons.insert(id.clone(), V3);
         }
@@ -184,6 +199,23 @@ pub fn check_with_space(
                     ),
                 );
             }
+        }
+    }
+    for id in &unjudged {
+        // One reason per category asked for.
+        for c in categories().filter(|c| checks.contains(c)) {
+            f.incomplete.insert(c);
+            f.note(
+                c,
+                Class::Undetermined,
+                "CORE-05",
+                COMMON,
+                format!(
+                    "Record {id} is of a combination of an earlier common version, which is judged only when all inputs fit it"
+                ),
+                &format!("{}/history.yaml", manifests[id].0),
+                "",
+            );
         }
     }
     if let Some(why) = why {
@@ -210,6 +242,9 @@ pub fn check_with_space(
     for (this, (path, h)) in &manifests {
         if crate::cancellation::checkpoint() {
             break;
+        }
+        if unjudged.contains(this) {
+            continue;
         }
         let mut local = Findings::default();
         local.applicable.extend([RES, CON, TIME, DISPLAY]);

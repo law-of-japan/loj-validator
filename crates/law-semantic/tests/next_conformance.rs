@@ -565,21 +565,21 @@ fn change_target(case: &Value, suite: &str, report: &Value) -> Vec<String> {
 /// The rows of the CORE-05 table each suite's expected results assume
 /// (spec/README.md, "適合ケースが前提とする組"), keyed by the index's `suite`.
 const SUITE_ROWS: &[(&str, &[u8])] = &[
-    ("common/v1alpha1", &[1, 2, 4, 7]),
+    ("common/v1alpha1", &[1, 4]),
     ("common/v1alpha3", &[11, 13]),
-    ("loj/v1alpha2", &[1, 2, 4, 7]),
-    ("loj/v1alpha3", &[3, 5, 6]),
+    ("loj/v1alpha2", &[1, 4]),
+    ("loj/v1alpha3", &[3, 5]),
     ("loj/v1alpha4", &[11, 13]),
-    ("loj-history/v1alpha1", &[1, 2, 4, 7]),
+    ("loj-history/v1alpha1", &[1, 4]),
     ("loj-collation/v1alpha1", &[13]),
-    ("loj-glyphs/v1alpha1", &[1, 2]),
-    ("loj-glyphs/v1alpha2", &[4, 7]),
+    ("loj-glyphs/v1alpha1", &[1]),
+    ("loj-glyphs/v1alpha2", &[4]),
     ("loj-glyphs/v1alpha3", &[13]),
     ("loj-registry/v1alpha1", &[1, 4]),
-    ("loj-registry/v1alpha2", &[2, 7]),
+    ("loj-registry/v1alpha2", &[1, 4]),
     ("loj-registry/v1alpha3", &[11, 13]),
-    ("loj-rebuild/v1alpha1", &[1, 2, 4, 7]),
-    ("loj-rebuild/v1alpha2", &[3, 5, 6, 11, 13]),
+    ("loj-rebuild/v1alpha1", &[1, 4]),
+    ("loj-rebuild/v1alpha2", &[3, 5, 11, 13]),
 ];
 
 fn suite_rows(suite: &str) -> &'static [u8] {
@@ -822,10 +822,11 @@ fn history_structure(path: &str, rows: &[u8]) -> Value {
 /// follow them; an input that fits only rows left out is unprocessable.
 #[test]
 fn the_rows_processed_decide_the_combination_of_a_record() {
-    // A history-only repository of loj-history/v1alpha1 fits rows 1-7 and 11.
+    // A history-only repository of loj-history/v1alpha1 fits rows 1, 3, 4, 5
+    // and 11.
     let history_only = "conformance/loj-history/v1alpha1/invalid/hist-015/repo";
     for (rows, common) in [
-        (&[1, 2, 4, 7][..], "common/v1alpha1"),
+        (&[1, 4][..], "common/v1alpha1"),
         (&[11, 13][..], "common/v1alpha3"),
     ] {
         let report = history_structure(history_only, rows);
@@ -853,7 +854,7 @@ fn the_rows_processed_decide_the_combination_of_a_record() {
         history_structure(row_13, &[13])["results"][0]["result"],
         "pass"
     );
-    let report = history_structure(row_13, &[1, 2, 4, 7]);
+    let report = history_structure(row_13, &[1, 4]);
     assert_eq!(report["results"][0]["result"], "incomplete");
     assert!(
         report["diagnostics"]
@@ -869,7 +870,7 @@ fn the_rows_processed_decide_the_combination_of_a_record() {
 fn only_rows_of_the_table_restrict_the_checks() {
     use law_semantic::checks::with_combinations;
     assert_eq!(with_combinations(&[1, 13], || 1), Some(1));
-    for rows in [&[][..], &[8], &[12], &[0], &[11, 14]] {
+    for rows in [&[][..], &[2], &[6], &[7], &[8], &[12], &[0], &[11, 14]] {
         assert_eq!(with_combinations(rows, || ()), None, "{rows:?}");
     }
 }

@@ -36,9 +36,10 @@ pub fn version(record: &Value) -> Option<&'static str> {
     }
 }
 
-/// The common version a registry version is read with (CORE-05): the
-/// common types of loj-registry/v1alpha3 are those of common/v1alpha3, and
-/// the earlier versions stay with common/v1alpha1.
+/// The common version whose requirements a registry version cites, by which
+/// the checks of the registry alone are judged whatever row its law
+/// repositories fit (spec/README.md, "登録台帳の版"): common/v1alpha3 for
+/// loj-registry/v1alpha3, common/v1alpha1 for the earlier versions.
 #[must_use]
 pub fn common_version(registry: &str) -> &'static str {
     if registry == REGISTRY_V3 {
@@ -131,7 +132,8 @@ pub struct Registry {
     pub records: BTreeMap<String, Value>,
     /// Lowercased alias -> record ID.
     pub aliases: HashMap<String, String>,
-    /// The registry versions of the Records (CORE-05).
+    /// The registry versions of the Records (CORE-05). A registry of more
+    /// than one ([`Registry::is_mixed`]) has no `records`.
     pub(crate) versions: BTreeSet<&'static str>,
 }
 
@@ -156,18 +158,27 @@ impl Resolution {
 }
 
 impl Registry {
-    /// Resolve a RecordRef: merged Records to their target, split Records
-    /// only to candidates (not resolved), aliases to their Record.
+    /// Whether the Records are of several versions: no version's rules read
+    /// such a registry, so its Records are not loaded and it is read together
+    /// with no combination (CORE-05).
+    pub(crate) fn is_mixed(&self) -> bool {
+        self.versions.len() > 1
+    }
+    /// Resolve a RecordRef under the rules of common/v1alpha1: merged Records
+    /// to their target, split Records only to candidates (not resolved),
+    /// aliases to their Record when the registry version uses them (RID-03).
     pub fn resolve(&self, r: &Value) -> Resolution {
-        self.trace(r, None, true)
+        self.resolve_in(r, COMMON)
     }
     /// Resolve a RecordRef under the rules of the common version `common`:
     /// common/v1alpha3 (VAL-03) compares the value with the `id` of each
     /// Record only, so an alias, a file name or a value differing only in
-    /// case is a Record ID not in the registry. Earlier versions also resolve
-    /// aliases, ignoring case (RID-03 of loj-registry/v1alpha1 and v1alpha2).
+    /// case is a Record ID not in the registry. The earlier versions leave it
+    /// to RID-03 of the registry version: loj-registry/v1alpha1 and v1alpha2
+    /// also resolve aliases, ignoring case, and v1alpha3 does not.
     pub(crate) fn resolve_in(&self, r: &Value, common: &str) -> Resolution {
-        self.trace(r, None, aliases_resolve(common))
+        let aliases = aliases_resolve(common) && !self.versions.contains(REGISTRY_V3);
+        self.trace(r, None, aliases)
     }
     pub(crate) fn trace(
         &self,
@@ -258,13 +269,15 @@ impl Registry {
     }
 }
 
-/// Whether the rules of the common version `common` resolve a Record ID by
-/// the aliases of the Records (VAL-03 of common/v1alpha3 does not).
+/// Whether the rules of the common version `common` let a Record ID resolve
+/// by the aliases of the Records (VAL-03 of common/v1alpha3 does not,
+/// whatever the registry version).
 pub(crate) fn aliases_resolve(common: &str) -> bool {
     common != "common/v1alpha3"
 }
 
-/// Load (and, with findings, check) the registry repository.
+/// Load (and, with findings, check) the registry repository. A registry of
+/// mixed versions is returned without its Records ([`Registry::is_mixed`]).
 pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Option<Registry> {
     if space.is_some_and(|s| !crate::common::valid_registration_space(s)) {
         f.incomplete.insert(R);
@@ -397,8 +410,8 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
             f.push(
                 R,
                 // VAL-04: the version of the file cannot be read, so the
-                // reason carries the newest registry version of the
-                // combinations of common/v1alpha3.
+                // reason carries the newest registry version read with
+                // common/v1alpha3.
                 crate::common::Diagnostic::error(
                     "REG-01",
                     REGISTRY_V3,
@@ -412,13 +425,15 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
         };
         loaded.push((rel, stem.to_owned(), sv, rec));
     }
-    let versions: BTreeSet<&'static str> = loaded.iter().map(|(_, _, sv, _)| *sv).collect();
-    let combination = crate::common::combination::Versions {
-        registry: versions.clone(),
-        ..Default::default()
-    };
-    if let Some(why) = combination.misfit() {
-        // VAL-04: Records of two versions are not read together; none is checked.
+    reg.versions = loaded.iter().map(|(_, _, sv, _)| *sv).collect();
+    if reg.is_mixed() {
+        // VAL-04: Records of two versions are not read together; none is
+        // checked. This does not depend on the rows of the table processed.
+        let read: Vec<&str> = reg.versions.iter().copied().collect();
+        let why = format!(
+            "Records of several registry versions ({}) are not read together (CORE-05)",
+            read.join(", ")
+        );
         f.note(
             R,
             crate::common::Class::Undetermined,
@@ -429,9 +444,8 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
             "",
         );
         f.incomplete.insert(R);
-        return None;
+        return Some(reg);
     }
-    reg.versions = versions;
     for (rel, stem, sv, rec) in loaded {
         if crate::cancellation::checkpoint() {
             break;
@@ -855,6 +869,36 @@ mod space_tests {
             reg.resolve_in(&json!({"id": "3hq8w2n5tf"}), V3),
             Resolution::NotFetched(_)
         ));
+    }
+
+    /// spec/README.md, "登録台帳の版": whether an alias resolves is decided by
+    /// the common version of the combination when it says so (VAL-03 of
+    /// v1alpha3), otherwise by RID-03 of the registry version.
+    #[test]
+    fn aliases_resolve_by_the_common_version_then_the_registry_version() {
+        let mut reg = Registry::default();
+        reg.records.insert(
+            "a7k2m9qd3x".into(),
+            json!({"id": "a7k2m9qd3x", "status": "active"}),
+        );
+        reg.aliases.insert("old-name".into(), "a7k2m9qd3x".into());
+        let alias = json!({"id": "old-name"});
+        for registry in [REGISTRY, REGISTRY_V2, REGISTRY_V3] {
+            reg.versions = [registry].into();
+            for common in [COMMON, "common/v1alpha2", "common/v1alpha3"] {
+                assert_eq!(
+                    matches!(reg.resolve_in(&alias, common), Resolution::Resolved(_)),
+                    registry != REGISTRY_V3 && common != "common/v1alpha3",
+                    "{registry} with {common}"
+                );
+                assert!(matches!(
+                    reg.resolve_in(&json!({"id": "a7k2m9qd3x"}), common),
+                    Resolution::Resolved(_)
+                ));
+            }
+            // A fixed reference: common/v1alpha1.
+            assert_eq!(reg.resolve(&alias), reg.resolve_in(&alias, COMMON));
+        }
     }
 
     /// RID-03: names are display values; a reference never resolves by them.

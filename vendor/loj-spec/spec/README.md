@@ -24,7 +24,7 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 | [loj-glyphs/v1alpha3](loj-glyphs/v1alpha3/01-glyphs.md) | 出典から資料の実体を指せる字体注記 | `loj-glyphs/v1alpha3` | 草案 |
 | [loj-registry/v1alpha1](loj-registry/v1alpha1/01-registry.md) | 登録台帳のRecord（`records/<Record ID>.yaml`） | `loj-registry/v1alpha1` | 公開 |
 | [loj-registry/v1alpha2](loj-registry/v1alpha2/01-registry.md) | 登録台帳のRecord（`records/<Record ID>.yaml`）。v1alpha1に名称（`names`）を加えた版 | `loj-registry/v1alpha2` | 公開 |
-| [loj-registry/v1alpha3](loj-registry/v1alpha3/01-registry.md) | 登録台帳のRecord（`records/<Record ID>.yaml`）。共通の型のv1alpha3と組む版 | `loj-registry/v1alpha3` | 草案 |
+| [loj-registry/v1alpha3](loj-registry/v1alpha3/01-registry.md) | 登録台帳のRecord（`records/<Record ID>.yaml`）。共通の型のv1alpha3の要件と型を引く版 | `loj-registry/v1alpha3` | 草案 |
 | [loj-rebuild/v1alpha1](loj-rebuild/v1alpha1/01-rebuild.md) | 原典からの再構築と再構築報告（`rebuild.yaml`） | `loj-rebuild/v1alpha1` | 公開 |
 | [loj-rebuild/v1alpha2](loj-rebuild/v1alpha2/01-rebuild.md) | 原典からの再構築と再構築報告（`rebuild.yaml`） | `loj-rebuild/v1alpha2` | 草案 |
 
@@ -90,23 +90,22 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 
 ## 組み合わせて使える版
 
-[CORE-05](common/v1alpha1/01-overview.md)の対応表である。検査器は、この表の組だけを処理すればよい。共通の型のv1alpha3では、凍結した版を処理しないことも許す（[CORE-05](common/v1alpha3/01-overview.md#core-05-種類ごとの版と対応表)、[凍結した版](#凍結した版)）。再構築報告の版は、組を区別する列にせず、[再構築報告の版](#再構築報告の版)で定める。
+[CORE-05](common/v1alpha1/01-overview.md)の対応表である。検査器は、この表の組だけを処理すればよい。共通の型のv1alpha3では、凍結した版を処理しないことも許す（[CORE-05](common/v1alpha3/01-overview.md#core-05-種類ごとの版と対応表)、[凍結した版](#凍結した版)）。再構築報告の版と登録台帳の版は、組を区別する列にせず、[再構築報告の版](#再構築報告の版)と[登録台帳の版](#登録台帳の版)で定める。この二つの節の表も、CORE-05の対応表の一部である。
 
-| 組 | `loj` | `loj-history` | `loj-glyphs` | `loj-registry` | 共通の型 | `loj-collation` |
-|---|---|---|---|---|---|---|
-| 1 | v1alpha2 | v1alpha1 | v1alpha1 | v1alpha1 | v1alpha1 | なし |
-| 2 | v1alpha2 | v1alpha1 | v1alpha1 | v1alpha2 | v1alpha1 | なし |
-| 3 | v1alpha3 | v1alpha1 | v1alpha1 | v1alpha1 | v1alpha2 | なし |
-| 4 | v1alpha2 | v1alpha1 | v1alpha2 | v1alpha1 | v1alpha1 | なし |
-| 5 | v1alpha3 | v1alpha1 | v1alpha2 | v1alpha1 | v1alpha2 | なし |
-| 6 | v1alpha3 | v1alpha1 | v1alpha2 | v1alpha2 | v1alpha2 | なし |
-| 7 | v1alpha2 | v1alpha1 | v1alpha2 | v1alpha2 | v1alpha1 | なし |
-| 11（草案） | v1alpha4 | v1alpha1 | v1alpha2 | v1alpha3 | v1alpha3 | なし |
-| 13（草案） | v1alpha4 | v1alpha2 | v1alpha3 | v1alpha3 | v1alpha3 | v1alpha1 |
+| 組 | `loj` | `loj-history` | `loj-glyphs` | 共通の型 | `loj-collation` |
+|---|---|---|---|---|---|
+| 1 | v1alpha2 | v1alpha1 | v1alpha1 | v1alpha1 | なし |
+| 3 | v1alpha3 | v1alpha1 | v1alpha1 | v1alpha2 | なし |
+| 4 | v1alpha2 | v1alpha1 | v1alpha2 | v1alpha1 | なし |
+| 5 | v1alpha3 | v1alpha1 | v1alpha2 | v1alpha2 | なし |
+| 11（草案） | v1alpha4 | v1alpha1 | v1alpha2 | v1alpha3 | なし |
+| 13（草案） | v1alpha4 | v1alpha2 | v1alpha3 | v1alpha3 | v1alpha1 |
 
-- 組8〜10・12は欠番である。これらは、組3・5・6・11の各列の版に`loj-rebuild/v1alpha2`の再構築報告を加えた組であった。再構築報告の版を列から外したので（[DDR-038](../docs/design-decisions/038-rebuild-versions.md)）、これらの組に当たっていたRecordは、それぞれ組3・5・6・11に当たる。欠番の番号を、別の組に使わない。
-- 版を上げるときは、行を加える。組7のように、公開した版だけで新しい組を作るときも行を加える。行の追加は、処理の対象とする組を増やすものであり、各版の適合の結果、診断の規則、ASTを変えない（[CORE-04・05](common/v1alpha1/01-overview.md)）。
-- 組13では照合記録を使える。ほかの組では照合記録を置かない。組11・13で条項参照の解決を定める。共通の型のv1alpha2は、L2を定める`loj/v1alpha3`とだけ組み合わせる。L2を定めない`loj/v1alpha2`の組（組1・2・4・7）は、共通の型のv1alpha1を使い、L2の合格を正式に宣言できない（[VAL-01](common/v1alpha1/03-validation.md)）。
+- 組2・6・7・8〜10・12は欠番である。欠番の番号を、別の組に使わない。
+- 組2・6・7は、組1・5・4と登録台帳の版だけが違う組であった（登録台帳の版は、組1・4・5が`loj-registry/v1alpha1`、組2・6・7が`loj-registry/v1alpha2`）。登録台帳の版を列から外したので（[DDR-038](../docs/design-decisions/038-rebuild-versions.md#登録台帳の版を組の列から外す)）、組2に当たっていた入力は組1に、組6に当たっていた入力は組5に、組7に当たっていた入力は組4に当たる。
+- 組8〜10・12は、再構築報告の版を列としていたときに、`loj-rebuild/v1alpha2`の再構築報告を持つRecordのために設けた組であった。再構築報告の版を列から外したので（[DDR-038](../docs/design-decisions/038-rebuild-versions.md#再構築報告の版を組の列から外す)）、組8に当たっていた入力は組3に、組9・10に当たっていた入力は組5に、組12に当たっていた入力は組11に当たる。
+- 版を上げるときは、行を加える。公開した版だけで新しい組を作るときも行を加える。行の追加は、処理の対象とする組を増やすものであり、各版の適合の結果、診断の規則、ASTを変えない（[CORE-04・05](common/v1alpha1/01-overview.md)）。種類の列を外して行をまとめるときは、どれかの組に当たっていた入力が、共通の型の版の同じ組に当たり続けるようにする。当たる入力は増えるだけなので、行の追加と同じ扱いである。
+- 組13では照合記録を使える。ほかの組では照合記録を置かない。組11・13で条項参照の解決を定める。共通の型のv1alpha2は、L2を定める`loj/v1alpha3`とだけ組み合わせる。L2を定めない`loj/v1alpha2`の組（組1・4）は、共通の型のv1alpha1を使い、L2の合格を正式に宣言できない（[VAL-01](common/v1alpha1/03-validation.md)）。
 - `loj/v1alpha1`の版パッケージは、どの組にも含まない。
 
 ### 再構築報告の版
@@ -115,13 +114,30 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 
 | 組 | 再構築報告の版 |
 |---|---|
-| 1・2・4・7 | `loj-rebuild/v1alpha1` |
+| 1・4 | `loj-rebuild/v1alpha1` |
 | そのほかのすべての組 | `loj-rebuild/v1alpha2`（草案） |
 
 - 再構築報告を持つRecordが組に当たるのは、報告を除くファイルの版がその組の列の版に当たり、かつ報告の版がこの表のその組の版であるときである。再構築報告を持たないRecordは、報告を除くファイルの版だけで組に当たる。[CORE-05](common/v1alpha3/01-overview.md)が組の列の版に当たるというときの再構築報告の版は、この表で読む。
-- 組1・2・4・7の版は、[REB-01](loj-rebuild/v1alpha1/01-rebuild.md#reb-01-対象と新しい版で書くこと)が旧リポジトリからの再構築で指定する`loj/v1alpha2`の組の版である。
+- 組1・4の版は、[REB-01](loj-rebuild/v1alpha1/01-rebuild.md#reb-01-対象と新しい版で書くこと)が旧リポジトリからの再構築で指定する`loj/v1alpha2`の組の版である。
 - 組を加えても、再構築報告の版と、報告を持つかどうかで分けた行は加えない。再構築報告の項目（[REBR-02](loj-rebuild/v1alpha2/02-report.md)）は、ほかの種類の版によらないためである。新しい組で報告が引く要件の意味が変わり、`loj-rebuild/v1alpha2`で書けなくなる場合は、再構築報告の新しい版を設けて、この表を直す。
 - 再構築報告は正本のファイルであり、再構築を終えた後に取り除く規則はない。報告を持つ法令リポジトリも、報告を除くファイルを新しい組の版に移せば、その組で読める。新しく登録するRecordは報告を持たない。
+
+### 登録台帳の版
+
+登録台帳は、法令リポジトリとは別の一つのリポジトリに置き、その版は法令リポジトリと別に上げる。対応表の列にせず、組の共通の型の版ごとに、一緒に読める登録台帳の版を次の表で定める。
+
+| 共通の型 | 読める登録台帳の版 |
+|---|---|
+| v1alpha1 | `loj-registry/v1alpha1`、`loj-registry/v1alpha2`、`loj-registry/v1alpha3`（草案） |
+| v1alpha2 | `loj-registry/v1alpha1`、`loj-registry/v1alpha2`、`loj-registry/v1alpha3`（草案） |
+| v1alpha3（草案） | `loj-registry/v1alpha1`、`loj-registry/v1alpha2`、`loj-registry/v1alpha3`（草案） |
+
+- 登録台帳を入力に含む検査（L4等）でRecordが組に当たるのは、Recordのファイルの版がその組の列の版に当たり、かつ入力の登録台帳の版が、この表のその組の共通の型の行にあるときである。登録台帳を読まない検査では、Recordのファイルの版だけで組に当たる。
+- 登録台帳の版とは、登録台帳のRecordのファイルに共通の`schemaVersion`の版をいう。`schemaVersion`が処理不能のファイル（知らない版等）は、版を決めるのに使わない。版を決めるのに使うファイルが一つもない登録台帳は、組を限らない。版の違うRecordのファイルが混ざる登録台帳は、どの組とも一緒に読めない組み合わせである。IDの衝突の比べ方（RID-01）等が版によって違い、一つの登録台帳をどの版の規則で読むかを決められないためである。登録台帳の版を上げるときは、すべてのRecordのファイルを一つのcommitで移せば、版の混ざる記録版はできない。
+- 共通の型の版と登録台帳の版は、同じ規則を違う内容で定めることがある。いまの版で当たるのは、参照の値を登録台帳のRecordの別名（`aliases`）で解決するかである。組の共通の型の版が解決のしかたを定めていれば（v1alpha3の[VAL-03](common/v1alpha3/03-validation.md#val-03-判定の入力と対象の記録版)）それにより、定めていなければ（v1alpha1・v1alpha2）登録台帳の版のRID-03による。例えば、組11・13では、`loj-registry/v1alpha1`の登録台帳でも別名で解決しない。組1・3・4・5では、`loj-registry/v1alpha1`・`v1alpha2`の登録台帳は別名で解決し、`loj-registry/v1alpha3`の登録台帳は別名で解決しない。
+- 登録台帳だけを対象とする検査（REG・RIDの規則の検査）は、組によらず、登録台帳の版の要件と、それが引く共通の型の版の要件で判定する。共通の型の版は、`loj-registry/v1alpha1`・`v1alpha2`では`common/v1alpha1`、`loj-registry/v1alpha3`では`common/v1alpha3`である。
+- 登録台帳の新しい版を設けるときは、一緒に読める共通の型の行にだけ加える。L4が登録台帳から読む値（Recordの`id`、`status`、`replacedBy`、`numbers`）の形か意味が変わる版は、それを読めない共通の型の行に加えない。
+- 公開した版の組み合わせをこの表から除かない。除くと、処理できていた入力が処理不能になるためである。
 
 ## 適合ケースが前提とする組
 
@@ -129,27 +145,27 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 
 | スイート | 前提とする組 |
 |---|---|
-| common/v1alpha1 | 1・2・4・7 |
+| common/v1alpha1 | 1・4 |
 | common/v1alpha3 | 11・13 |
-| loj/v1alpha2 | 1・2・4・7 |
-| loj/v1alpha3 | 3・5・6 |
+| loj/v1alpha2 | 1・4 |
+| loj/v1alpha3 | 3・5 |
 | loj/v1alpha4 | 11・13 |
-| loj-history/v1alpha1 | 1・2・4・7 |
+| loj-history/v1alpha1 | 1・4 |
 | loj-collation/v1alpha1 | 13 |
-| loj-glyphs/v1alpha1 | 1・2 |
-| loj-glyphs/v1alpha2 | 4・7 |
+| loj-glyphs/v1alpha1 | 1 |
+| loj-glyphs/v1alpha2 | 4 |
 | loj-glyphs/v1alpha3 | 13 |
 | loj-registry/v1alpha1 | 1・4 |
-| loj-registry/v1alpha2 | 2・7 |
+| loj-registry/v1alpha2 | 1・4 |
 | loj-registry/v1alpha3 | 11・13 |
-| loj-rebuild/v1alpha1 | 1・2・4・7 |
-| loj-rebuild/v1alpha2 | 3・5・6・11・13 |
+| loj-rebuild/v1alpha1 | 1・4 |
+| loj-rebuild/v1alpha2 | 3・5・11・13 |
 
 - この表は、各スイートの期待結果がどの組の規則で書かれたかを示す。ケースを実行する組をこの表の組に限る規則は、[CONF-05](common/v1alpha3/04-conformance.md#conf-05-適合ケースが前提とする組)（common/v1alpha3）にだけある。公開した共通の型（v1alpha1・v1alpha2）のCONF-01はこの表を引かず、この表は公開した版のケースの期待結果と判定の規則を変えない。それらの版だけを実装する検査器は、表に挙げた組の規則でケースを実行すれば、期待結果と比べられる。
-- 一つの入力が、共通の型の版の違う二つ以上の組に当たることがある。例えば、版パッケージを持たない履歴だけの法令リポジトリ（`loj-history/v1alpha1`）は、組1〜7と組11に当たる。どの組を処理する検査器かによって、そのRecordの組（[CORE-05](common/v1alpha3/01-overview.md#core-05-種類ごとの版と対応表)）が変わり、診断の規則の版と判定の規則が変わりうる。loj-history/v1alpha1のスイートの履歴だけの法令リポジトリの負例は、組1・2・4・7の規則（共通の型のv1alpha1）の診断を期待する。同じ形の入力を組11で判定するケースは、common/v1alpha3のスイートにある（common-056・057）。
-- 各スイートの組は、そのスイートの版を含む組のうち、スイートの期待結果が書かれた共通の型の版の組である。例えば、loj-registry/v1alpha1は組1・3・4・5に含まれるが、そのスイートの期待結果は共通の型のv1alpha1の規則で書かれている（共通の型の診断は`common/v1alpha1`である）ので、組1・4とする。loj-rebuild/v1alpha2のスイートは、組3と組13の入力と、組に当たらない入力（rebuild-008）を持つので、再構築報告v1alpha2を付けられるすべての組とする。
-- 組を加えても、既存のスイートの行の組は変えない。既存のケースの期待結果は、行に挙げた組の規則で書いたものだからである。新しい組の規則による期待結果は、その組を挙げるスイートのケースとして加える。スイートを加えるときは、この表に行を加える。
-- 表のすべてのスイートを一度ずつ挙げること、挙げた組が対応表にあり、その組のスイートの種類の列（共通の型のスイートは共通の型の列、再構築報告のスイートは[再構築報告の版](#再構築報告の版)の表）がスイートの版であることは、`scripts/verify.py`が検査する。
+- 一つの入力が、共通の型の版の違う二つ以上の組に当たることがある。例えば、版パッケージを持たない履歴だけの法令リポジトリ（`loj-history/v1alpha1`）は、組1・3・4・5・11に当たる。どの組を処理する検査器かによって、そのRecordの組（[CORE-05](common/v1alpha3/01-overview.md#core-05-種類ごとの版と対応表)）が変わり、診断の規則の版と判定の規則が変わりうる。loj-history/v1alpha1のスイートの履歴だけの法令リポジトリの負例は、組1・4の規則（共通の型のv1alpha1）の診断を期待する。同じ形の入力を組11で判定するケースは、common/v1alpha3のスイートにある（common-056・057）。
+- 各スイートの組は、そのスイートの版を含む組（登録台帳のスイートでは、その版の登録台帳を一緒に読める組）のうち、スイートの期待結果が書かれた共通の型の版の組である。例えば、loj-registry/v1alpha1の登録台帳はどの組とも一緒に読めるが、そのスイートの期待結果は共通の型のv1alpha1の規則で書かれている（共通の型の診断は`common/v1alpha1`である）ので、組1・4とする。loj-rebuild/v1alpha2のスイートは、組3と組13の入力と、組に当たらない入力（rebuild-008）を持つので、再構築報告v1alpha2を付けられるすべての組とする。
+- 組を加えても、既存のスイートの行の組は変えない。既存のケースの期待結果は、行に挙げた組の規則で書いたものだからである。新しい組の規則による期待結果は、その組を挙げるスイートのケースとして加える。種類の列を外して行をまとめたときは、欠番にした組の番号を、まとめた先の組に替える。スイートを加えるときは、この表に行を加える。
+- 表のすべてのスイートを一度ずつ挙げること、挙げた組が対応表にあり、その組のスイートの種類の列（共通の型のスイートは共通の型の列、再構築報告のスイートは[再構築報告の版](#再構築報告の版)の表、登録台帳のスイートは[登録台帳の版](#登録台帳の版)の表の、組の共通の型の行）にスイートの版があることは、`scripts/verify.py`が検査する。
 
 ## 版の状態
 
@@ -163,6 +179,7 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 
 - 版は、表の状態を「公開」とした変更が`main`に入った時点で、公開した版になる。`main`に置いただけでは、公開にならない。
 - 意味を変えるとは、いずれかの入力について、適合の結果、診断の規則、ASTのいずれかが変わることをいう。曖昧さを解く修正も、期待結果が変わるなら、意味を変える修正である。
+- [対応表](#組み合わせて使える版)に組み合わせを加えることは、版の意味を変えることに当たらない。公開した版の[CORE-05](common/v1alpha1/01-overview.md#core-05-種類ごとの版と対応表)は、表にない組み合わせを検査器が処理しなくてよいとするだけで、その入力の合格・不合格を定めないためである。
 - 次の変更は、適合の結果、診断の規則、ASTのいずれも変えない限り、意味を変えない: schemaの`description`と`$comment`、「参考」と示した付録、`docs/`の文書、`examples/`の例。
 - 草案の版は、予告なく変わる。草案の版に依存する実装は、その変更に追随する必要がある。
 - 公開した版を、草案に戻してはならない（MUST NOT）。
