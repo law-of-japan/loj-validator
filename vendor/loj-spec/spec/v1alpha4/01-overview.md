@@ -2,7 +2,7 @@
 
 本ディレクトリは、版パッケージ（`law.yaml`と、そこに列挙したMarkdown）の要件を定める。本ディレクトリの要件、[Manifest Schema](../../schemas/v1alpha4/manifest.schema.json)、[AST Schema](../../schemas/v1alpha4/ast.schema.json)、[見出しの文法](../../grammar/v1alpha4/headings.ebnf)、[マーカーの文法](../../grammar/v1alpha4/directives.ebnf)、[参照の文法](../../grammar/v1alpha4/references.ebnf)を規範とする。種類にまたがる要件（文字、適合レベル、適合データ）は[共通の要件](../common/v1alpha3/01-overview.md)による。規範の範囲と要求レベルは[規範仕様の入口](../README.md)による。
 
-本ディレクトリが引用するほかの種類（履歴マニフェスト、字体注記、登録台帳等）の要件IDは、組を示して引用する場合を除き、[対応表](../README.md#組み合わせて使える版)の該当する組のその種類の列の版を指す。例えば履歴マニフェストの要件は、組11では`loj-history/v1alpha1`、組13では`loj-history/v1alpha2`の要件である。リンクは、そのうちの一つの版を指す。
+本ディレクトリが引用するほかの種類（履歴マニフェスト、字体注記、登録台帳等）の要件IDは、組を示して引用する場合を除き、[対応表](../README.md#組み合わせて使える版)の該当する組のその種類の列の版を指す。例えば履歴マニフェストの要件は、組11では`loj-history/v1alpha1`、組13では`loj-history/v1alpha2`の要件である。登録台帳は組の列ではないので、登録台帳の要件IDは、入力の登録台帳の版（[登録台帳の版](../README.md#登録台帳の版)）の要件を指す。リンクは、そのうちの一つの版を指す。
 
 ## BASIC-01 入力とschemaVersion
 

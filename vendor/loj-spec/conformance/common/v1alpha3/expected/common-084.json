@@ -1,0 +1,16 @@
+{
+  "results": [
+    {
+      "check": "L4",
+      "category": "relationResolution",
+      "result": "incomplete"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "CORE-05",
+      "class": "error",
+      "schemaVersion": "common/v1alpha3"
+    }
+  ]
+}

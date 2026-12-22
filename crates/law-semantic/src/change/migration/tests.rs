@@ -278,8 +278,7 @@ fn the_table_has_no_reverse_direction_and_no_other_target() {
     ] {
         assert!(messages.iter().any(|m| m == expected), "{expected}: {messages:?}");
     }
-    // From loj/v1alpha2 to loj/v1alpha3: a combination (row 8 needs
-    // loj-glyphs/v1alpha1, so not this one), but no mapping table.
+    // From loj/v1alpha2 to loj/v1alpha3: a combination (row 5), but no mapping table.
     let to_v3: Vec<Edit<'_>> = repo
         .moved(C014_BASE, Vec::new())
         .into_iter()

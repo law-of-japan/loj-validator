@@ -8,74 +8,31 @@
 //! reports them as unprocessable.
 use std::collections::BTreeSet;
 
-/// One row of the table. Rows 8-10 and 12 are retired numbers: the rebuild
-/// report is no longer a column, and the Records they matched now match rows
-/// 3, 5, 6 and 11 (see [`rebuild_version`]).
+/// One row of the table. Neither the rebuild report nor the registry is a
+/// column: which of their versions go with a row is given by
+/// [`rebuild_version`] and [`registry_versions`]. The numbers of the rows that
+/// differed only in them are retired: inputs of rows 2, 6 and 7 now match rows
+/// 1, 5 and 4, and those of rows 8, 9, 10 and 12 match rows 3, 5, 5 and 11.
 struct Combination {
     number: u8,
     loj: &'static str,
     history: &'static str,
     glyphs: &'static str,
-    registry: &'static str,
     /// The common version of the row (`common/v1alpha<n>`, as `n`).
     common: u8,
 }
 
-const TABLE: [Combination; 9] = [
-    row(
-        1,
-        "loj/v1alpha2",
-        "loj-glyphs/v1alpha1",
-        "loj-registry/v1alpha1",
-    ),
-    row(
-        2,
-        "loj/v1alpha2",
-        "loj-glyphs/v1alpha1",
-        "loj-registry/v1alpha2",
-    ),
-    row(
-        3,
-        "loj/v1alpha3",
-        "loj-glyphs/v1alpha1",
-        "loj-registry/v1alpha1",
-    ),
-    row(
-        4,
-        "loj/v1alpha2",
-        "loj-glyphs/v1alpha2",
-        "loj-registry/v1alpha1",
-    ),
-    row(
-        5,
-        "loj/v1alpha3",
-        "loj-glyphs/v1alpha2",
-        "loj-registry/v1alpha1",
-    ),
-    row(
-        6,
-        "loj/v1alpha3",
-        "loj-glyphs/v1alpha2",
-        "loj-registry/v1alpha2",
-    ),
-    row(
-        7,
-        "loj/v1alpha2",
-        "loj-glyphs/v1alpha2",
-        "loj-registry/v1alpha2",
-    ),
-    row(
-        11,
-        "loj/v1alpha4",
-        "loj-glyphs/v1alpha2",
-        crate::registry::REGISTRY_V3,
-    ),
+const TABLE: [Combination; 6] = [
+    row(1, "loj/v1alpha2", "loj-glyphs/v1alpha1"),
+    row(3, "loj/v1alpha3", "loj-glyphs/v1alpha1"),
+    row(4, "loj/v1alpha2", "loj-glyphs/v1alpha2"),
+    row(5, "loj/v1alpha3", "loj-glyphs/v1alpha2"),
+    row(11, "loj/v1alpha4", "loj-glyphs/v1alpha2"),
     Combination {
         number: 13,
         loj: "loj/v1alpha4",
         history: "loj-history/v1alpha2",
         glyphs: "loj-glyphs/v1alpha3",
-        registry: crate::registry::REGISTRY_V3,
         common: 3,
     },
 ];
@@ -83,18 +40,12 @@ const HISTORY: &str = "loj-history/v1alpha1";
 const REBUILD: &str = crate::rebuild::REBUILD;
 const REBUILD_V2: &str = crate::rebuild::REBUILD_V2;
 
-const fn row(
-    number: u8,
-    loj: &'static str,
-    glyphs: &'static str,
-    registry: &'static str,
-) -> Combination {
+const fn row(number: u8, loj: &'static str, glyphs: &'static str) -> Combination {
     Combination {
         number,
         loj,
         history: HISTORY,
         glyphs,
-        registry,
         common: match loj.as_bytes()[loj.len() - 1] {
             b'2' => 1,
             b'3' => 2,
@@ -104,13 +55,26 @@ const fn row(
 }
 
 /// The rebuild report version a combination may carry (spec/README.md,
-/// "再構築報告の版"): loj-rebuild/v1alpha1 in rows 1, 2, 4 and 7, which
+/// "再構築報告の版"): loj-rebuild/v1alpha1 in rows 1 and 4, which
 /// rebuild into loj/v1alpha2 (REB-01), and loj-rebuild/v1alpha2 in every
 /// other row. A Record without a report fits a row by its other files alone.
 const fn rebuild_version(number: u8) -> &'static str {
     match number {
-        1 | 2 | 4 | 7 => REBUILD,
+        1 | 4 => REBUILD,
         _ => REBUILD_V2,
+    }
+}
+
+/// The registry versions read together with the rows of a common version
+/// (spec/README.md, "登録台帳の版"). The registry is a repository of its own
+/// and moves to a new version apart from the law repositories. A version whose
+/// `id`, `status`, `replacedBy` or `numbers` L4 cannot read under a common
+/// version is not added to it; a published pair is never removed.
+const fn registry_versions(common: u8) -> &'static [&'static str] {
+    use crate::registry::{REGISTRY, REGISTRY_V2, REGISTRY_V3};
+    match common {
+        1..=3 => &[REGISTRY, REGISTRY_V2, REGISTRY_V3],
+        _ => &[],
     }
 }
 
@@ -180,6 +144,8 @@ pub(crate) struct Versions {
     pub history: BTreeSet<&'static str>,
     pub glyphs: BTreeSet<&'static str>,
     pub rebuild: BTreeSet<&'static str>,
+    /// The versions of the registry's Records. More than one is a registry of
+    /// mixed versions, which is read together with no row.
     pub registry: BTreeSet<&'static str>,
 }
 
@@ -193,7 +159,8 @@ impl Versions {
     }
 
     /// The combinations the versions fit (each kind holds at most the
-    /// combination's version; an absent kind fits any).
+    /// combination's version; an absent kind fits any), with the registry, if
+    /// given, of one version its common version is read with.
     fn fitting(&self) -> Vec<u8> {
         let fits =
             |set: &BTreeSet<&str>, version: Option<&str>| set.iter().all(|v| Some(*v) == version);
@@ -205,7 +172,11 @@ impl Versions {
                     && fits(&self.history, Some(c.history))
                     && fits(&self.glyphs, Some(c.glyphs))
                     && fits(&self.rebuild, Some(rebuild_version(c.number)))
-                    && fits(&self.registry, Some(c.registry))
+                    && self.registry.len() <= 1
+                    && self
+                        .registry
+                        .iter()
+                        .all(|v| registry_versions(c.common).contains(v))
             })
             .map(|c| c.number)
             .collect()
@@ -297,19 +268,20 @@ mod tests {
     /// common version, then the smallest number.
     #[test]
     fn a_record_takes_the_newest_fitting_combination() {
-        // A history-only Record of loj-history/v1alpha1 fits 1-7 and 11.
+        // A history-only Record of loj-history/v1alpha1 fits all but 13.
         let history_only = Versions {
             history: [HISTORY].into(),
             ..Default::default()
         };
-        assert_eq!(history_only.fitting(), [1, 2, 3, 4, 5, 6, 7, 11]);
+        assert_eq!(history_only.fitting(), [1, 3, 4, 5, 11]);
         assert_eq!(history_only.record_combination(), Some(11));
         assert_eq!(history_only.record_common(), Some("common/v1alpha3"));
-        // With a registry of v1alpha2, the newest common version is v1alpha2.
-        let mut with_registry = history_only.clone();
-        with_registry.registry.insert(R2);
-        assert_eq!(with_registry.record_combination(), Some(6));
-        assert_eq!(with_registry.record_common(), Some("common/v1alpha2"));
+        // The registry version does not change it.
+        for registry in [R1, R2, R3] {
+            let mut with_registry = history_only.clone();
+            with_registry.registry.insert(registry);
+            assert_eq!(with_registry.record_combination(), Some(11), "{registry}");
+        }
         let v2 = Versions {
             history: [H2].into(),
             ..Default::default()
@@ -324,7 +296,7 @@ mod tests {
         assert_eq!(misfit.record_common(), None);
         assert_eq!(
             versions(&[L3], &[G2], false, &[R2]).record_combination(),
-            Some(6)
+            Some(5)
         );
         // Among rows of one common version, the smallest number.
         assert_eq!(
@@ -346,8 +318,8 @@ mod tests {
             history: [H2].into(),
             ..Default::default()
         };
-        with_rows(&[1, 2, 4, 7].into(), || {
-            assert_eq!(history_only.fitting(), [1, 2, 4, 7]);
+        with_rows(&[1, 4].into(), || {
+            assert_eq!(history_only.fitting(), [1, 4]);
             assert_eq!(history_only.record_common(), Some("common/v1alpha1"));
             assert!(row_13.misfit().is_some());
         });
@@ -356,10 +328,10 @@ mod tests {
             assert_eq!(history_only.record_common(), Some("common/v1alpha3"));
             assert_eq!(row_13.record_combination(), Some(13));
         });
-        // Rows that no common version bounds (loj-rebuild/v1alpha2: 3, 5, 6,
+        // Rows that no common version bounds (loj-rebuild/v1alpha2: 3, 5,
         // 11 and 13): a history-only Record takes row 11, a Record of
         // loj/v1alpha2 fits none.
-        with_rows(&[3, 5, 6, 11, 13].into(), || {
+        with_rows(&[3, 5, 11, 13].into(), || {
             assert_eq!(history_only.record_combination(), Some(11));
             assert!(versions(&[L2], &[], false, &[]).misfit().is_some());
             assert_eq!(
@@ -387,37 +359,115 @@ mod tests {
         assert_eq!(glyphs_with_history("loj-history/v9"), None);
     }
 
+    /// spec/README.md, "登録台帳の版": the registry is no column, so each row
+    /// is read with every registry version its common version reads.
     #[test]
-    fn each_row_of_the_table_fits_itself() {
-        for (expected, v) in [
-            (1, versions(&[L2], &[G1], true, &[R1])),
-            (2, versions(&[L2], &[G1], true, &[R2])),
-            (3, versions(&[L3], &[G1], false, &[R1])),
-            (4, versions(&[L2], &[G2], true, &[R1])),
-            (5, versions(&[L3], &[G2], false, &[R1])),
-            (6, versions(&[L3], &[G2], false, &[R2])),
-            (7, versions(&[L2], &[G2], true, &[R2])),
-            (11, versions(&[L4], &[G2], false, &[R3])),
-            (13, versions(&[L4], &[G3], false, &[R3])),
-        ] {
-            let mut v = v;
-            if expected == 13 {
-                v.history = [H2].into();
+    fn each_row_fits_itself_with_every_registry_version() {
+        for registry in [&[][..], &[R1], &[R2], &[R3]] {
+            for (expected, v) in [
+                (1, versions(&[L2], &[G1], true, registry)),
+                (3, versions(&[L3], &[G1], false, registry)),
+                (4, versions(&[L2], &[G2], true, registry)),
+                (5, versions(&[L3], &[G2], false, registry)),
+                (11, versions(&[L4], &[G2], false, registry)),
+                (13, versions(&[L4], &[G3], false, registry)),
+            ] {
+                let mut v = v;
+                if expected == 13 {
+                    v.history = [H2].into();
+                }
+                assert_eq!(v.fitting(), [expected], "{v:?}");
+                assert!(v.misfit().is_none());
             }
-            assert_eq!(v.fitting(), [expected], "{v:?}");
-            assert!(v.misfit().is_none());
+        }
+    }
+
+    /// A registry whose Records are of several versions is read with no row,
+    /// whatever the other files, and neither is a version no row lists.
+    #[test]
+    fn a_registry_of_mixed_versions_fits_no_row() {
+        for mixed in [&[R1, R2][..], &[R1, R3], &[R2, R3], &[R1, R2, R3]] {
+            for v in [
+                versions(&[], &[], false, mixed),
+                versions(&[L2], &[G1], true, mixed),
+                versions(&[L3], &[G2], false, mixed),
+                versions(&[L4], &[G2], false, mixed),
+                Versions {
+                    registry: mixed.iter().copied().collect(),
+                    ..Default::default()
+                },
+            ] {
+                assert_eq!(v.record_combination(), None, "{v:?}");
+                assert!(v.misfit().is_some_and(|why| why.contains(mixed[0])));
+            }
+        }
+        assert!(versions(&[L4], &[], false, &["loj-registry/v9"])
+            .misfit()
+            .is_some());
+    }
+
+    /// The registry versions read with each common version are those of the
+    /// table of the vendored spec/README.md, as are the rows.
+    #[test]
+    fn the_tables_follow_the_specification() {
+        let readme = include_str!("../../../../vendor/loj-spec/spec/README.md");
+        let section = |title: &str| {
+            let (_, rest) = readme.split_once(&format!("# {title}\n")).unwrap();
+            let rest = rest.split("\n#").next().unwrap();
+            rest.lines()
+                .filter(|l| l.starts_with('|') && !l.starts_with("|---"))
+                .skip(1)
+                .map(|l| {
+                    l.trim_matches('|')
+                        .split('|')
+                        .map(|c| c.replace("（草案）", "").replace('`', "").trim().to_owned())
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        };
+        let rows: Vec<Vec<String>> = TABLE
+            .iter()
+            .map(|c| {
+                let short = |v: &str| v.rsplit('/').next().unwrap().to_owned();
+                vec![
+                    c.number.to_string(),
+                    short(c.loj),
+                    short(c.history),
+                    short(c.glyphs),
+                    format!("v1alpha{}", c.common),
+                ]
+            })
+            .collect();
+        let listed: Vec<Vec<String>> = section("組み合わせて使える版")
+            .into_iter()
+            .map(|r| r[..5].to_vec())
+            .collect();
+        assert_eq!(rows, listed);
+        let registries: Vec<Vec<String>> = (1..=3)
+            .map(|c| vec![format!("v1alpha{c}"), registry_versions(c).join("、")])
+            .collect();
+        assert_eq!(registries, section("登録台帳の版"));
+        assert!(registry_versions(4).is_empty());
+        let rebuilds: Vec<(String, String)> = section("再構築報告の版")
+            .into_iter()
+            .map(|r| (r[0].clone(), r[1].clone()))
+            .collect();
+        assert_eq!(rebuilds[0], ("1・4".to_owned(), REBUILD.to_owned()));
+        for c in TABLE {
+            let v1 = matches!(c.number, 1 | 4);
+            assert_eq!(rebuild_version(c.number) == REBUILD, v1, "{}", c.number);
         }
     }
 
     /// The rebuild report is no column (rows 8-10 and 12 are retired): a
-    /// report of loj-rebuild/v1alpha2 goes with every row but 1, 2, 4 and 7,
-    /// and the Records the retired rows matched match 3, 5, 6 and 11.
+    /// report of loj-rebuild/v1alpha2 goes with every row but 1 and 4, and
+    /// the Records the retired rows matched match 3, 5 and 11.
     #[test]
     fn rebuild_reports_attach_to_rows_by_their_own_table() {
         for (expected, v) in [
             (3, with_rebuild(&[L3], &[G1], &[REBUILD_V2], &[R1])),
             (5, with_rebuild(&[L3], &[G2], &[REBUILD_V2], &[R1])),
-            (6, with_rebuild(&[L3], &[G2], &[REBUILD_V2], &[R2])),
+            (5, with_rebuild(&[L3], &[G2], &[REBUILD_V2], &[R2])),
             (11, with_rebuild(&[L4], &[G2], &[REBUILD_V2], &[R3])),
             (13, with_rebuild(&[L4], &[G3], &[REBUILD_V2], &[R3])),
         ] {
@@ -429,28 +479,30 @@ mod tests {
         }
         assert_eq!(
             versions(&[], &[], true, &[]).fitting(),
-            [1, 2, 4, 7],
+            [1, 4],
             "loj-rebuild/v1alpha1"
         );
         assert_eq!(
             with_rebuild(&[], &[], &[REBUILD_V2], &[]).fitting(),
-            [3, 5, 6, 11]
+            [3, 5, 11]
         );
-        for retired in [8, 9, 10, 12] {
+        for retired in [2, 6, 7, 8, 9, 10, 12] {
             assert_eq!(common_version(retired), None);
+            assert!(!row_numbers().any(|n| n == retired));
         }
     }
 
     #[test]
     fn absent_kinds_fit_every_row_that_matches_the_others() {
-        assert_eq!(
-            versions(&[], &[], false, &[]).fitting(),
-            [1, 2, 3, 4, 5, 6, 7, 11]
-        );
-        assert_eq!(versions(&[L3], &[], false, &[]).fitting(), [3, 5, 6]);
-        assert_eq!(versions(&[L2], &[], false, &[]).fitting(), [1, 2, 4, 7]);
-        assert_eq!(versions(&[], &[G2], false, &[R2]).fitting(), [6, 7]);
-        assert_eq!(versions(&[], &[G2], false, &[R3]).fitting(), [11]);
+        assert_eq!(versions(&[], &[], false, &[]).fitting(), [1, 3, 4, 5, 11]);
+        assert_eq!(versions(&[L3], &[], false, &[]).fitting(), [3, 5]);
+        assert_eq!(versions(&[L2], &[], false, &[]).fitting(), [1, 4]);
+        for registry in [R1, R2, R3] {
+            assert_eq!(
+                versions(&[], &[G2], false, &[registry]).fitting(),
+                [4, 5, 11]
+            );
+        }
     }
 
     #[test]
@@ -469,10 +521,9 @@ mod tests {
             versions(&[L2], &[], false, &[R1, R2]),
             versions(&[L4], &[], false, &[R2, R3]),
             // Pairs no row holds.
-            versions(&[L3], &[G1], false, &[R2]),
             versions(&[L4], &[G1], false, &[]),
-            versions(&[L4], &[], false, &[R2]),
-            versions(&[L3], &[], false, &[R3]),
+            versions(&[L4], &[G1], false, &[R1]),
+            versions(&[L3], &[G3], false, &[R3]),
         ] {
             let why = v.misfit().unwrap_or_else(|| panic!("{v:?} fits"));
             assert!(why.contains("CORE-05"), "{why}");
