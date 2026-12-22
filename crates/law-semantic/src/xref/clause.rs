@@ -1,11 +1,28 @@
-//! XREF-04, XREF-07..09. Inspect every supplied package once at L1.
+//! XREF-04 and CLREF-01..03. Inspect every supplied package once at L1.
 use super::*;
-use crate::common::{documents::DocumentPaths, ResultValue};
+use crate::common::{documents::DocumentPaths, Diagnostic, ResultValue};
 use crate::repository::history::{package_path, valid_revision_id};
 use std::collections::BTreeSet;
 
 const SV: &str = "common/v1alpha3";
-pub(super) type Packages = BTreeMap<(String, String), Result<(Value, Vec<Value>), &'static str>>;
+/// The `loj` version of the combinations whose rules judge clause references
+/// (11 and 13): a candidate package of another version is unprocessable
+/// (CORE-05), as its AST is not read by the rules of the referring Record.
+const LOJ: &str = "loj/v1alpha4";
+
+/// Why a package gives no AST: the result of a mark whose candidate it is,
+/// and, for an unprocessable package, the diagnostic that explains it.
+type Unusable = (&'static str, Option<Diagnostic>);
+
+/// One version package, read at L1 for its marks and its AST.
+pub(super) struct Package {
+    /// The `schemaVersion` of its `law.yaml`, when this checker processes it.
+    version: Option<&'static str>,
+    /// Its AST and marks, or the result of a mark whose candidate it is,
+    /// with the diagnostic that explains an unprocessable package.
+    outcome: Result<(Value, Vec<Value>), Unusable>,
+}
+pub(super) type Packages = BTreeMap<(String, String), Package>;
 pub(super) fn load(manifests: &BTreeMap<String, (String, Value)>, packages: &mut Packages) {
     use crate::v1alpha2::{check_with_budget, Version, MAX_FILE_BYTES, MAX_TOTAL_BYTES};
     let mut budget = crate::common::budget::ReadBudget::new(MAX_TOTAL_BYTES, MAX_FILE_BYTES);
@@ -27,14 +44,30 @@ pub(super) fn load(manifests: &BTreeMap<String, (String, Value)>, packages: &mut
                 continue;
             };
             let pkg = check_with_budget(&path, &[Check::L1], Version::V1alpha4, &mut budget);
-            let outcome = match pkg.ast {
-                Some(ast) => Ok((ast, pkg.clauses)),
-                None if pkg.report.result(Check::L1) == Some(ResultValue::Fail) => {
-                    Err("invalidAst")
-                }
-                None => Err("unavailable"),
+            let version = match crate::common::load_yaml(&path) {
+                crate::common::Loaded::Ok(m, _) => m["schemaVersion"]
+                    .as_str()
+                    .and_then(Version::parse)
+                    .map(Version::schema_version),
+                _ => None,
             };
-            packages.insert((record.clone(), id.into()), outcome);
+            // VAL-04: a package whose version this checker does not process
+            // is unprocessable; its own diagnostic gives the reason.
+            let unsupported = pkg
+                .report
+                .diagnostics
+                .iter()
+                .find(|d| d.code.ends_with("/unsupported-version"))
+                .cloned();
+            let outcome = match (pkg.ast, unsupported) {
+                (_, Some(reason)) if version.is_none() => Err(("unprocessable", Some(reason))),
+                (Some(ast), _) => Ok((ast, pkg.clauses)),
+                (None, _) if pkg.report.result(Check::L1) == Some(ResultValue::Fail) => {
+                    Err(("invalidAst", None))
+                }
+                (None, _) => Err(("unavailable", None)),
+            };
+            packages.insert((record.clone(), id.into()), Package { version, outcome });
         }
     }
 }
@@ -44,6 +77,10 @@ struct Outcome {
     records: Vec<String>,
     revisions: BTreeSet<String>,
     warnings: Vec<String>,
+    /// CLREF-03: later revisions the recheck could not judge.
+    undetermined: Vec<String>,
+    /// CORE-05: why candidate packages are unprocessable, keyed by package.
+    reasons: Vec<((String, String), Diagnostic)>,
 }
 
 fn active(h: &Value) -> impl Iterator<Item = &Value> {
@@ -64,7 +101,7 @@ fn ancestors<'a>(rev: &'a Value, by_id: &BTreeMap<&str, &'a Value>) -> Option<BT
     Some(seen)
 }
 
-/// XREF-08: the active revisions of `h` that took effect on or before `t`,
+/// CLREF-02: the active revisions of `h` that took effect on or before `t`,
 /// or `None` when the order of some active revision to `t` is not determined
 /// (`uncertainTime`). Each revision is placed by its fixed day, then by the
 /// interval of a month or year date; one still undecided is dropped when it is
@@ -152,7 +189,11 @@ impl Subject<'_> {
                 self.this.to_owned(),
                 rev["id"].as_str().unwrap_or_default().to_owned(),
             );
-            let Some(Ok((_, marks))) = packages.get(&key) else {
+            let Some(Package {
+                outcome: Ok((_, marks)),
+                ..
+            }) = packages.get(&key)
+            else {
                 f.note(
                     CLAUSE,
                     Class::Undetermined,
@@ -184,32 +225,57 @@ impl Subject<'_> {
                     packages,
                     &mut out,
                 );
-                if result != "resolved" {
-                    let class = match result {
-                        "self" | "nonexistent" | "withdrawn" | "missing" | "invalidTarget" => {
-                            Class::Error
-                        }
-                        _ => Class::Undetermined,
-                    };
-                    f.note(
-                        CLAUSE,
-                        class,
-                        rule,
-                        SV,
-                        format!("{target}: {result}"),
-                        &self.file,
-                        "/revisions",
-                    );
+                match result {
+                    "resolved" => {}
+                    // CORE-05 / VAL-04: the reason is the diagnostic of the
+                    // unprocessable file or combination, given once each.
+                    "unprocessable" => {
+                        f.incomplete.insert(CLAUSE);
+                    }
+                    _ => {
+                        let class = match result {
+                            "self" | "nonexistent" | "withdrawn" | "missing" | "invalidTarget" => {
+                                Class::Error
+                            }
+                            _ => Class::Undetermined,
+                        };
+                        f.note(
+                            CLAUSE,
+                            class,
+                            rule,
+                            SV,
+                            format!("{target}: {result}"),
+                            &self.file,
+                            "/revisions",
+                        );
+                    }
+                }
+                let mut reported = self.reasons.borrow_mut();
+                for (package, reason) in out.reasons {
+                    if reported.insert(package) {
+                        f.unprocessable(CLAUSE, reason);
+                    }
                 }
                 for warning in out.warnings {
                     f.note(
                         CLAUSE,
                         Class::Warning,
-                        "XREF-09",
+                        "CLREF-03",
                         SV,
                         format!("{target}: {warning}"),
                         &self.file,
                         "/revisions",
+                    );
+                }
+                // CLREF-03 / VAL-04: the recheck of later revisions only warns,
+                // so its undetermined notes do not decide the category.
+                for why in out.undetermined {
+                    f.push(
+                        CLAUSE,
+                        Diagnostic::error("CLREF-03", SV, format!("{target}: {why}"))
+                            .with_class(Class::Undetermined)
+                            .with_code(LATER_REVISION)
+                            .at_pointer(&self.file, "/revisions"),
                     );
                 }
                 entries.push(json!({"from":from,"target":target,"result":result,"records":out.records,"revisions":out.revisions,"snapshots":[]}));
@@ -234,7 +300,12 @@ impl Subject<'_> {
         let (id, revision) = dest
             .split_once('/')
             .map_or((dest, None), |(r, v)| (r, Some(v)));
-        let record = match self.reg.trace(&json!({"id":id}), Some(&mut out.records)) {
+        // VAL-03: the Record ID of a mark is compared with `id` only.
+        let record = match self.reg.trace(
+            &json!({"id":id}),
+            Some(&mut out.records),
+            registry::aliases_resolve(SV),
+        ) {
             Resolution::Resolved(id) => id,
             Resolution::Candidates(ids) => {
                 for id in ids {
@@ -242,39 +313,44 @@ impl Subject<'_> {
                         out.records.push(id);
                     }
                 }
-                return ("candidates", "XREF-07");
+                return ("candidates", "CLREF-01");
             }
-            Resolution::NonexistentConfirmed => return ("nonexistent", "XREF-07"),
-            Resolution::NotFetched(_) => return ("unavailable", "XREF-07"),
+            Resolution::NonexistentConfirmed => return ("nonexistent", "CLREF-01"),
+            Resolution::NotFetched(_) => return ("unavailable", "CLREF-01"),
         };
         if record == self.this && revision.is_none() {
-            return ("self", "XREF-07");
+            return ("self", "CLREF-01");
         }
         if node.is_none() && revision.is_none() {
-            return ("resolved", "XREF-07");
+            return ("resolved", "CLREF-01");
+        }
+        // CORE-05: the history of a target Record that fits no combination,
+        // or whose history manifest is unprocessable, is not read.
+        if self.unprocessable.contains(&record) {
+            return ("unprocessable", "CLREF-01");
         }
         let Some((_, h)) = self.manifests.get(&record) else {
-            return ("unavailable", "XREF-07");
+            return ("unavailable", "CLREF-01");
         };
         let by_id: BTreeMap<_, _> = list(&h["revisions"])
             .iter()
             .filter_map(|r| Some((r["id"].as_str()?, r)))
             .collect();
         if by_id.len() != list(&h["revisions"]).len() {
-            return ("unavailable", "XREF-07");
+            return ("unavailable", "CLREF-01");
         }
         if let Some(mut v) = revision {
             let mut seen = BTreeSet::new();
             loop {
                 if !seen.insert(v) {
-                    return ("unavailable", "XREF-07");
+                    return ("unavailable", "CLREF-01");
                 }
                 let Some(r) = by_id.get(v) else {
-                    return ("unavailable", "XREF-07");
+                    return ("unavailable", "CLREF-01");
                 };
                 let replacements = list(&r["replacedBy"]["revisions"]);
                 match r["status"].as_str() {
-                    Some("retracted") => return ("withdrawn", "XREF-07"),
+                    Some("retracted") => return ("withdrawn", "CLREF-01"),
                     Some("split") => {
                         out.revisions.extend(
                             replacements
@@ -282,83 +358,117 @@ impl Subject<'_> {
                                 .filter_map(Value::as_str)
                                 .map(str::to_owned),
                         );
-                        return ("candidates", "XREF-07");
+                        return ("candidates", "CLREF-01");
                     }
                     Some("merged") => {
                         if let [Value::String(next)] = replacements {
                             v = next
                         } else {
-                            return ("unavailable", "XREF-07");
+                            return ("unavailable", "CLREF-01");
                         }
                     }
                     Some("active") => {
                         if record == self.this && source["id"] == v {
-                            return ("self", "XREF-07");
+                            return ("self", "CLREF-01");
                         }
                         out.revisions.insert(v.to_owned());
                         break;
                     }
-                    _ => return ("unavailable", "XREF-07"),
+                    _ => return ("unavailable", "CLREF-01"),
                 }
             }
         } else {
             let Some(t) = fixed_day(&source["effective"]) else {
-                return ("uncertainTime", "XREF-08");
+                return ("uncertainTime", "CLREF-02");
             };
             let Some(eligible) = before(h, &by_id, t) else {
-                return ("uncertainTime", "XREF-08");
+                return ("uncertainTime", "CLREF-02");
             };
             let mut bases = BTreeSet::new();
             for id in &eligible {
                 let Some(chain) = by_id.get(id).and_then(|r| ancestors(r, &by_id)) else {
-                    return ("uncertainTime", "XREF-08");
+                    return ("uncertainTime", "CLREF-02");
                 };
                 bases.extend(chain);
             }
             out.revisions
                 .extend(eligible.difference(&bases).map(|s| s.to_string()));
             if out.revisions.is_empty() {
-                return ("uncertainTime", "XREF-08");
+                return ("uncertainTime", "CLREF-02");
             }
         }
         let Some(node) = node else {
-            return ("resolved", "XREF-07");
+            return ("resolved", "CLREF-01");
         };
-        let inspect = |id: &str| {
+        // CLREF-03: the result of `node` in revision `id`, the order of the
+        // checks being the order of the rule. Only a candidate's package is
+        // compared with the `loj` version of the referring combination
+        // (CORE-05); the reason is kept for a candidate only.
+        let inspect = |id: &str, reasons: Option<&mut Vec<((String, String), Diagnostic)>>| {
             let Some(r) = by_id.get(id) else {
                 return ("unavailable", false);
             };
             if r["text"]["status"] == "absent" {
                 return ("noText", false);
             }
-            match packages.get(&(record.clone(), id.to_owned())) {
-                Some(Ok((ast, _))) => {
+            let key = (record.clone(), id.to_owned());
+            let Some(package) = packages.get(&key) else {
+                return ("unavailable", false);
+            };
+            if let Some(version) = package.version.filter(|v| *v != LOJ) {
+                if let Some(reasons) = reasons {
+                    reasons.push((
+                        key.clone(),
+                        Diagnostic::error(
+                            "CORE-05",
+                            SV,
+                            format!(
+                                "version package {record}/{id} is {version}, not {LOJ} of the referring Record's combination"
+                            ),
+                        ),
+                    ));
+                }
+                return ("unprocessable", false);
+            }
+            match &package.outcome {
+                Ok((ast, _)) => {
                     crate::v1alpha2::l2::clause_node(ast, node, list(&r["text"]["gaps"]))
                 }
-                Some(Err(e)) => (*e, false),
-                None => ("unavailable", false),
+                Err((e, reason)) => {
+                    if let (Some(reasons), Some(reason)) = (reasons, reason) {
+                        reasons.push((key.clone(), reason.clone()));
+                    }
+                    (*e, false)
+                }
             }
         };
         let mut results = BTreeSet::new();
+        let mut reasons = Vec::new();
         for id in &out.revisions {
-            let (result, deleted) = inspect(id);
+            let (result, deleted) = inspect(id, Some(&mut reasons));
             results.insert(result);
             if deleted {
                 out.warnings.push(format!("deleted article in {id}"));
             }
         }
+        out.reasons = reasons;
         if results.len() != 1 {
             out.warnings.clear();
-            return ("candidates", "XREF-08");
+            return ("candidates", "CLREF-02");
         }
         let result = results.into_iter().next().unwrap_or("unavailable");
         if result == "resolved" && revision.is_none() {
+            // The upper bound: the first effective day of the active
+            // revisions based directly on the source. Unless all of them are
+            // fixed days, the bound is unknown and nothing is rechecked.
             let bounds: Option<Vec<_>> = active(self.h)
                 .filter(|r| r["basedOn"] == source["id"])
                 .map(|r| fixed_day(&r["effective"]))
                 .collect();
             if let (Some(t), Some(days)) = (fixed_day(&source["effective"]), bounds) {
                 let upper = days.into_iter().min();
+                // Later revisions: active, on a fixed day after `t` and
+                // before the bound, based (transitively) on a candidate.
                 for r in active(h) {
                     let (Some(day), Some(id)) = (fixed_day(&r["effective"]), r["id"].as_str())
                     else {
@@ -367,19 +477,31 @@ impl Subject<'_> {
                     if day <= t || upper.is_some_and(|u| day >= u) {
                         continue;
                     }
-                    if ancestors(r, &by_id)
+                    if !ancestors(r, &by_id)
                         .is_some_and(|a| a.iter().any(|s| out.revisions.contains(*s)))
-                        && matches!(inspect(id), ("missing", _) | (_, true))
                     {
-                        out.warnings
-                            .push(format!("missing or deleted in later revision {id}"));
+                        continue;
+                    }
+                    match inspect(id, None) {
+                        ("missing", _) | (_, true) => out
+                            .warnings
+                            .push(format!("missing or deleted in later revision {id}")),
+                        (why @ ("noText" | "unavailable" | "unprocessable" | "invalidAst"), _) => {
+                            out.undetermined
+                                .push(format!("later revision {id} cannot be rechecked: {why}"));
+                        }
+                        _ => {}
                     }
                 }
             }
         }
-        (result, "XREF-09")
+        (result, "CLREF-03")
     }
 }
+
+/// The code of the undetermined notes of the CLREF-03 recheck of later
+/// revisions, which VAL-04 does not count in the result of the category.
+pub(crate) const LATER_REVISION: &str = "common/v1alpha3/clref-03/later-revision";
 
 #[test]
 fn split_outcomes_do_not_warn_and_unknown_upper_bounds_stop_later_checks() {
@@ -399,10 +521,13 @@ fn split_outcomes_do_not_warn_and_unknown_upper_bounds_stop_later_checks() {
     ] {
         packages.insert(
             ("R".into(), id.into()),
-            Ok((
-                json!({"law":{"id":"R"},"root":{"id":"R","kind":"Law","content":content}}),
-                vec![],
-            )),
+            Package {
+                version: Some(LOJ),
+                outcome: Ok((
+                    json!({"law":{"id":"R"},"root":{"id":"R","kind":"Law","content":content}}),
+                    vec![],
+                )),
+            },
         );
     }
     for (year, expected) in [(1940, "candidates"), (1955, "resolved")] {
@@ -418,6 +543,8 @@ fn split_outcomes_do_not_warn_and_unknown_upper_bounds_stop_later_checks() {
             file: String::new(),
             h: &h,
             common: COMMON,
+            unprocessable: &BTreeSet::new(),
+            reasons: &std::cell::RefCell::default(),
         };
         let mut out = Outcome::default();
         assert_eq!(
@@ -430,9 +557,9 @@ fn split_outcomes_do_not_warn_and_unknown_upper_bounds_stop_later_checks() {
     }
 }
 
-/// XREF-08: the order of each active revision to `t`, in the steps of the rule.
+/// CLREF-02: the order of each active revision to `t`, in the steps of the rule.
 #[test]
-fn candidates_follow_the_steps_of_xref_08() {
+fn candidates_follow_the_steps_of_clref_02() {
     let t = crate::common::time::Date::parse("2000-06-15").unwrap();
     let day = |v: &str| json!({"state":"date","precision":"day","value":v});
     let month = |v: &str| json!({"state":"date","precision":"month","value":v});
@@ -488,4 +615,177 @@ fn candidates_follow_the_steps_of_xref_08() {
         ]),
         None
     );
+}
+
+#[cfg(test)]
+mod boundaries {
+    use super::*;
+
+    fn day(value: &str) -> Value {
+        json!({"state":"date","precision":"day","value":value})
+    }
+    fn rev(id: &str, base: Option<&str>, effective: Value) -> Value {
+        let mut r = json!({"id": id, "status": "active", "effective": effective});
+        if let Some(b) = base {
+            r["basedOn"] = json!(b);
+        }
+        r
+    }
+    fn package(version: &'static str) -> Package {
+        Package {
+            version: Some(version),
+            outcome: Ok((
+                json!({"law":{"id":"R"},"root":{"id":"R","kind":"Law","content":[
+                    {"id":"R/main","kind":"Main","content":[{"id":"R/main/article/1","kind":"Article"}]}]}}),
+                vec![],
+            )),
+        }
+    }
+    fn registry() -> registry::Registry {
+        let mut reg = registry::Registry::default();
+        reg.records
+            .insert("R".into(), json!({"id":"R","status":"active"}));
+        reg
+    }
+
+    /// Resolve `target` from a source revision effective on 1950-01-01 whose
+    /// own history is `h`, against the history `other` of Record R.
+    fn resolve(
+        h: &Value,
+        other: Value,
+        packages: &Packages,
+        unprocessable: &BTreeSet<String>,
+        target: &str,
+    ) -> (&'static str, Outcome) {
+        let reg = registry();
+        let manifests = BTreeMap::from([("R".to_string(), (String::new(), other))]);
+        let subject = Subject {
+            reg: &reg,
+            manifests: &manifests,
+            this: "S",
+            file: String::new(),
+            h,
+            common: SV,
+            unprocessable,
+            reasons: &std::cell::RefCell::default(),
+        };
+        let mut out = Outcome::default();
+        let source = &h["revisions"][0];
+        let (result, _) = subject.resolve_clause(source, target, packages, &mut out);
+        (result, out)
+    }
+
+    /// CLREF-03: a later revision that a candidate would find `noText`,
+    /// `unprocessable` or `invalidAst` is undetermined for that revision, and
+    /// the others are still rechecked. Revisions not based (transitively) on a
+    /// candidate, and those not on a fixed day, are not later revisions.
+    #[test]
+    fn later_revisions_that_cannot_be_rechecked_are_undetermined() {
+        let h = json!({"revisions":[rev("s", None, day("1950-01-01"))]});
+        let mut absent = rev("b", Some("a"), day("1960-01-01"));
+        absent["text"] = json!({"status":"absent"});
+        let other = json!({"revisions":[
+            rev("a", None, day("1930-01-01")),
+            absent,
+            rev("c", Some("b"), day("1965-01-01")),
+            rev("d", Some("c"), day("1970-01-01")),
+            rev("e", Some("d"), day("1975-01-01")),
+            rev("f", Some("a"), json!({"state":"date","precision":"month","value":"1980-01"})),
+            rev("x", None, day("1962-01-01")),
+        ]});
+        let mut packages = Packages::new();
+        packages.insert(("R".into(), "a".into()), package(LOJ));
+        packages.insert(("R".into(), "c".into()), package("loj/v1alpha3"));
+        packages.insert(
+            ("R".into(), "d".into()),
+            Package {
+                version: Some(LOJ),
+                outcome: Err(("invalidAst", None)),
+            },
+        );
+        let mut e = package(LOJ);
+        e.outcome = Ok((
+            json!({"law":{"id":"R"},"root":{"id":"R","kind":"Law","content":[
+                {"id":"R/main","kind":"Main","content":[]}]}}),
+            vec![],
+        ));
+        packages.insert(("R".into(), "e".into()), e);
+        packages.insert(("R".into(), "f".into()), package(LOJ));
+        packages.insert(("R".into(), "x".into()), package(LOJ));
+        let (result, out) = resolve(
+            &h,
+            other.clone(),
+            &packages,
+            &BTreeSet::new(),
+            "R#main/article/1",
+        );
+        assert_eq!(result, "resolved");
+        assert_eq!(out.revisions, BTreeSet::from(["a".to_owned()]));
+        let undetermined: Vec<_> = out
+            .undetermined
+            .iter()
+            .map(|w| w.split(':').next_back().unwrap().trim())
+            .collect();
+        assert_eq!(undetermined, ["noText", "unprocessable", "invalidAst"]);
+        assert_eq!(out.warnings, ["missing or deleted in later revision e"]);
+        // A later revision is no candidate: its package gives no CORE-05 reason.
+        assert!(out.reasons.is_empty());
+
+        // An upper bound that is not a fixed day stops the recheck.
+        let bounded = json!({"revisions":[
+            rev("s", None, day("1950-01-01")),
+            rev("t", Some("s"), json!({"state":"pending"})),
+        ]});
+        let (result, out) = resolve(
+            &bounded,
+            other,
+            &packages,
+            &BTreeSet::new(),
+            "R#main/article/1",
+        );
+        assert_eq!(result, "resolved");
+        assert!(out.undetermined.is_empty() && out.warnings.is_empty());
+    }
+
+    /// CORE-05 / CLREF-03: a candidate package of another `loj` version than
+    /// the referring combination's is unprocessable, with one reason.
+    #[test]
+    fn candidates_of_another_package_version_are_unprocessable() {
+        let h = json!({"revisions":[rev("s", None, day("1950-01-01"))]});
+        let other = json!({"revisions":[rev("a", None, day("1930-01-01"))]});
+        let mut packages = Packages::new();
+        packages.insert(("R".into(), "a".into()), package("loj/v1alpha3"));
+        for target in ["R#main/article/1", "R/a#main/article/1"] {
+            let (result, out) = resolve(&h, other.clone(), &packages, &BTreeSet::new(), target);
+            assert_eq!(result, "unprocessable", "{target}");
+            assert_eq!(out.reasons.len(), 1);
+            assert_eq!(out.reasons[0].1.rule, "CORE-05");
+        }
+        // A mark that reads no package compares no version.
+        let (result, out) = resolve(&h, other, &packages, &BTreeSet::new(), "R/a");
+        assert_eq!(result, "resolved");
+        assert!(out.reasons.is_empty());
+    }
+
+    /// CLREF-01 / CORE-05: the history of a target Record that fits no
+    /// combination (or is unprocessable) is not read; a mark that stops before
+    /// reading it is still resolved.
+    #[test]
+    fn unprocessable_targets_are_read_only_when_needed() {
+        let h = json!({"revisions":[rev("s", None, day("1950-01-01"))]});
+        let other = json!({"revisions":[rev("a", None, day("1930-01-01"))]});
+        let mut packages = Packages::new();
+        packages.insert(("R".into(), "a".into()), package(LOJ));
+        let unprocessable = BTreeSet::from(["R".to_owned()]);
+        for (target, expected) in [
+            ("R", "resolved"),
+            ("R/a", "unprocessable"),
+            ("R#main/article/1", "unprocessable"),
+        ] {
+            let (result, _) = resolve(&h, other.clone(), &packages, &unprocessable, target);
+            assert_eq!(result, expected, "{target}");
+        }
+        let (result, _) = resolve(&h, other, &packages, &BTreeSet::new(), "R#main/article/1");
+        assert_eq!(result, "resolved");
+    }
 }

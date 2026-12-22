@@ -269,8 +269,8 @@ fn may_change(
     }
 }
 
-/// CHG-02: a canonical data file that the commit adds or changes (by bytes or
-/// by mode) has Git file mode `100644`. Files the commit leaves untouched are
+/// CHG-08 (CHG-02 before common/v1alpha3): a canonical data file that the
+/// commit adds or changes (by bytes or by mode) has Git file mode `100644`. Files the commit leaves untouched are
 /// not checked, so one wrong mode does not fail every later commit; a commit
 /// without a parent changes every file. A file may be `100755`, or a symbolic
 /// link (`120000`) or submodule (`160000`), which the export lists by mode and
@@ -282,7 +282,7 @@ pub(super) fn modes(change: &Change<'_>, before: &Snapshot, after: &Snapshot, f:
         if canonical(path) && before.links.get(path) != Some(entry) {
             change.error(
                 f,
-                "CHG-02",
+                change.split_rule("CHG-08", "CHG-02"),
                 format!(
                     "canonical data file {path} has mode {}, not 100644",
                     entry.0
@@ -297,7 +297,7 @@ pub(super) fn modes(change: &Change<'_>, before: &Snapshot, after: &Snapshot, f:
         {
             change.error(
                 f,
-                "CHG-02",
+                change.split_rule("CHG-08", "CHG-02"),
                 format!("canonical data file {path} has mode 100755, not 100644"),
             );
         }
@@ -449,16 +449,28 @@ pub(super) fn check(change: &Change<'_>, before: &Snapshot, after: &Snapshot, f:
 
 /// The common version of the diagnostics of a commit (see `Change::common`).
 pub(super) fn common_of(before: &Snapshot, after: &Snapshot) -> &'static str {
-    let v2 = [before, after].iter().any(|s| {
-        s.history
-            .as_ref()
-            .is_some_and(|h| h["schemaVersion"] == crate::repository::HISTORY_V2)
-    });
-    if v2 {
+    if [before, after].into_iter().any(reads_v3) {
         super::migration::COMMON
     } else {
         COMMON
     }
+}
+
+/// CORE-05: whether the files of `snapshot` are read by the rules of
+/// common/v1alpha3: its history manifest is loj-history/v1alpha2
+/// (combination 13), or the versions of its files fit a combination of
+/// common/v1alpha3 first among the rows processed (11 and 13; a Record with
+/// loj/v1alpha4 packages, or with a history manifest alone, takes 11 when it
+/// is processed). Without a usable history manifest, or when the versions
+/// cannot all be read, the earlier rules apply.
+fn reads_v3(snapshot: &Snapshot) -> bool {
+    *snapshot.v3.get_or_init(|| {
+        snapshot.history.as_ref().is_some_and(|h| {
+            h["schemaVersion"] == crate::repository::HISTORY_V2
+                || crate::repository::versions(&snapshot.directory, h)
+                    .is_ok_and(|v| v.record_common() == Some(super::migration::COMMON))
+        })
+    })
 }
 
 /// The offset a glyph note should have after a change of the string it
@@ -967,6 +979,12 @@ impl Change<'_> {
     /// The rule version of the change requirements this commit is checked
     /// by: `migration` is defined by common/v1alpha3 (the loj/v1alpha4 AST
     /// mapping table); every other kind keeps common/v1alpha1.
+    /// The rule of a requirement that common/v1alpha3 split out of CHG-02
+    /// and CHG-03 (CHG-06 to CHG-09): `v3` under its rules, else `earlier`.
+    pub(super) fn split_rule(&self, v3: &'static str, earlier: &'static str) -> &'static str {
+        super::split_rule(self.common(), v3, earlier)
+    }
+
     pub(super) fn common(&self) -> &'static str {
         if self.kind == "migration" {
             super::migration::COMMON

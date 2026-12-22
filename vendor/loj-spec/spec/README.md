@@ -2,6 +2,8 @@
 
 LoJ（Law of Japan）のデータの規範仕様の入口である。本書は、規範とする文書の範囲、要求レベル、要件IDの付け方、組み合わせて使える版、版の状態を定める。本仕様に固有の用語と、それを定める要件の一覧は[用語集（参考）](../docs/glossary.md)にある。
 
+本仕様は、LoJのデータの構文、データモデル、意味と、データが仕様に合うかの判定（適合）を定める。特定の言語や検査器によらずに独立に実装でき、データが仕様に合うかを一つの実装の挙動によらずに決められるようにするためである。規範とするものは[規範とするもの](#規範とするもの)、要件を適用する対象と規範でない手順は[要件の適用対象](#要件の適用対象)で定める。
+
 ## 規範とするもの
 
 次を規範とする。
@@ -28,8 +30,9 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 
 - 「状態」の列の意味は、[版の状態](#版の状態)で定める。
 - `spec/`の下でMarkdownを置くディレクトリは、この表と「[凍結した版](#凍結した版)」の表のディレクトリだけとする。版のディレクトリの下にディレクトリを作って、Markdownを置かない。
-- 各ディレクトリに対応する`schemas/`のJSON Schemaと、適合データ（`conformance/`）も規範とする。
+- 各ディレクトリに対応する`schemas/`のJSON Schemaと適合データ（`conformance/`）、版パッケージ（`loj/`）の版のディレクトリに対応する`grammar/<版>/`のEBNFも規範とする。
 - `docs/`の文書、`examples/`の例、各ディレクトリの付録のうち「参考」と示したものは、参考情報である。
+- 検査器等の実装の挙動と、仕様や実装の性質を検証するための形式的なモデル・証明は、規範を定めない。これらが規範と食い違う場合は、規範に従う。理由は[DDR-043](../docs/design-decisions/043-source-of-truth.md#形式的な記述と検証の資料)にある。
 - 規範の間に矛盾があれば、仕様の欠陥として報告する。実装の挙動で規範を上書きしない。
 
 ## 要件の適用対象
@@ -54,6 +57,7 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
   - 「〜で必須」「条件付き」等の条件を付けたフィールドは、条件を満たすとき置かなければならない（MUST）。条件を満たさないときに置いてよいかは、この読み方からは導かない。禁止する場合は、その要件の本文に書く。
   - 値を「／」で区切って列挙したフィールドは、列挙した値のどれかでなければならない（MUST）。
 - 各種類のschemaは、要件の表と本文の制約のうち機械で読める部分の写しである。schemaと要件が食い違う場合は、仕様の欠陥として報告する。
+- `grammar/`のEBNFは構文を定め、各版の要件がそれを引いて適用する（例: `loj/v1alpha4`の[REF-02](v1alpha4/08-references.md#ref-02-印の構文)）。EBNFをどう適用し、違反をどう報告するかは、引く要件による。
 - 一つの規則の要求の語は、一つの要件にだけ書く。その要件を、規則の正とする。ほかの要件や章が同じ規則に触れる文は、要求の語を使わず、正の要件へのリンクを付けた要約である（[DDR-022](../docs/design-decisions/022-spec-structure.md)）。
 - 要約と正が食い違う場合は、正に従う。食い違いは仕様の欠陥として報告する。
 
@@ -68,7 +72,7 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 |---|---|
 | common/v1alpha1 | CORE、CHAR、VAL、SRCM、CONF、TYPE、TIME、CHG、FIXREF、VIEW、XREF |
 | common/v1alpha2 | CORE、CHAR、VAL、SRCM、CONF、TYPE、TIME、CHG、FIXREF、VIEW、XREF |
-| common/v1alpha3 | CORE、CHAR、VAL、SRCM、CONF、TYPE、TIME、CHG、FIXREF、VIEW、XREF |
+| common/v1alpha3 | CORE、CHAR、VAL、SRCM、CONF、TYPE、TIME、CHG、FIXREF、VIEW、XREF、CLREF |
 | v1alpha2 | BASIC、MAN、MD、HEAD、NUM、DIR、DISP、AST、SRC、ID、REF、PARA、LIST、TABLE、PRE、TOC、AMEND |
 | v1alpha3 | BASIC、MAN、MD、HEAD、NUM、DIR、DISP、AST、SRC、ID、REF、PARA、LIST、TABLE、PRE、TOC、AMEND |
 | v1alpha4 | BASIC、MAN、MD、HEAD、NUM、DIR、DISP、AST、SRC、ID、REF、PARA、LIST、TABLE、PRE、TOC、AMEND |
@@ -141,7 +145,7 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 | loj-rebuild/v1alpha1 | 1・2・4・7 |
 | loj-rebuild/v1alpha2 | 3・5・6・11・13 |
 
-- この表は、各スイートの期待結果がどの組の規則で書かれたかを示す。ケースを実行する組をこの表の組に限る規則は、[CONF-01](common/v1alpha3/04-conformance.md#conf-01-適合ケース)（common/v1alpha3）にだけある。公開した共通の型（v1alpha1・v1alpha2）のCONF-01はこの表を引かず、この表は公開した版のケースの期待結果と判定の規則を変えない。それらの版だけを実装する検査器は、表に挙げた組の規則でケースを実行すれば、期待結果と比べられる。
+- この表は、各スイートの期待結果がどの組の規則で書かれたかを示す。ケースを実行する組をこの表の組に限る規則は、[CONF-05](common/v1alpha3/04-conformance.md#conf-05-適合ケースが前提とする組)（common/v1alpha3）にだけある。公開した共通の型（v1alpha1・v1alpha2）のCONF-01はこの表を引かず、この表は公開した版のケースの期待結果と判定の規則を変えない。それらの版だけを実装する検査器は、表に挙げた組の規則でケースを実行すれば、期待結果と比べられる。
 - 一つの入力が、共通の型の版の違う二つ以上の組に当たることがある。例えば、版パッケージを持たない履歴だけの法令リポジトリ（`loj-history/v1alpha1`）は、組1〜7と組11に当たる。どの組を処理する検査器かによって、そのRecordの組（[CORE-05](common/v1alpha3/01-overview.md#core-05-種類ごとの版と対応表)）が変わり、診断の規則の版と判定の規則が変わりうる。loj-history/v1alpha1のスイートの履歴だけの法令リポジトリの負例は、組1・2・4・7の規則（共通の型のv1alpha1）の診断を期待する。同じ形の入力を組11で判定するケースは、common/v1alpha3のスイートにある（common-056・057）。
 - 各スイートの組は、そのスイートの版を含む組のうち、スイートの期待結果が書かれた共通の型の版の組である。例えば、loj-registry/v1alpha1は組1・3・4・5に含まれるが、そのスイートの期待結果は共通の型のv1alpha1の規則で書かれている（共通の型の診断は`common/v1alpha1`である）ので、組1・4とする。loj-rebuild/v1alpha2のスイートは、組3と組13の入力と、組に当たらない入力（rebuild-008）を持つので、再構築報告v1alpha2を付けられるすべての組とする。
 - 組を加えても、既存のスイートの行の組は変えない。既存のケースの期待結果は、行に挙げた組の規則で書いたものだからである。新しい組の規則による期待結果は、その組を挙げるスイートのケースとして加える。スイートを加えるときは、この表に行を加える。
@@ -174,6 +178,6 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 
 - 共通の型のv1alpha3では、凍結した版を検査器が処理しないことを許す。処理しない版は知らないschemaVersionとして処理不能とし、対応表の組の行は除かない（[CORE-05](common/v1alpha3/01-overview.md#core-05-種類ごとの版と対応表)）。処理しない版で書いた正本のcommitと、その版から移す`migration`のcommitを変更検査で検査し直すと、その版のファイルの内容を読む判定は処理不能となり、結果は未完了となる（[CHG-04](common/v1alpha3/07-changes.md#chg-04-astを生成できない版)）。
 - 版を凍結する前に、次を確かめる。これらは仕様の資料の管理の規則であり、手順は[CONTRIBUTING](../CONTRIBUTING.md#版の凍結)にある。
-  - 後継の版が公開されており、凍結する版から後継の版へ移る道があること。版パッケージでは、後継の版の`migration`の対応表（[CHG-02](common/v1alpha3/07-changes.md#chg-02-種類ごとの検査)）または再構築（`loj/v1alpha1`から`loj/v1alpha2`へ）、ほかの種類では`metadata`による版の変更である。移る道のない版は凍結しない。
+  - 後継の版が公開されており、凍結する版から後継の版へ移る道があること。版パッケージでは、後継の版の`migration`の対応表（[CHG-09](common/v1alpha3/07-changes.md#chg-09-migrationの検査)）または再構築（`loj/v1alpha1`から`loj/v1alpha2`へ）、ほかの種類では`metadata`による版の変更である。移る道のない版は凍結しない。
   - 知られている法令リポジトリと登録台帳の移行の状況（移行を終えたか、移行のcommitを変更検査で検査したか）を、凍結のPRに添えること。すべてのリポジトリの移行を終えることは、凍結の条件にしない。
 - 移行のcommitを含む範囲を検査した当時の結果（検査器のcommit、仕様のタグ、検査の範囲、結果）を残すこと、凍結した版を処理できる検査器を使い続けるかは、運用（[リポジトリ管理ガイドライン](https://github.com/law-of-japan/loj-repository-management-guideline)）で扱う。

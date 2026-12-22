@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `0f0880bfce0c1b85bd912af3ec39d11cd8a165f6`, vendored as
+Target: loj-spec commit `7d433b99383881fbd99c1bdedc87163ca132b29e`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -14,17 +14,27 @@ Target: loj-spec commit `0f0880bfce0c1b85bd912af3ec39d11cd8a165f6`, vendored as
 | `v1alpha2/{marks,l2}` | L1 reserved scheme and opt-in L2 for one `loj/v1alpha3` package | AST-01, REF-02..08 |
 | `repository` | L0/L1 of every version, L3 `historyStructure`, L3 `evidence` | HIST, REV, TIME, TYPE, GLYPH |
 | `registry` | registry check of `loj-registry/v1alpha1`, `v1alpha2` and `v1alpha3` Records; Record resolution | REG, RID |
-| `xref` | L4 `relationResolution`, `relationConsistency`, `timeConsistency`, `displayConsistency` | XREF-01..03, XREF-05/06 |
+| `xref` | L4 `relationResolution`, `relationConsistency`, `timeConsistency`, `displayConsistency`, `clauseReference` | XREF-01..06, CLREF-01..03 |
 | `rebuild` | rebuild report check | REBR |
-| `change` | commit range traversal, snapshot acquisition (`change/snapshots`), declarations and snapshot comparisons (`change/policy`) | CHG-02..04 |
+| `change` | commit range traversal, snapshot acquisition (`change/snapshots`), declarations and snapshot comparisons (`change/policy`) | CHG-02..04, CHG-06..09 |
 | `fixref` | Record, fixed and Revision references; structured conversion | FIXREF-02..07 |
 | `checks` | input kinds and dispatch (`Input`, `run`, `run_with_space`) | |
 
 Explicit L4/clauseReference (row 11) uses common/v1alpha3 reports. REF-09/10
-share CommonMark projection and code-point offsets with L2. XREF-04/07..09
-resolve each mark through the registry, explicit revision or maximal active
-ancestors at the source date, then the target L1 tree. Later losses before
-the next source revision only warn. Directory inputs have no known snapshots.
+share CommonMark projection and code-point offsets with L2. XREF-04 and
+CLREF-01..03 resolve each mark through the registry (by the Record's `id`
+only, VAL-03), explicit revision or maximal active ancestors at the source
+date, then the target L1 tree. A target Record that fits no combination, or
+whose history manifest is unprocessable, makes a mark that reads its history
+`unprocessable` (its reason is that Record's `CORE-05` or `HIST-01`
+diagnostic); so does a candidate package whose version is not `loj/v1alpha4`,
+the `loj` of rows 11 and 13 (one `CORE-05` error per package). A mark that
+stops at the registry, or names another Record without revision and node, is
+`resolved` without reading the target. Later losses before the next source
+revision only warn; a later revision whose text is absent, overlaps a gap, or
+whose package is missing, unprocessable or fails L1 is a CLREF-03
+`undetermined` note that VAL-04 does not count (code
+`common/v1alpha3/clref-03/later-revision`). Directory inputs have no known snapshots.
 All packages in this check share one 128 MiB read budget.
 Bare L4 keeps its published categories. Bare L3 also keeps its published categories.
 
@@ -121,9 +131,10 @@ so this migration introduces no further shared layer.
   `revisionAdd` for law inputs or `metadata` for registry inputs, including a README-only root.
   The CLI selects the layout with `--repository-kind` (default `law`).
   A law root may create all of history.yaml and rebuild.yaml. AST equality is
-  satisfied when there are no versions to compare. An incorrect root declaration raises CHG-03 and skips CHG-02 and CHG-04
+  satisfied when there are no versions to compare. An incorrect root declaration raises CHG-03 (CHG-06 for a
+  tree read by common/v1alpha3) and skips CHG-02 and CHG-04
   (the file mode included). A history with two or more roots joins them in a merge
-  commit, which is a CHG-03 error; each root is checked as a first commit.
+  commit, which is a CHG-03 (CHG-06) error; each root is checked as a first commit.
   With a legacy boundary (CLI: `--legacy-boundary`; conformance: `legacyBoundary`,
   common-065..069), the range is `git rev-list <head> ^<base> ^<boundary>`: the
   boundary and its ancestors are legacy commits, never checked or reported, and a
@@ -256,7 +267,7 @@ or nothing passed.
   When an expected diagnostic specifies `location`, its `path`, `start` and `end`
   must match; other diagnostic fields and additional diagnostics are allowed.
 - Negative cases require all listed diagnostics; expected result values govern aggregation.
-- `references` (CONF-01): every expected entry is reported with the same `target` and
+- `references` (CONF-04): every expected entry is reported with the same `target` and
   `result`, comparing split Record candidates as a set; extra references are allowed.
 - `nodeReferences`: match each listed target and result, and from when specified.
 - `resolution`: exact.
@@ -266,13 +277,13 @@ or nothing passed.
 | loj/v1alpha2 | 232 | 232 | 1 (pkg-026, L2) |
 | loj/v1alpha3 | 284 | 284 | 0 |
 | loj/v1alpha4 | 49 | 49 | 0 |
-| common/v1alpha3 | 65 | 65 | 0 |
+| common/v1alpha3 | 81 | 81 | 0 |
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
 | loj-glyphs/v1alpha1 | 34 | 34 | 0 |
 | loj-glyphs/v1alpha2 | 5 | 5 | 0 |
 | loj-glyphs/v1alpha3 | 9 | 9 | 0 |
-| loj-collation/v1alpha1 | 23 | 23 | 0 |
+| loj-collation/v1alpha1 | 22 | 22 | 0 |
 | loj-registry/v1alpha1 | 16 | 16 | 0 |
 | loj-registry/v1alpha2 | 30 | 30 | 0 |
 | loj-registry/v1alpha3 | 5 | 5 | 0 |
@@ -342,8 +353,8 @@ Since loj-spec 3539c27 the following rules are also checked:
   errors in evidence entries TYPE-03.
 - HIST-06/HIST-12 (loj-history/v1alpha2): month and year dates are ordered by
   their day intervals; a comparison of overlapping intervals is undetermined.
-- XREF-08: a clause reference without a revision takes its candidates by the six
-  steps of XREF-08.
+- CLREF-02 (XREF-08 until loj-spec 7d433b9): a clause reference without a
+  revision takes its candidates by the six steps of CLREF-02.
 - SRCM-01/COLL-01: nodes inside a gap are left out of the source match, and a
   node listed twice is reported once as `duplicateEntry`.
 - CHG-02: collation records are dependent files of a version, and glyph notes
@@ -367,13 +378,39 @@ Since loj-spec 50909a6 the following rules are also checked:
   collision.
 - COLL-01/SRCM-01: a node whose collation record cannot be processed (an unreadable
   `collation.yaml` or an unknown version) has the reason `unprocessableCollation`.
-- CHG-03 (common/v1alpha3): a `base` that is not in the bundle, equals `head` or is
-  not an ancestor of `head` fails the check without checking any commit; a bad
-  boundary keeps its common/v1alpha1 diagnostic. A `head` missing from the bundle
+- CHG-07 (common/v1alpha3; CHG-03 until loj-spec 7d433b9): a `base` that is not
+  in the bundle, equals `head` or is not an ancestor of `head` fails the check
+  without checking any commit; a bad boundary keeps its common/v1alpha1 CHG-03
+  diagnostic, as the combination of the Record is not read before any commit is. A `head` missing from the bundle
   is undetermined.
 - CHG-04: a package whose `schemaVersion` is unknown before or after a change makes
   the change check unprocessable (BASIC-01 of loj/v1alpha4, `/unprocessable`)
   instead of a CHG-04 note.
+
+Since loj-spec 7d433b9 the following rules are also checked:
+
+- CHG-06..09 (common/v1alpha3) split CHG-02 and CHG-03 for the commits read by
+  common/v1alpha3: a merge commit and a first commit declaring another kind are
+  CHG-06, an unsuitable `base` CHG-07, the file mode of canonical data CHG-08,
+  and the checks of `migration` CHG-09 (a change outside its range stays
+  CHG-02). Commits read by common/v1alpha1 keep CHG-02 and CHG-03.
+- CLREF-01..03 replace XREF-07..09 with the same judgments, apart from the
+  `unprocessable` result and the undetermined recheck described above.
+- CLREF-03: a gap overlaps a target that is a node listed in a gap's Scope or
+  one of its descendants (either end, for a range); a target that is only an
+  ancestor of a listed node, or a listed node strictly between the two ends of
+  a range, does not.
+- VAL-03 (common/v1alpha3): a RecordRef, a clause reference's Record ID and a
+  `replacedBy` of a `loj-registry/v1alpha3` Record resolve by the `id` of a
+  Record, compared code point by code point. An alias, a value differing only
+  in case, and the file name of a Record whose file name is not its `id`
+  (REG-01) are Record IDs not in the registry (not fetched). Judgments by
+  common/v1alpha1 and v1alpha2, and fixed reference resolution (common/v1alpha1
+  FIXREF), still resolve aliases ignoring case (RID-03 of loj-registry/v1alpha1
+  and v1alpha2). The collision check of RID-01 is unchanged.
+- REB-02's reading of old repository names through `aliases`
+  (`change/policy.rs`, `mappings`) is not a reference resolution and is
+  unchanged.
 
 REF-08 rejects CommonMark links with a case-insensitive `lojxref:` prefix at
 L1, including references and autolinks. They are never counted as L2 marks.
@@ -422,16 +459,13 @@ kind with no file fits any row. The rebuild report has its own table:
 `loj-rebuild/v1alpha1` fits rows 1, 2, 4 and 7, `loj-rebuild/v1alpha2` every other
 row. A row's rules follow its common version. The CLI processes every row; when a
 Record fits several, it takes the one of the newest common version, then the smallest
-number. CONF-01 (common/v1alpha3) judges each conformance case as the result of a
+number. CONF-05 (common/v1alpha3) judges each conformance case as the result of a
 checker that processes only the rows its suite assumes (spec/README.md,
 "適合ケースが前提とする組"): `checks::with_combinations` limits the rows, and
 `next_conformance.rs` runs every suite with its rows, checked against the table of the
 vendored `spec/README.md`. So a history-only repository of `loj-history/v1alpha1`
 (rows 1–7 and 11) takes row 1 in that suite (rows 1, 2, 4 and 7) and row 11 in
-common/v1alpha3 (rows 11 and 13). One case is run with other rows: coll-010 of
-`loj-collation/v1alpha1` (row 13) is a Record of row 11 only, as its title says, and
-expects a source-match result, not the unprocessable result row 13 alone gives; the
-test checks that the exception is still needed. For a `loj-rebuild/v1alpha2`
+common/v1alpha3 (rows 11 and 13). Every case runs with its suite's rows. For a `loj-rebuild/v1alpha2`
 report, the rebuild check states the reason with an error-class `REBR-01`
 diagnostic of that version (coded `/unprocessable`, so still `incomplete`)
 instead of `CORE-05`, as its REBR-01 requires. Files that cannot be read or declare an unknown version
@@ -460,21 +494,29 @@ are left out; their own checks report them as unprocessable.
   `commit` (the `head`). They are recorded as given, each only when given, and
   only in a report of common/v1alpha3, since the `target` of the common/v1alpha1
   and v1alpha2 report schemas allows nothing else. The condition is the one of
-  the change check's diagnostics: a commit compared with a `loj-history/v1alpha2`
-  history manifest on either side, or a diagnostic of common/v1alpha3 (a
-  migration, an unsuitable `base`, CHG-03). A check that ends with only
+  the change check's diagnostics: a commit compared with a tree read by
+  common/v1alpha3 on either side, or a diagnostic of common/v1alpha3 (a
+  migration, an unsuitable `base`, CHG-06..09). A check that ends with only
   common/v1alpha1 findings (an unsuitable boundary alone), or whose commits are
   all compared under common/v1alpha1, does not record them. `Report::merge`
   keeps the first report's values.
 - Change checks are not combined: they compare snapshots package by package and
   Record by Record. Their diagnostics use common/v1alpha3 when either
-  snapshot has a `loj-history/v1alpha2` history.
+  snapshot is read by it: its history manifest is `loj-history/v1alpha2`, or the
+  versions of its files take a row of common/v1alpha3 among the rows processed
+  (a Record with `loj/v1alpha4` packages, or a history-only Record when every
+  row is processed, takes row 11). A merge commit and a first commit declaring
+  another kind are not compared, so their own tree decides (common/v1alpha1
+  when it cannot be read). `migration` is always common/v1alpha3.
+- L4 judges every Record by the common version of the one row all inputs fit,
+  or, when they fit none together, by each Record's own row (above). So the
+  diagnostics of inputs that fit row 11 or 13 together carry common/v1alpha3.
 
 Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 942 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 957 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are
@@ -529,7 +571,9 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   not a CHG-04 violation. Snapshots borrow the bundle whose exports they read
   (`Snapshot<'b>`), so ASTs built on demand cannot outlive those exports.
   `migration` (`change/migration.rs`) follows common/v1alpha3, and its
-  diagnostics carry that version; the other kinds keep common/v1alpha1. The
+  diagnostics carry that version and CHG-09 (a change of a canonical data file
+  outside its range is CHG-02); the other kinds follow the version of their
+  trees (above). The
   mapping table is that of loj/v1alpha4: from loj/v1alpha2 (no link whose
   destination starts with `lojref:`/`lojxref:` in any ASCII case, found with
   CommonMark so code spans, images and unused definitions do not count) or
@@ -537,7 +581,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   package must exist before and after, all must come from one version and go
   to one version along a table row, and the mapped AST must equal the new AST.
   The precondition is checked whenever the old package passes L1; when either
-  AST cannot be built, the package is CHG-04 undetermined (CHG-02 when a package
+  AST cannot be built, the package is CHG-04 undetermined (CHG-09 when a package
   check is incomplete). A package is its `law.yaml` and
   the documents it lists (before or after the commit); any other file in a
   package directory is outside the migration. `rebuild.yaml` and
@@ -576,11 +620,13 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   turn a package file back to `100644`). Every kind other than `auxiliary` (whose
   own comparison already fails any mode change of canonical data) also requires
   each canonical data file the commit adds or changes, by bytes or by mode, to be
-  `100644`, and reports a `100755` one (or a link or submodule) as CHG-02; a commit without a parent adds
+  `100644`, and reports a `100755` one (or a link or submodule) as CHG-02 (CHG-08
+  under common/v1alpha3); a commit without a parent adds
   every file. The mode is read from the tree, so this holds even when the history
   manifest cannot be used. A file the commit leaves untouched is not checked, and
-  commits that CHG-03 fails without comparison are not checked either.
-  A file made `100755` outside the kind's range is reported twice (CHG-02), once
+  commits that CHG-03 or CHG-06 fails without comparison are not checked either.
+  A file made `100755` outside the kind's range is reported twice (CHG-02, or
+  CHG-02 and CHG-08 under common/v1alpha3), once
   for the range and once for the mode, as the specification names each.
   `auxiliary` reads no history manifest either: a commit is decided by the bytes
   even when `history.yaml` is unreadable, has an unsupported `schemaVersion` or an

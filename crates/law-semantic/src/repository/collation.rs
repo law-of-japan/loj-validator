@@ -1,4 +1,6 @@
-//! COLL-01 and SRCM-01. Compare only the text of the current node.
+//! COLL-01 and SRCM-01..04 (common/v1alpha3 12-source-match.md; every
+//! diagnostic cites SRCM-01, as the requirement prescribes). Compare only the
+//! text of the current node.
 use super::{
     glyphs,
     history::{self, list},

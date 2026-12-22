@@ -125,7 +125,7 @@ pub(crate) fn row_numbers() -> impl Iterator<Item = u8> {
     TABLE.iter().map(|c| c.number)
 }
 
-/// Run `f` processing only the rows numbered in `rows`, as CONF-01
+/// Run `f` processing only the rows numbered in `rows`, as CONF-05
 /// (common/v1alpha3) requires when a conformance case is run: a Record's
 /// combination (CORE-05) is chosen among those rows only, and a Record that
 /// fits only rows left out is unprocessable (VAL-04). Numbers that are no row
@@ -333,7 +333,7 @@ mod tests {
         );
     }
 
-    /// CONF-01 (common/v1alpha3): restricted to the rows of a suite, a
+    /// CONF-05 (common/v1alpha3): restricted to the rows of a suite, a
     /// Record takes its combination among them, and a Record that fits only
     /// rows left out fits none.
     #[test]

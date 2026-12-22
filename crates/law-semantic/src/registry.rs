@@ -159,9 +159,22 @@ impl Registry {
     /// Resolve a RecordRef: merged Records to their target, split Records
     /// only to candidates (not resolved), aliases to their Record.
     pub fn resolve(&self, r: &Value) -> Resolution {
-        self.trace(r, None)
+        self.trace(r, None, true)
     }
-    pub(crate) fn trace(&self, r: &Value, mut records: Option<&mut Vec<String>>) -> Resolution {
+    /// Resolve a RecordRef under the rules of the common version `common`:
+    /// common/v1alpha3 (VAL-03) compares the value with the `id` of each
+    /// Record only, so an alias, a file name or a value differing only in
+    /// case is a Record ID not in the registry. Earlier versions also resolve
+    /// aliases, ignoring case (RID-03 of loj-registry/v1alpha1 and v1alpha2).
+    pub(crate) fn resolve_in(&self, r: &Value, common: &str) -> Resolution {
+        self.trace(r, None, aliases_resolve(common))
+    }
+    pub(crate) fn trace(
+        &self,
+        r: &Value,
+        mut records: Option<&mut Vec<String>>,
+        aliases: bool,
+    ) -> Resolution {
         if r["space"].is_string() && self.space.is_empty() {
             return Resolution::NotFetched("registration space was not supplied".into());
         }
@@ -175,9 +188,9 @@ impl Registry {
         for _ in 0..16 {
             let rec = match self.records.get(&id) {
                 Some(rec) => rec,
-                None => match self
-                    .aliases
-                    .get(&id.to_ascii_lowercase())
+                None => match aliases
+                    .then(|| self.aliases.get(&id.to_ascii_lowercase()))
+                    .flatten()
                     .and_then(|target| self.records.get(target))
                 {
                     Some(rec) => rec,
@@ -243,6 +256,12 @@ impl Registry {
         let id = r["id"].as_str()?;
         (!space.is_empty() && !id.is_empty()).then(|| format!("loj:{space}/{id}"))
     }
+}
+
+/// Whether the rules of the common version `common` resolve a Record ID by
+/// the aliases of the Records (VAL-03 of common/v1alpha3 does not).
+pub(crate) fn aliases_resolve(common: &str) -> bool {
+    common != "common/v1alpha3"
 }
 
 /// Load (and, with findings, check) the registry repository.
@@ -479,7 +498,10 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
                     &format!("/replacedBy/{i}"),
                 );
             } else if target["id"].is_string()
-                && !matches!(reg.resolve(target), Resolution::Resolved(_))
+                && !matches!(
+                    reg.resolve_in(target, common_version(sv)),
+                    Resolution::Resolved(_)
+                )
             {
                 f.error(
                     R,
@@ -767,6 +789,72 @@ mod space_tests {
             assert_eq!(version(&unknown), None);
             assert_eq!(rule_version(&unknown), REGISTRY);
         }
+    }
+
+    /// VAL-03 (common/v1alpha3): a Record ID resolves by the `id` of a
+    /// Record only, compared code point by code point. An alias, a value that
+    /// differs only in case, and a file name that is not the `id` are Record
+    /// IDs not in the registry. The earlier versions still resolve aliases,
+    /// ignoring case (RID-03 of loj-registry/v1alpha1 and v1alpha2).
+    #[test]
+    fn common_v1alpha3_resolves_record_ids_by_id_only() {
+        const V3: &str = "common/v1alpha3";
+        let resolved = || Resolution::Resolved("a7k2m9qd3x".into());
+        let mut reg = Registry::default();
+        reg.records.insert(
+            "a7k2m9qd3x".into(),
+            json!({"id": "a7k2m9qd3x", "status": "active"}),
+        );
+        reg.aliases.insert("old-name".into(), "a7k2m9qd3x".into());
+        reg.records.insert(
+            "m3k2m9qd3x".into(),
+            json!({"id": "m3k2m9qd3x", "status": "merged",
+                "replacedBy": [{"record": {"id": "old-name"}}]}),
+        );
+        for common in [V3, COMMON, "common/v1alpha2"] {
+            assert_eq!(
+                reg.resolve_in(&json!({"id": "a7k2m9qd3x"}), common),
+                resolved()
+            );
+        }
+        for id in ["old-name", "OLD-Name", "m3k2m9qd3x"] {
+            assert_eq!(
+                reg.resolve_in(&json!({"id": id}), COMMON),
+                resolved(),
+                "{id}"
+            );
+            assert_eq!(reg.resolve(&json!({"id": id})), resolved(), "{id}");
+            assert!(
+                matches!(
+                    reg.resolve_in(&json!({"id": id}), V3),
+                    Resolution::NotFetched(_)
+                ),
+                "{id}"
+            );
+        }
+        for id in ["A7K2M9QD3X", "a7k2m9qd3X"] {
+            assert!(
+                matches!(
+                    reg.resolve_in(&json!({"id": id}), V3),
+                    Resolution::NotFetched(_)
+                ),
+                "{id}"
+            );
+        }
+        // A Record whose file name is not its `id` (REG-01) resolves by `id`.
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../vendor/loj-spec/conformance/common/v1alpha3/valid/common-080/registry");
+        let mut f = Findings::default();
+        let reg = load_with_space(&dir, Some("loj"), &mut f).unwrap();
+        assert!(f.items.iter().any(|(_, d)| d.rule == "REG-01"));
+        assert_eq!(
+            reg.resolve_in(&json!({"id": "7qx2m4d9ab"}), V3),
+            Resolution::Resolved("7qx2m4d9ab".into())
+        );
+        assert!(matches!(
+            reg.resolve_in(&json!({"id": "3hq8w2n5tf"}), V3),
+            Resolution::NotFetched(_)
+        ));
     }
 
     /// RID-03: names are display values; a reference never resolves by them.

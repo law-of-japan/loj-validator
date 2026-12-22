@@ -104,7 +104,7 @@
           },
           "location": {
             "description": "UTF-8 byte offsets in the file named by path, half-open [start, end), 0-based (SRC-01). A line includes its line break (CRLF is 2 bytes).",
-            "$comment": "CONF-01: listed only where a requirement fixes the diagnostic location (SRC-01 of loj/v1alpha4). UTF-8 byte offsets, half-open [start, end).",
+            "$comment": "CONF-03: listed only where a requirement fixes the diagnostic location (SRC-01 of loj/v1alpha4). UTF-8 byte offsets, half-open [start, end).",
             "type": "object",
             "properties": {
               "path": {
@@ -308,7 +308,7 @@
       "minItems": 1
     },
     "nodeReferences": {
-      "$comment": "CONF-01: the per-reference results of L2 (REF-07 of loj/v1alpha4), apart from references (FIXREF-06), whose target is the loj: notation.",
+      "$comment": "CONF-03: the per-reference results of L2 (REF-07 of loj/v1alpha4), apart from references (FIXREF-06), whose target is the loj: notation.",
       "type": "array",
       "items": {
         "type": "object",
@@ -452,7 +452,8 @@
               "noText",
               "invalidAst",
               "uncertainTime",
-              "candidates"
+              "candidates",
+              "unprocessable"
             ]
           },
           "records": {

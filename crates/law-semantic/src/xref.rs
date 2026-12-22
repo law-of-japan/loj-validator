@@ -10,11 +10,13 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 mod clause;
+pub(crate) use clause::LATER_REVISION;
 const CLAUSE: Check = Check::CLAUSE_REFERENCE;
 const RES: Check = Check::RELATION_RESOLUTION;
 const CON: Check = Check::RELATION_CONSISTENCY;
 const TIME: Check = Check::TIME_CONSISTENCY;
 const DISPLAY: Check = Check::DISPLAY_CONSISTENCY;
+const V3: &str = "common/v1alpha3";
 
 pub fn check_with_space(
     registry_dir: &Path,
@@ -33,6 +35,10 @@ pub fn check_with_space(
     let reg = registry::load_with_space(registry_dir, space, &mut scratch);
     // Manifests by Record ID; unreadable ones leave the L4 results incomplete.
     let mut manifests: BTreeMap<String, (String, Value)> = BTreeMap::new();
+    // Records whose files are not read as a clause reference's target
+    // (CORE-05): a history manifest this checker does not process, or files
+    // that fit no combination.
+    let mut unprocessable: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for repo in repositories {
         if crate::cancellation::checkpoint() {
             break;
@@ -64,10 +70,19 @@ pub fn check_with_space(
                     f.incomplete.insert(c);
                 }
                 f.items.extend(hf.items);
+                // CLREF-01: a target whose manifest is unprocessable (an
+                // unknown `schemaVersion`) is named by its `record.id`.
+                if let crate::common::Loaded::Ok(h, _) =
+                    crate::common::load_yaml(&repo.join("history.yaml"))
+                {
+                    if let Some(id) = h["record"]["id"].as_str().filter(|id| !id.is_empty()) {
+                        unprocessable.insert(id.to_owned());
+                    }
+                }
             }
         }
     }
-    // XREF-07 still reports each known mark if the registry is unavailable.
+    // CLREF-01 still reports each known mark if the registry is unavailable.
     let reg = reg.or_else(|| {
         if !checks.contains(&CLAUSE) {
             return None;
@@ -116,8 +131,8 @@ pub fn check_with_space(
     // others go on, reading it neither as a counterpart nor as a target.
     let mut misfits = Vec::new();
     // The common version of the diagnostics of a Record judged by its own
-    // combination (11-13). With one combination of all inputs, the
-    // diagnostics keep the common version they have always had.
+    // combination (11-13). With one combination of all inputs, every Record
+    // is judged by the common version of that combination.
     let mut commons: BTreeMap<String, &'static str> = BTreeMap::new();
     let why = match why {
         Some(why) if unread.is_empty() => {
@@ -130,7 +145,7 @@ pub fn check_with_space(
                 v.registry.clone_from(&reg.versions);
                 let combination = v.record_combination();
                 if combination.is_some() {
-                    commons.insert(id.clone(), "common/v1alpha3");
+                    commons.insert(id.clone(), V3);
                 }
                 per_record.push((id.clone(), combination));
             }
@@ -146,7 +161,13 @@ pub fn check_with_space(
         }
         why => why,
     };
+    if why.is_none() && misfits.is_empty() && versions.record_common() == Some(V3) {
+        for id in manifests.keys() {
+            commons.insert(id.clone(), V3);
+        }
+    }
     for id in &misfits {
+        unprocessable.insert(id.clone());
         if let Some((path, _)) = manifests.remove(id) {
             for c in categories() {
                 f.incomplete.insert(c);
@@ -184,6 +205,7 @@ pub fn check_with_space(
     if checks.contains(&CLAUSE) {
         clause::load(&manifests, &mut packages);
     }
+    let reasons = std::cell::RefCell::default();
     let mut per_record = Vec::new();
     for (this, (path, h)) in &manifests {
         if crate::cancellation::checkpoint() {
@@ -198,12 +220,14 @@ pub fn check_with_space(
             file: format!("{path}/history.yaml"),
             h,
             common: commons.get(this.as_str()).copied().unwrap_or(COMMON),
+            unprocessable: &unprocessable,
+            reasons: &reasons,
         };
         subject.endpoints(&mut local, &mut references);
         subject.total_revision_origins(&mut local);
         subject.same_as(&mut local, &mut references);
         if checks.contains(&DISPLAY) {
-            display_numbers(&reg, Path::new(path), h, &mut local);
+            display_numbers(&reg, subject.common, Path::new(path), h, &mut local);
         }
         let clauses = if checks.contains(&CLAUSE) {
             subject.clauses(&packages, &mut local)
@@ -217,7 +241,7 @@ pub fn check_with_space(
     }
     let mut cross = Findings::default();
     if !checks.contains(&CLAUSE) || checks.contains(&TIME) {
-        promulgated_consistency(&reg, &manifests, &mut cross);
+        promulgated_consistency(&reg, &manifests, &commons, &mut cross);
     }
     let mut records = Vec::new();
     for (id, path, mut local, clauses) in per_record {
@@ -255,8 +279,14 @@ pub fn check_with_space(
 }
 
 /// XREF-05 reads only the declared revisions' own default package paths.
-fn display_numbers(reg: &registry::Registry, repo: &Path, history: &Value, f: &mut Findings) {
-    let Some(id) = resolved_id(reg, &history["record"]) else {
+fn display_numbers(
+    reg: &registry::Registry,
+    common: &str,
+    repo: &Path,
+    history: &Value,
+    f: &mut Findings,
+) {
+    let Some(id) = resolved_id(reg, common, &history["record"]) else {
         f.incomplete.insert(DISPLAY);
         return;
     };
@@ -356,6 +386,7 @@ fn display_numbers(reg: &registry::Registry, repo: &Path, history: &Value, f: &m
 fn promulgated_consistency(
     reg: &registry::Registry,
     manifests: &BTreeMap<String, (String, Value)>,
+    commons: &BTreeMap<String, &'static str>,
     f: &mut Findings,
 ) {
     use crate::common::time::Date;
@@ -366,7 +397,8 @@ fn promulgated_consistency(
             if relation["status"] == "retracted" || !relation["promulgated"].is_object() {
                 continue;
             }
-            let Some(origin) = resolved_id(reg, &relation["from"]) else {
+            let common = commons.get(record).copied().unwrap_or(COMMON);
+            let Some(origin) = resolved_id(reg, common, &relation["from"]) else {
                 continue;
             };
             groups
@@ -428,6 +460,10 @@ struct Subject<'a> {
     h: &'a Value,
     /// The common version of the rules this Record is judged by (CORE-05).
     common: &'static str,
+    /// Records whose files a clause reference does not read (CORE-05).
+    unprocessable: &'a std::collections::BTreeSet<String>,
+    /// The packages whose CORE-05 reason has been reported, once each.
+    reasons: &'a std::cell::RefCell<std::collections::BTreeSet<(String, String)>>,
 }
 
 impl Subject<'_> {
@@ -466,7 +502,7 @@ impl Subject<'_> {
             }
         }
         for (ptr, rref, confirmed) in endpoints {
-            let res = reg.resolve(rref);
+            let res = reg.resolve_in(rref, self.common);
             if let Some(target) = reg.target(rref) {
                 let mut reference = self.reference(&target, res.as_str());
                 if let Resolution::Candidates(values) = &res {
@@ -530,7 +566,7 @@ impl Subject<'_> {
     /// examined, relationConsistency is incomplete; a history that was not
     /// given is noted at `ptr`.
     fn counterpart(&self, record: &Value, ptr: &str, f: &mut Findings) -> Option<(String, &Value)> {
-        let Some(id) = resolved_id(self.reg, record) else {
+        let Some(id) = resolved_id(self.reg, self.common, record) else {
             f.incomplete.insert(CON);
             return None;
         };
@@ -565,8 +601,10 @@ impl Subject<'_> {
             let rel = list(&other["relations"])
                 .iter()
                 .find(|r| r["id"] == v["totallyRevises"]["relation"]);
-            let own = resolved_id(self.reg, &self.h["record"]);
-            if rel.is_some_and(|r| resolved_id(self.reg, &r["from"]).is_none()) || own.is_none() {
+            let own = resolved_id(self.reg, self.common, &self.h["record"]);
+            if rel.is_some_and(|r| resolved_id(self.reg, self.common, &r["from"]).is_none())
+                || own.is_none()
+            {
                 f.note(
                     CON,
                     Class::Undetermined,
@@ -581,7 +619,7 @@ impl Subject<'_> {
             let ok = rel.is_some_and(|r| {
                 r["type"] == "totallyRevises"
                     && r["status"] == "active"
-                    && resolved_id(self.reg, &r["from"]) == own
+                    && resolved_id(self.reg, self.common, &r["from"]) == own
             });
             if !ok {
                 f.error(
@@ -627,7 +665,7 @@ impl Subject<'_> {
             let target = reference_target
                 .as_deref()
                 .unwrap_or("reference without a registration space");
-            let other = match reg.resolve(&s["record"]) {
+            let other = match reg.resolve_in(&s["record"], self.common) {
                 Resolution::Resolved(id) => self.manifests.get(&id),
                 _ => None,
             };
@@ -692,8 +730,9 @@ impl Subject<'_> {
     }
 }
 
-fn resolved_id(reg: &registry::Registry, r: &Value) -> Option<String> {
-    match reg.resolve(r) {
+/// The Record `r` resolves to under the rules of `common` (VAL-03).
+fn resolved_id(reg: &registry::Registry, common: &str, r: &Value) -> Option<String> {
+    match reg.resolve_in(r, common) {
         Resolution::Resolved(id) => Some(id),
         _ => None,
     }

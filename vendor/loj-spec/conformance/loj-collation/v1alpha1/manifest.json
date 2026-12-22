@@ -6,6 +6,9 @@
       "title": "互換漢字",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -25,6 +28,9 @@
       "title": "誤字",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -44,6 +50,9 @@
       "title": "判読不能の注記",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -63,6 +72,9 @@
       "title": "別資料を指す注記に実体の指定がない",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -82,6 +94,9 @@
       "title": "一つのノードに対応なし",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -101,6 +116,9 @@
       "title": "二つ目の実体を未取得",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -120,6 +138,9 @@
       "title": "人の確認だけ",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -139,6 +160,9 @@
       "title": "本文のCRLFと翻字のLF",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -158,6 +182,8 @@
       "title": "URIだけの出典",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -173,29 +199,12 @@
       "success": true
     },
     {
-      "id": "coll-010",
-      "title": "組11の文字列のfixedだけでは対応なし",
-      "requirements": [
-        "SRCM-01",
-        "COLL-01",
-        "TYPE-02",
-        "TYPE-03"
-      ],
-      "check": "L3",
-      "category": "sourceMatch",
-      "normative": true,
-      "input": {
-        "kind": "repository",
-        "path": "conformance/loj-collation/v1alpha1/valid/coll-010/repo"
-      },
-      "expected": "conformance/loj-collation/v1alpha1/expected/coll-010.json",
-      "success": true
-    },
-    {
       "id": "coll-011",
       "title": "保存先のバイト列が違う",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -215,6 +224,8 @@
       "title": "照合記録なし",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -234,6 +245,9 @@
       "title": "翻字だけに異体字セレクタ",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -253,6 +267,9 @@
       "title": "注記のない判読不能の字",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -272,6 +289,9 @@
       "title": "補った出典がない字",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -291,6 +311,9 @@
       "title": "未解決の文言の食い違い",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -310,6 +333,9 @@
       "title": "翻字がなく確認前",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -329,6 +355,9 @@
       "title": "別資料で補った字の両方の出典に実体を指定",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -348,6 +377,9 @@
       "title": "欠落範囲のノードを対象から除き祖先は照合する",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -367,6 +399,8 @@
       "title": "字句だけの欠落範囲で対象を決められない",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -386,6 +420,9 @@
       "title": "一つのノードを二つの項目に挙げる",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -405,6 +442,9 @@
       "title": "意味ASTにないノードを挙げる",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03"
@@ -424,6 +464,8 @@
       "title": "大文字・小文字だけが違うschemaVersionの照合記録",
       "requirements": [
         "SRCM-01",
+        "SRCM-02",
+        "SRCM-04",
         "COLL-01",
         "TYPE-02",
         "TYPE-03",

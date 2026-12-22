@@ -55,6 +55,9 @@ pub(crate) struct Snapshot<'b> {
     /// `packages` are then empty, while the file lists are complete, which
     /// is all `auxiliary` compares (CHG-02).
     pub manifest_error: Option<String>,
+    /// Whether the files of the commit are read by the rules of
+    /// common/v1alpha3 (CORE-05), once known (see `policy::common_of`).
+    pub(super) v3: std::cell::OnceCell<bool>,
     /// The export of the commit, kept by the bundle until it is dropped.
     pub(super) directory: PathBuf,
     pub(super) bundle: PhantomData<&'b Bundle>,
@@ -155,6 +158,7 @@ pub(super) fn read_snapshot<'b>(
         links,
         documents,
         manifest_error: None,
+        v3: std::cell::OnceCell::new(),
         directory: dir,
         bundle: PhantomData,
     };
