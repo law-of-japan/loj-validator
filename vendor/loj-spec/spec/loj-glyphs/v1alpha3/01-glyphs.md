@@ -4,7 +4,7 @@
 
 [前版](../v1alpha2/01-glyphs.md)の注記は、`illegible`・`basis: otherSource`の注記を除き、`schemaVersion`を替えて他の項目の値を保てば、注記の意味を保つ。`illegible`・`basis: otherSource`の注記は、`evidence`の各項目に`role`を加えなければ本版に合わない（[GLYPH-05](#glyph-05-注記の内容)）。前版はどの項目が読めない箇所かを記録せず、`role: readable`の項目も公布された本文のSourceを指しうるので、`role`はSourceの`kind`から機械で決められない。資料と箇所を読んで決める。資料の実体の指定は任意である。
 
-本版を含む組は組13だけで、組13は履歴マニフェストv1alpha2を使う（[対応表](../../README.md#組み合わせて使える版)）。履歴マニフェストの版の変更は版パッケージの移行（`migration`）の範囲の外なので、前版の注記を本版に移すことも`migration`に含められない（[CHG-02](../../common/v1alpha3/07-changes.md#chg-02-種類ごとの検査)）。組11の法令リポジトリは、一つの`metadata`のcommitで、履歴マニフェストを`loj-history/v1alpha2`に、すべての字体注記を本版に移して組13に移る。二つを別のcommitに分けると、その間の記録版は対応表にない組に当たり、処理不能となる（[VAL-04](../../common/v1alpha3/03-validation.md)）。組11へは、組5・6から、版パッケージを`migration`で移す。登録台帳の版は、登録台帳のリポジトリで別に揃える。組3からは、先に`metadata`で字体注記をv1alpha2にして組5に移る。再構築報告を持つ法令リポジトリも、報告を除くファイルを同じ手順で移せば組13に移れる。報告の版は、組11と組13のどちらでも`loj-rebuild/v1alpha2`である（[再構築報告の版](../../README.md#再構築報告の版)）。
+本版を含む組は組13だけで、組13は履歴マニフェストv1alpha2を使う（[対応表](../../README.md#組み合わせて使える版)）。履歴マニフェストの版の変更は版パッケージの移行（`migration`）の範囲の外なので、前版の注記を本版に移すことも`migration`に含められない（[CHG-09](../../common/v1alpha3/07-changes.md#chg-09-migrationの検査)）。組11の法令リポジトリは、一つの`metadata`のcommitで、履歴マニフェストを`loj-history/v1alpha2`に、すべての字体注記を本版に移して組13に移る。二つを別のcommitに分けると、その間の記録版は対応表にない組に当たり、処理不能となる（[VAL-04](../../common/v1alpha3/03-validation.md)）。組11へは、組5・6から、版パッケージを`migration`で移す。登録台帳の版は、登録台帳のリポジトリで別に揃える。組3からは、先に`metadata`で字体注記をv1alpha2にして組5に移る。再構築報告を持つ法令リポジトリも、報告を除くファイルを同じ手順で移せば組13に移れる。報告の版は、組11と組13のどちらでも`loj-rebuild/v1alpha2`である（[再構築報告の版](../../README.md#再構築報告の版)）。
 
 GLYPH-10には、`text.glyphCheck: verified`の版が`kind: promulgation`のSourceを指す条件を加えた。この条件は履歴マニフェストの記録を検査するので、前版の組で合格した記録が、本版の組では不合格になることがある。
 
@@ -84,7 +84,7 @@ GLYPH-10には、`text.glyphCheck: verified`の版が`kind: promulgation`のSour
 | `verification` | 必須 | 確認状態 |
 
 - 各出典には[TYPE-03](../../common/v1alpha3/05-types.md)の`artifacts`で、同じ記録版の履歴マニフェストの当該Sourceにある実体のdigestを列挙できる。書式と参照先は取得せずにL3の根拠で確かめる。
-- 別資料で補った字の[原典照合](../../common/v1alpha3/03-validation.md#srcm-01-l3の原典照合)では、読めない箇所と読めた箇所の両方の実体を使う。実体の指定がない出典の扱いはSRCM-01による。注記の形式は指定の省略だけでは違反にならない。
+- 別資料で補った字の[原典照合](../../common/v1alpha3/12-source-match.md#srcm-01-l3の原典照合)では、読めない箇所と読めた箇所の両方の実体を使う。実体の指定がない出典の扱いは[SRCM-02](../../common/v1alpha3/12-source-match.md#srcm-02-照合記録の項目と資料の実体)による。注記の形式は指定の省略だけでは違反にならない。
 
 - `unencodable`・`literal`の`recorded`は〓でなければならない（MUST）。`illegible`の`recorded`も、`basis: otherSource`の場合を除き（`basis`を省略した場合を含む）〓でなければならない（MUST）。本文に置く字の要約は、GLYPH-03にある。
 - `illegible`の`basis`は、`otherSource`または`undetermined`でなければならない（MUST）。

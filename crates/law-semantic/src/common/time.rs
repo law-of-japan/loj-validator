@@ -112,7 +112,7 @@ impl Date {
 }
 
 /// The days a TimePoint spans when it is ordered by intervals (HIST-06 of
-/// loj-history/v1alpha2, XREF-08): a fixed day is the interval of that day, a
+/// loj-history/v1alpha2, CLREF-02): a fixed day is the interval of that day, a
 /// `date` of month precision runs from the first to the last day of the month,
 /// and one of year precision from 1 January to 31 December. Other TimePoints
 /// (`pending`, `unknown`, `notApplicable`, a `derived` whose base is not

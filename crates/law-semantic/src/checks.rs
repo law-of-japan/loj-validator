@@ -107,7 +107,7 @@ pub fn run_with_space(input: &Input, checks: &[Check], space: Option<&str>) -> R
 }
 
 /// Run `f` processing only the rows of the CORE-05 table numbered in `rows`.
-/// CONF-01 (common/v1alpha3) runs each conformance case so, with the rows its
+/// CONF-05 (common/v1alpha3) runs each conformance case so, with the rows its
 /// suite assumes (spec/README.md, "適合ケースが前提とする組"): a Record's
 /// combination is chosen among those rows only, and a Record that fits only
 /// rows left out is unprocessable (VAL-04). `None`, without running `f`, when

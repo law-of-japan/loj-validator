@@ -137,7 +137,7 @@
           },
           "location": {
             "description": "UTF-8 byte offsets in the file named by path, half-open [start, end), 0-based (SRC-01). A line includes its line break (CRLF is 2 bytes).",
-            "$comment": "SRC-01 of loj/v1alpha4: {path, start, end} in UTF-8 bytes, half-open [start, end). Line and column are optional extras and do not replace the byte offsets. CONF-01 compares path, start and end.",
+            "$comment": "SRC-01 of loj/v1alpha4: {path, start, end} in UTF-8 bytes, half-open [start, end). Line and column are optional extras and do not replace the byte offsets. CONF-04 compares path, start and end.",
             "type": "object",
             "properties": {
               "path": {
@@ -315,7 +315,7 @@
       }
     },
     "nodeReferences": {
-      "$comment": "CONF-01: the per-reference results of L2 (REF-07 of loj/v1alpha4), apart from references (FIXREF-06), whose target is the loj: notation.",
+      "$comment": "CONF-03: the per-reference results of L2 (REF-07 of loj/v1alpha4), apart from references (FIXREF-06), whose target is the loj: notation.",
       "type": "array",
       "items": {
         "type": "object",
@@ -458,7 +458,8 @@
               "noText",
               "invalidAst",
               "uncertainTime",
-              "candidates"
+              "candidates",
+              "unprocessable"
             ]
           },
           "records": {

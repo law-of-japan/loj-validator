@@ -35,7 +35,7 @@ loj:<space>/<record>/<revision>@<commit>#<node> # 固定参照とノード
 - `#<node>`は、固定参照（`@<commit>`のある表記）にだけ付く。固定参照でない参照（Record参照、Revision参照）にノードを付けないことは[FIXREF-07](#fixref-07-ノードの指定)による。
 - 構造化形式と文字列表記は相互に変換でき、参照の同一性に含まれるフィールド（登録空間、Record ID、revision_id、commit、ノード）を落とさない。表示と解決の補助のフィールド（RecordRefの`label`、FixedRefの`path`と`repository`）は、文字列表記に書けず、変換で落ちる。
 - 構造化形式で`space`を省略した参照を文字列表記に変換するときは、参照する側の登録空間を補う。法令リポジトリの中の参照では、そのRecordを登録した登録台帳の登録空間とする。登録空間を宣言するファイル（`space.yaml`）の形を定めるまで、検査器はこの登録空間を入力として受け取る（[VAL-03](03-validation.md)）。入力がなければ、変換を判定不能とする。
-- 適合ケースの期待結果の参照（`references[].target`）は、この文字列表記で書く（[CONF-01](04-conformance.md)）。
+- 適合ケースの期待結果の参照（`references[].target`）は、この文字列表記で書く（[CONF-03](04-conformance.md#conf-03-期待結果の形)）。
 - 登録空間の識別子、Record ID、revision_idは、`/`、`@`、`#`を含まない。
 - `loj:`は本章の解決規則の名前であり、URIスキームの登録を前提にしない。GitHub等のURLは解決結果の一つであり、参照そのものとして案内してはならない（MUST NOT）。
 

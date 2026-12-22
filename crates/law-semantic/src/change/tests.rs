@@ -410,7 +410,7 @@ fn auxiliary_compares_file_modes_read_from_the_bundle() {
     }
 }
 
-/// CHG-02: the file mode is read from the tree, so a canonical data file
+/// CHG-02 (CHG-08 of common/v1alpha3): the file mode is read from the tree, so a canonical data file
 /// made executable fails every kind, even when the history manifest cannot
 /// be used and the rest of the commit stays undetermined.
 #[test]
@@ -438,8 +438,15 @@ fn file_modes_fail_without_a_usable_history_manifest() {
         let executable = commit(&tree("100755", "100644"));
         let r = check(&s.bundle_head(&executable), Some(&base), &executable);
         assert_eq!(result(&r), ResultValue::Fail, "{kind} {:?}", r.diagnostics);
+        // A migration is a rule of common/v1alpha3, which reports the mode
+        // under CHG-08; the other kinds here are judged by common/v1alpha1.
+        let mode_rule = if kind == "migration" {
+            "CHG-08"
+        } else {
+            "CHG-02"
+        };
         assert!(
-            r.diagnostics.iter().any(|d| d.rule == "CHG-02"
+            r.diagnostics.iter().any(|d| d.rule == mode_rule
                 && d.is_error()
                 && d.message
                     == "canonical data file versions/b7k2m9qd/main.md has mode 100755, not 100644"),
@@ -1141,7 +1148,8 @@ fn an_unsuitable_base_fails_without_checking_any_commit() {
     // Another root, not reachable from `second`.
     let other = s.run(&["commit-tree", &tree, "-m", "other root"], None);
     let bundle = s.bundle_two(&second, &other);
-    let chg03 = || ("CHG-03".to_owned(), "common/v1alpha3".to_owned());
+    // CHG-07 of common/v1alpha3 (split out of CHG-03).
+    let chg07 = || ("CHG-07".to_owned(), "common/v1alpha3".to_owned());
     let range_findings = |r: &Report| {
         r.diagnostics
             .iter()
@@ -1152,7 +1160,7 @@ fn an_unsuitable_base_fails_without_checking_any_commit() {
         let r = check(&bundle, Some(&base), &second);
         assert_eq!(result(&r), ResultValue::Fail, "{base}: {:?}", r.diagnostics);
         // The executable history.yaml of the first commit is not checked.
-        assert_eq!(range_findings(&r), [chg03()], "{base}");
+        assert_eq!(range_findings(&r), [chg07()], "{base}");
     }
     let r = check_repository(
         &bundle,
@@ -1164,13 +1172,16 @@ fn an_unsuitable_base_fails_without_checking_any_commit() {
     assert_eq!(result(&r), ResultValue::Fail);
     assert_eq!(
         range_findings(&r),
-        [chg03(), ("CHG-03".to_owned(), "common/v1alpha1".to_owned())]
+        [chg07(), ("CHG-03".to_owned(), "common/v1alpha1".to_owned())]
     );
     // A suitable `base` checks the commits after it (the empty history
     // manifest cannot be read, so the check is incomplete, but not failed).
     let r = check(&bundle, Some(&first), &second);
     assert_eq!(result(&r), ResultValue::Incomplete, "{:?}", r.diagnostics);
-    assert!(r.diagnostics.iter().all(|d| d.rule != "CHG-03"));
+    assert!(r
+        .diagnostics
+        .iter()
+        .all(|d| d.rule != "CHG-03" && d.rule != "CHG-07"));
 }
 
 /// CHG-02: a symbolic link or submodule as canonical data fails the commit
@@ -1373,4 +1384,83 @@ fn the_given_range_is_recorded_only_in_a_report_of_common_v1alpha3() {
     record_range(&mut second, &range(Some("b2"), Some("l2")), true);
     first.merge(second);
     assert_eq!(fields(&first), (Some(json!("b1")), Some(json!("l1"))));
+}
+
+/// CHG-06 (CHG-03 before common/v1alpha3): a merge commit and a first
+/// commit declaring another kind are not compared, so they are reported under
+/// the rules their own tree is read by (CORE-05). A history-only Record fits
+/// rows 1-7 and 11: every row processed, it takes row 11 (common/v1alpha3);
+/// with rows 1, 2, 4 and 7 only, row 1 (common/v1alpha1).
+#[test]
+fn uncompared_commits_follow_the_combination_of_their_tree() {
+    let s = Scratch::new();
+    let history = s.run(
+        &["hash-object", "-w", "--stdin"],
+        Some(b"schemaVersion: loj-history/v1alpha1\nrecord: {id: a7k2m9qd3x}\nrevisions: []\n"),
+    );
+    let spec = format!("100644 blob {history}\thistory.yaml\n");
+    let tree = s.run(&["mktree"], Some(spec.as_bytes()));
+    let first = s.run(
+        &[
+            "commit-tree",
+            &tree,
+            "-m",
+            "first\n\nLoJ-Change: metadata\n",
+        ],
+        None,
+    );
+    let side = s.run(
+        &[
+            "commit-tree",
+            &tree,
+            "-p",
+            &first,
+            "-m",
+            "side\n\nLoJ-Change: auxiliary\n",
+        ],
+        None,
+    );
+    let merge = s.run(
+        &[
+            "commit-tree",
+            &tree,
+            "-p",
+            &first,
+            "-p",
+            &side,
+            "-m",
+            "m\n\nLoJ-Change: auxiliary\n",
+        ],
+        None,
+    );
+    let bundle = s.bundle_head(&merge);
+    let errors = |r: &Report| {
+        let mut errors: Vec<_> = r
+            .diagnostics
+            .iter()
+            .filter(|d| d.is_error())
+            .map(|d| (d.rule.clone(), d.schema_version.clone(), d.message.clone()))
+            .collect();
+        errors.sort();
+        errors
+    };
+    let expected = |rule: &str, common: &str| {
+        let mut e: Vec<_> = [
+            "first law commit must declare revisionAdd",
+            "merge commits are not permitted",
+        ]
+        .iter()
+        .map(|m| (rule.to_owned(), common.to_owned(), (*m).to_owned()))
+        .collect();
+        e.sort();
+        e
+    };
+    let r = check(&bundle, None, &merge);
+    assert_eq!(result(&r), ResultValue::Fail);
+    assert_eq!(errors(&r), expected("CHG-06", "common/v1alpha3"));
+    let r = crate::common::combination::with_rows(&BTreeSet::from([1, 2, 4, 7]), || {
+        check(&bundle, None, &merge)
+    });
+    assert_eq!(result(&r), ResultValue::Fail);
+    assert_eq!(errors(&r), expected("CHG-03", COMMON));
 }

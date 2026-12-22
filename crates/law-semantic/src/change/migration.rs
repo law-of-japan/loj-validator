@@ -1,8 +1,9 @@
-//! CHG-02 `migration` (common/v1alpha3): one commit moves every version
+//! CHG-09 `migration` (common/v1alpha3): one commit moves every version
 //! package to one specification version along the AST mapping table of the
-//! target version (spec/v1alpha4/06-semantic-model.md「旧版からのASTの対応表」),
-//! and changes no other canonical data file, except the `schemaVersion` of
-//! the rebuild report that the target combination requires.
+//! target version (AST-03 of loj/v1alpha4), and changes no other canonical
+//! data file, except the `schemaVersion` of the rebuild report that the
+//! target combination requires. A change of a canonical data file outside
+//! that range is reported under CHG-02, as for every other change kind.
 use super::{Ast, Change, Findings, Snapshot, CH};
 use crate::common::Class;
 use serde_json::Value;
@@ -91,7 +92,7 @@ impl Change<'_> {
                 (false, true) => {
                     self.error(
                         f,
-                        "CHG-02",
+                        "CHG-09",
                         format!("{commit}: migration adds version package {id}"),
                     );
                     continue;
@@ -99,7 +100,7 @@ impl Change<'_> {
                 (true, false) => {
                     self.error(
                         f,
-                        "CHG-02",
+                        "CHG-09",
                         format!("{commit}: migration removes version package {id}"),
                     );
                     continue;
@@ -141,7 +142,7 @@ impl Change<'_> {
         if sources.len() > 1 {
             self.error(
                 f,
-                "CHG-02",
+                "CHG-09",
                 format!(
                     "{commit}: migration moves packages of more than one version ({})",
                     join(&sources)
@@ -151,7 +152,7 @@ impl Change<'_> {
         if targets.len() > 1 {
             self.error(
                 f,
-                "CHG-02",
+                "CHG-09",
                 format!(
                     "{commit}: migration moves packages to more than one version ({})",
                     join(&targets)
@@ -166,7 +167,7 @@ impl Change<'_> {
         for (from, to) in &unmapped {
             self.error(
                 f,
-                "CHG-02",
+                "CHG-09",
                 format!("{commit}: no AST mapping table from {from} to {to}"),
             );
         }
@@ -200,7 +201,7 @@ impl Change<'_> {
                 Ok(true) => {
                     self.error(
                         f,
-                        "CHG-02",
+                        "CHG-09",
                         format!("{commit}: revision {id} has a lojref: or lojxref: link, which the {from} mapping does not allow"),
                     );
                     return;
@@ -210,7 +211,7 @@ impl Change<'_> {
                     f.note(
                         CH,
                         Class::Undetermined,
-                        "CHG-02",
+                        "CHG-09",
                         self.common(),
                         format!("{commit}: links of revision {id} not checked: {e}"),
                         self.at,
@@ -225,7 +226,7 @@ impl Change<'_> {
             (old, new) => {
                 // A revision that cannot build an AST is a CHG-04 note; a
                 // package check that did not complete leaves the comparison
-                // of CHG-02 undetermined.
+                // of CHG-09 undetermined.
                 let (rule, why) = [old, new]
                     .into_iter()
                     .find_map(|ast| match ast {
@@ -234,7 +235,7 @@ impl Change<'_> {
                     })
                     .or_else(|| {
                         [old, new].into_iter().find_map(|ast| match ast {
-                            Some(Ast::Undetermined(e)) => Some(("CHG-02", e.as_str())),
+                            Some(Ast::Undetermined(e)) => Some(("CHG-09", e.as_str())),
                             _ => None,
                         })
                     })
@@ -257,7 +258,7 @@ impl Change<'_> {
         if &mapped != new {
             self.error(
                 f,
-                "CHG-02",
+                "CHG-09",
                 format!(
                     "{commit}: the AST of revision {id} after the migration is not the mapped AST"
                 ),
@@ -312,10 +313,10 @@ impl Change<'_> {
                 && after.files.contains_key(path)
                 && before.executable.contains(path) != after.executable.contains(path)
             {
-                // The values may be kept, but the file is changed (CHG-02).
+                // The values may be kept, but the file is changed (CHG-09).
                 self.error(
                     f,
-                    "CHG-02",
+                    "CHG-09",
                     format!("{commit}: migration changes the file mode of {path}"),
                 );
             }
@@ -329,7 +330,7 @@ impl Change<'_> {
                     f.note(
                         CH,
                         Class::Undetermined,
-                        "CHG-02",
+                        "CHG-09",
                         self.common(),
                         format!("cannot inspect changed YAML {path}"),
                         self.at,
@@ -341,14 +342,14 @@ impl Change<'_> {
                     } else {
                         "removes"
                     };
-                    self.error(f, "CHG-02", format!("{commit}: migration {what} {path}"));
+                    self.error(f, "CHG-09", format!("{commit}: migration {what} {path}"));
                 }
                 continue;
             };
             if without_version(old) != without_version(new) {
                 self.error(
                     f,
-                    "CHG-02",
+                    "CHG-09",
                     format!(
                         "{commit}: migration changes values of {path} other than schemaVersion"
                     ),
@@ -359,7 +360,7 @@ impl Change<'_> {
             if !permitted {
                 self.error(
                     f,
-                    "CHG-02",
+                    "CHG-09",
                     format!("{commit}: migration cannot change the schemaVersion of {path} from {from} to {to}"),
                 );
             }
@@ -378,7 +379,7 @@ impl Change<'_> {
                 if let Some(why) = versions.misfit() {
                     self.error(
                         f,
-                        "CHG-02",
+                        "CHG-09",
                         format!("{}: after the migration, {why}", self.commit),
                     );
                 }
@@ -388,7 +389,7 @@ impl Change<'_> {
                 f.note(
                     CH,
                     Class::Undetermined,
-                    "CHG-02",
+                    "CHG-09",
                     self.common(),
                     format!("{}: {why}", self.commit),
                     self.at,

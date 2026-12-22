@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "loj-history/v1alpha1",
+  "record": {
+    "id": "7qx2m4d9ab"
+  },
+  "sources": [
+    {
+      "id": "sample",
+      "kind": "other",
+      "title": "架空資料",
+      "glyphPreservation": "preserved"
+    }
+  ],
+  "relations": [],
+  "revisions": [
+    {
+      "id": "98mj5vgx",
+      "status": "active",
+      "effective": {
+        "state": "date",
+        "value": "1948-01-01",
+        "precision": "day",
+        "raw": "1948年一月一日",
+        "evidence": [
+          {
+            "source": "sample",
+            "locator": "一頁"
+          }
+        ],
+        "verification": {
+          "state": "confirmed"
+        }
+      },
+      "applicability": {
+        "state": "unsurveyed"
+      },
+      "text": {
+        "status": "complete",
+        "sources": [
+          {
+            "source": "sample",
+            "locator": "一頁"
+          }
+        ],
+        "glyphCheck": "unverified"
+      },
+      "origin": "enactment"
+    }
+  ],
+  "coverage": {
+    "state": "unconfirmed",
+    "knownGaps": [
+      {
+        "text": "後の改正"
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 //! Formal conformance of the next specification (vendored loj-spec, see
 //! vendor/loj-spec/COMMIT): one test per suite. Expected results are never
-//! adjusted to the implementation (CONF-01).
+//! adjusted to the implementation (CONF-04).
 // Test helpers outside `#[test]` functions may unwrap, and offsets read
 // back from JSON are cast for slicing: a failure here fails the test.
 #![allow(clippy::unwrap_used, clippy::cast_possible_truncation)]
@@ -171,7 +171,7 @@ fn result_value(s: &str) -> ResultValue {
     }
 }
 
-/// CONF-01 compares diagnostic identity and only explicitly expected positions.
+/// CONF-04 compares diagnostic identity and only explicitly expected positions.
 fn diagnostic_matches(expected: &Value, actual: &Value) -> bool {
     expected
         .get("difference")
@@ -211,7 +211,7 @@ fn diagnostic_belongs_to(d: &Value, own: &[Check]) -> bool {
             "XREF-02" => Check::RELATION_CONSISTENCY,
             "XREF-03" | "XREF-06" => Check::TIME_CONSISTENCY,
             "XREF-05" => Check::DISPLAY_CONSISTENCY,
-            "XREF-04" | "XREF-07" | "XREF-08" | "XREF-09" => Check::CLAUSE_REFERENCE,
+            "XREF-04" => Check::CLAUSE_REFERENCE,
             _ => panic!("unclassified cross-record diagnostic: {rule}"),
         },
         "BASIC" | "MAN" => match rule {
@@ -227,6 +227,7 @@ fn diagnostic_belongs_to(d: &Value, own: &[Check]) -> bool {
         {
             Check::L2
         }
+        "CLREF" => Check::CLAUSE_REFERENCE,
         "SRCM" | "COLL" => Check::SOURCE_MATCH,
         "MD" | "HEAD" | "NUM" | "DIR" | "DISP" | "AST" | "SRC" | "ID" | "REF" | "PARA"
         | "TABLE" | "PRE" | "TOC" => Check::L1,
@@ -405,7 +406,7 @@ fn problems(case: &Value, expected: &Value, actual: &Actual) -> Vec<String> {
         None => case["check"].as_str().unwrap().to_owned(),
     })
     .unwrap();
-    // CONF-01 compares only listed results: success explicitly permits incomplete.
+    // CONF-03/04 compare only listed results: success explicitly permits incomplete.
     if case["success"] == true {
         let errors: Vec<_> = diagnostics
             .iter()
@@ -487,7 +488,7 @@ fn problems(case: &Value, expected: &Value, actual: &Actual) -> Vec<String> {
         }
     }
     // References: every expected entry is reported (its given fields match).
-    // CONF-01: listed references must be reported; extra ones are allowed.
+    // CONF-04: listed references must be reported; extra ones are allowed.
     if let Some(want) = expected["references"].as_array() {
         let got = json["references"].as_array().cloned().unwrap_or_default();
         for w in want {
@@ -581,13 +582,6 @@ const SUITE_ROWS: &[(&str, &[u8])] = &[
     ("loj-rebuild/v1alpha2", &[3, 5, 6, 11, 13]),
 ];
 
-/// Cases whose expected results assume rows outside their suite's rows, run
-/// with the rows they assume instead. coll-010 of loj-collation/v1alpha1
-/// (rows 13) is a Record of loj/v1alpha4 and loj-history/v1alpha1, which
-/// fits row 11 only, and its title names row 11; with row 13 alone it is
-/// unprocessable (CORE-05), not the SRCM-01 result the case expects.
-const CASE_ROWS: &[(&str, &[u8])] = &[("coll-010", &[11])];
-
 fn suite_rows(suite: &str) -> &'static [u8] {
     SUITE_ROWS
         .iter()
@@ -653,19 +647,6 @@ fn suite_rows_follow_the_specification() {
         assert!(names.contains(suite), "{dir}: {suite}");
     }
     assert_eq!(SUITES.len(), SUITE_ROWS.len());
-    // Every exception names a case of the vendored suites.
-    for (id, _) in CASE_ROWS {
-        assert!(
-            SUITES.iter().any(|dir| {
-                read_json(&root().join(format!("conformance/{dir}/manifest.json")))["cases"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .any(|c| c["id"] == *id)
-            }),
-            "{id}"
-        );
-    }
 }
 
 /// The suite directories run by the tests below.
@@ -717,27 +698,12 @@ fn suite(name: &str) {
         let expected = read_json(&root.join(case["expected"].as_str().unwrap()));
         let checks = selected(case, &expected);
         let suite = index["suite"].as_str().unwrap();
-        // CONF-01 (common/v1alpha3): a case is judged as the result of a
+        // CONF-05 (common/v1alpha3): a case is judged as the result of a
         // checker that processes only the rows its suite assumes.
-        let id = case["id"].as_str().unwrap();
-        let rows = CASE_ROWS
-            .iter()
-            .find(|(c, _)| *c == id)
-            .map_or_else(|| suite_rows(suite), |(_, rows)| *rows);
-        let actual =
-            law_semantic::checks::with_combinations(rows, || run(case, &checks, suite)).unwrap();
-        if rows != suite_rows(suite) {
-            // The exception must stay needed: once the specification fixes
-            // the case or its suite's rows, drop it from CASE_ROWS.
-            let strict = law_semantic::checks::with_combinations(suite_rows(suite), || {
-                run(case, &checks, suite)
-            })
-            .unwrap();
-            assert!(
-                !problems(case, &expected, &strict).is_empty(),
-                "{id} passes with the rows of {suite}; remove it from CASE_ROWS"
-            );
-        }
+        let actual = law_semantic::checks::with_combinations(suite_rows(suite), || {
+            run(case, &checks, suite)
+        })
+        .unwrap();
         let mut problems = problems(case, &expected, &actual);
         if case["input"]["kind"] == "change" {
             problems.extend(change_target(case, suite, &actual.report.to_json()));
@@ -851,7 +817,7 @@ fn history_structure(path: &str, rows: &[u8]) -> Value {
     .unwrap()
 }
 
-/// CONF-01 (common/v1alpha3): an input that fits rows of two common versions
+/// CONF-05 (common/v1alpha3): an input that fits rows of two common versions
 /// takes its combination among the rows processed, so the diagnostics' rules
 /// follow them; an input that fits only rows left out is unprocessable.
 #[test]

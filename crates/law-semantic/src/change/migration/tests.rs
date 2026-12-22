@@ -6,9 +6,9 @@ use crate::common::{Report, ResultValue};
 use crate::git::tests::Scratch;
 use std::path::Path;
 
-const C014_BASE: &str = "422860d47a636ca5a511f4f787ddbcbcdff5f1a1";
-const C014_HEAD: &str = "5c2d2fa809365fcb24165805ee90ee0d5feb5530";
-const C015_BASE: &str = "c02d6e2b58c2b58dc30fe7eb09aeebb2534c35cc";
+const C014_BASE: &str = "fd288d2c9460e8f5f3367e2b7fbccd8b50f2824e";
+const C014_HEAD: &str = "106e250d97c61ca21c9305efbfe5c061401e557d";
+const C015_BASE: &str = "11a69842a84105cbfcd7d4aba59964a9d2bbd170";
 const PACKAGES: [&str; 2] = ["versions/98mj5vgx/law.yaml", "versions/zwgmz1rt/law.yaml"];
 
 /// One edit of a file of the parent tree: its new text, or `None` to remove it.

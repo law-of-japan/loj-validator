@@ -7,7 +7,7 @@
   ],
   "diagnostics": [
     {
-      "rule": "CHG-03",
+      "rule": "CHG-07",
       "schemaVersion": "common/v1alpha3",
       "class": "error"
     }

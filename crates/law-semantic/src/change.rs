@@ -1,6 +1,6 @@
-//! Change check between two commits of a law repository (common/v1alpha1
-//! CHG-02, CHG-03, CHG-04; `migration` by common/v1alpha3), reported apart
-//! from the conformance levels.
+//! Change check between two commits of a law repository (CHG-02, CHG-03,
+//! CHG-04 of common/v1alpha1; common/v1alpha3 splits CHG-06 to CHG-09 out of
+//! CHG-02 and CHG-03), reported apart from the conformance levels.
 use crate::checks::RepositoryKind;
 use crate::common::findings::Findings;
 use crate::common::{Check, Class, Report, COMMON};
@@ -38,9 +38,12 @@ const LIMITS: Limits = Limits {
     elapsed: |start| start.elapsed(),
 };
 /// End the check as incomplete (VAL-04), with `why` as the reason. The note
-/// carries CHG-02, the rule of the change check as a whole, whichever step (commit
-/// resolution, range, message) could not be completed: the spec gives no rule of
-/// its own for an undetermined change check.
+/// carries CHG-02 of common/v1alpha1, the rule of the change check as a whole,
+/// whichever step (commit resolution, range, message) could not be completed:
+/// the spec gives no rule of its own for an undetermined change check, and the
+/// check ends before the combination of any commit is known, so none of the
+/// requirements common/v1alpha3 split out of CHG-02 and CHG-03 (CHG-06..09)
+/// is cited.
 fn undetermined(mut f: Findings, target: Map<String, Value>, why: String) -> Report {
     f.incomplete.insert(CH);
     f.note(CH, Class::Undetermined, "CHG-02", COMMON, why, "", "");
@@ -161,10 +164,31 @@ fn base_problem(b: &Bundle, base: Option<&str>, head: &str) -> Result<Option<Str
     })
 }
 
-/// The common version of the CHG-03 findings on an unsuitable `base`, a
+/// The common version of the CHG-07 findings on an unsuitable `base`, a
 /// rule of common/v1alpha3 (an unsuitable legacy boundary was already one of
-/// common/v1alpha1, and keeps that version).
+/// common/v1alpha1, CHG-03, and keeps that version).
 const BASE_COMMON: &str = "common/v1alpha3";
+
+/// The rule of a requirement that common/v1alpha3 split out of CHG-02 and
+/// CHG-03 (CHG-06 to CHG-09): `v3` under the rules of `common`, else `earlier`.
+pub(super) fn split_rule(common: &str, v3: &'static str, earlier: &'static str) -> &'static str {
+    if common == migration::COMMON {
+        v3
+    } else {
+        earlier
+    }
+}
+
+/// The common version of the rules of a commit that is not compared (a merge
+/// commit, a first commit declaring another kind): that of its own tree
+/// (`policy::common_of`), or common/v1alpha1 when the tree cannot be read.
+/// Its tree is not checked, so a refused tree is not noted here.
+fn own_common(b: &Bundle, commit: &str, repository: RepositoryKind) -> &'static str {
+    match snapshots::read_snapshot(b, commit, Some(repository)) {
+        Ok(after) => policy::common_of(&Snapshot::default(), &after),
+        Err(_) => COMMON,
+    }
+}
 
 /// Why a given legacy boundary does not meet the conditions of CHG-03, or
 /// `None` when it does. `boundary` is the resolved commit (`None` when it is
@@ -229,27 +253,30 @@ fn check_bundle(
         Ok(boundary) => boundary,
         Err(e) => return undetermined(f, report.target, e.to_string()),
     };
-    // CHG-03: with a boundary or a `base` that does not meet its conditions,
+    // CHG-07 (CHG-03 before common/v1alpha3): with a boundary or a `base`
+    // that does not meet its conditions,
     // the range of commits (and which are legacy commits) is unknown, so no
     // commit is checked and the check fails. Every such input is reported.
     let mut range_problems = Vec::new();
     if let Some(base) = &base {
         match base_problem(b, base.as_deref(), &head) {
-            Ok(Some(problem)) => range_problems.push((problem, BASE_COMMON, "base")),
+            Ok(Some(problem)) => range_problems.push((problem, BASE_COMMON, "CHG-07", "base")),
             Ok(None) => {}
             Err(e) => return undetermined(f, report.target, e.to_string()),
         }
     }
     if let Some(boundary) = &boundary {
         match boundary_problem(b, boundary.as_deref(), &head, repository) {
-            Ok(Some(problem)) => range_problems.push((problem, COMMON, "legacy boundary")),
+            Ok(Some(problem)) => {
+                range_problems.push((problem, COMMON, "CHG-03", "legacy boundary"));
+            }
             Ok(None) => {}
             Err(e) => return undetermined(f, report.target, e.to_string()),
         }
     }
     if !range_problems.is_empty() {
-        for (problem, common, at) in range_problems {
-            f.error(CH, "CHG-03", common, problem, at, "");
+        for (problem, common, rule, at) in range_problems {
+            f.error(CH, rule, common, problem, at, "");
         }
         let mut r = f.into_report(&[CH]);
         r.target = report.target;
@@ -313,10 +340,12 @@ fn check_bundle(
         'commit: {
             let at = format!("commit {commit}");
             if parents.len() > 1 {
+                // CHG-06 (CHG-03 before common/v1alpha3).
+                let common = own_common(b, &commit, repository);
                 f.error(
                     CH,
-                    "CHG-03",
-                    COMMON,
+                    split_rule(common, "CHG-06", "CHG-03"),
+                    common,
                     "merge commits are not permitted",
                     &at,
                     "",
@@ -349,10 +378,12 @@ fn check_bundle(
                 RepositoryKind::Registry => ("registry", "metadata"),
             };
             if first && kind != first_kind {
+                // CHG-06 (CHG-03 before common/v1alpha3).
+                let common = own_common(b, &commit, repository);
                 f.error(
                     CH,
-                    "CHG-03",
-                    COMMON,
+                    split_rule(common, "CHG-06", "CHG-03"),
+                    common,
                     format!("first {layout} commit must declare {first_kind}"),
                     &at,
                     "",

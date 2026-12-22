@@ -6,9 +6,9 @@
       "title": "改正の前後で存在",
       "requirements": [
         "XREF-04",
-        "XREF-07",
-        "XREF-08",
-        "XREF-09"
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -29,9 +29,9 @@
       "title": "期間中に消失",
       "requirements": [
         "XREF-04",
-        "XREF-07",
-        "XREF-08",
-        "XREF-09"
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -52,9 +52,9 @@
       "title": "期間中に削除条",
       "requirements": [
         "XREF-04",
-        "XREF-07",
-        "XREF-08",
-        "XREF-09"
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -75,9 +75,9 @@
       "title": "施行時に不存在",
       "requirements": [
         "XREF-04",
-        "XREF-07",
-        "XREF-08",
-        "XREF-09"
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -98,7 +98,7 @@
       "title": "参照先を未取得",
       "requirements": [
         "XREF-04",
-        "XREF-07"
+        "CLREF-01"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -118,9 +118,9 @@
       "title": "本文なし",
       "requirements": [
         "XREF-04",
-        "XREF-07",
-        "XREF-08",
-        "XREF-09"
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -141,9 +141,9 @@
       "title": "系列の先端で結果が分かれる",
       "requirements": [
         "XREF-04",
-        "XREF-07",
-        "XREF-08",
-        "XREF-09"
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -164,7 +164,7 @@
       "title": "撤回した版を指定",
       "requirements": [
         "XREF-04",
-        "XREF-07"
+        "CLREF-01"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -185,7 +185,7 @@
       "title": "失効した法令全体",
       "requirements": [
         "XREF-04",
-        "XREF-07"
+        "CLREF-01"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -206,7 +206,7 @@
       "title": "Recordの分割",
       "requirements": [
         "XREF-04",
-        "XREF-07"
+        "CLREF-01"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -226,9 +226,9 @@
       "title": "施行時の削除条",
       "requirements": [
         "XREF-04",
-        "XREF-07",
-        "XREF-08",
-        "XREF-09"
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -249,7 +249,7 @@
       "title": "自Recordの版を省略",
       "requirements": [
         "XREF-04",
-        "XREF-07"
+        "CLREF-01"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -270,9 +270,9 @@
       "title": "範囲の削除条の一条",
       "requirements": [
         "XREF-04",
-        "XREF-07",
-        "XREF-08",
-        "XREF-09"
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -292,17 +292,18 @@
       "id": "common-014",
       "title": "組7から組11へ報告と両版を同時に移す",
       "requirements": [
-        "AST-01",
+        "AST-03",
         "CHG-01",
-        "CHG-02"
+        "CHG-02",
+        "CHG-09"
       ],
       "check": "change",
       "normative": true,
       "input": {
         "kind": "change",
         "bundle": "conformance/common/v1alpha3/valid/common-014/repo.bundle",
-        "base": "422860d47a636ca5a511f4f787ddbcbcdff5f1a1",
-        "head": "5c2d2fa809365fcb24165805ee90ee0d5feb5530"
+        "base": "fd288d2c9460e8f5f3367e2b7fbccd8b50f2824e",
+        "head": "106e250d97c61ca21c9305efbfe5c061401e557d"
       },
       "expected": "conformance/common/v1alpha3/expected/common-014.json",
       "success": true
@@ -311,17 +312,18 @@
       "id": "common-015",
       "title": "再構築報告を持つ組5・6から組11へ両版を移す",
       "requirements": [
-        "AST-01",
+        "AST-03",
         "CHG-01",
-        "CHG-02"
+        "CHG-02",
+        "CHG-09"
       ],
       "check": "change",
       "normative": true,
       "input": {
         "kind": "change",
         "bundle": "conformance/common/v1alpha3/valid/common-015/repo.bundle",
-        "base": "c02d6e2b58c2b58dc30fe7eb09aeebb2534c35cc",
-        "head": "b8fcc6a3cb7f3c54328c74050f550aef04dd3f14"
+        "base": "11a69842a84105cbfcd7d4aba59964a9d2bbd170",
+        "head": "d0a497f3d1cbb8ef8e9ae675bf5ead281b6ae420"
       },
       "expected": "conformance/common/v1alpha3/expected/common-015.json",
       "success": true
@@ -330,9 +332,10 @@
       "id": "common-016",
       "title": "移す前の項の終了がなくL1不合格",
       "requirements": [
-        "AST-01",
+        "AST-03",
         "CHG-01",
         "CHG-02",
+        "CHG-09",
         "CHG-04"
       ],
       "check": "change",
@@ -340,8 +343,8 @@
       "input": {
         "kind": "change",
         "bundle": "conformance/common/v1alpha3/valid/common-016/repo.bundle",
-        "base": "3f5f6293d696b6d954c50f56559a490b7a31f60f",
-        "head": "2f60ffbc35f47edf804a3d862f5dc5c39db9ea14"
+        "base": "dbdcc1d833955f1865efa4d0086360b968e05c90",
+        "head": "f187c8dccc32c40f4e2325c7cd68fde7f2914c71"
       },
       "expected": "conformance/common/v1alpha3/expected/common-016.json",
       "success": true
@@ -350,17 +353,18 @@
       "id": "common-017",
       "title": "移す前に大文字のlojrefリンクがある",
       "requirements": [
-        "AST-01",
+        "AST-03",
         "CHG-01",
-        "CHG-02"
+        "CHG-02",
+        "CHG-09"
       ],
       "check": "change",
       "normative": true,
       "input": {
         "kind": "change",
         "bundle": "conformance/common/v1alpha3/invalid/common-017/repo.bundle",
-        "base": "52908ec6b20624712526805abe3dc586f37a1bc7",
-        "head": "f610cbf37fdbfb3b2aaf11579e41edd6a4ce02a8"
+        "base": "cbcedbe7a2fe13b7d0cae017577aebb2d1114a1c",
+        "head": "20c870638f98da53fb3ff2dea8a8269d6f91ea71"
       },
       "expected": "conformance/common/v1alpha3/expected/common-017.json",
       "success": false
@@ -369,17 +373,18 @@
       "id": "common-018",
       "title": "報告だけを先に移し途中の組が表にない",
       "requirements": [
-        "AST-01",
+        "AST-03",
         "CHG-01",
-        "CHG-02"
+        "CHG-02",
+        "CHG-09"
       ],
       "check": "change",
       "normative": true,
       "input": {
         "kind": "change",
         "bundle": "conformance/common/v1alpha3/invalid/common-018/repo.bundle",
-        "base": "422860d47a636ca5a511f4f787ddbcbcdff5f1a1",
-        "head": "f90375227c688dd1b76660c7cdd5ca57d35f5943"
+        "base": "fd288d2c9460e8f5f3367e2b7fbccd8b50f2824e",
+        "head": "e17dc7b28be339dc4346598850d6b99149622c1a"
       },
       "expected": "conformance/common/v1alpha3/expected/common-018.json",
       "success": false
@@ -388,17 +393,18 @@
       "id": "common-019",
       "title": "範囲外の履歴マニフェストを変更",
       "requirements": [
-        "AST-01",
+        "AST-03",
         "CHG-01",
-        "CHG-02"
+        "CHG-02",
+        "CHG-09"
       ],
       "check": "change",
       "normative": true,
       "input": {
         "kind": "change",
         "bundle": "conformance/common/v1alpha3/invalid/common-019/repo.bundle",
-        "base": "c02d6e2b58c2b58dc30fe7eb09aeebb2534c35cc",
-        "head": "39035e22fbc5e3218062a39df22653d1c2e0ab1c"
+        "base": "11a69842a84105cbfcd7d4aba59964a9d2bbd170",
+        "head": "7e5d1dd306826b0a72a91f5ea257a939cee8c63a"
       },
       "expected": "conformance/common/v1alpha3/expected/common-019.json",
       "success": false
@@ -407,17 +413,18 @@
       "id": "common-020",
       "title": "再構築報告の版以外の値を変更",
       "requirements": [
-        "AST-01",
+        "AST-03",
         "CHG-01",
-        "CHG-02"
+        "CHG-02",
+        "CHG-09"
       ],
       "check": "change",
       "normative": true,
       "input": {
         "kind": "change",
         "bundle": "conformance/common/v1alpha3/invalid/common-020/repo.bundle",
-        "base": "422860d47a636ca5a511f4f787ddbcbcdff5f1a1",
-        "head": "81bb892163019944aff310e9d87d05c25b6bfa09"
+        "base": "fd288d2c9460e8f5f3367e2b7fbccd8b50f2824e",
+        "head": "ae8bb6075d6b109e5c8e26b57a8156e0292f370c"
       },
       "expected": "conformance/common/v1alpha3/expected/common-020.json",
       "success": false
@@ -931,9 +938,9 @@
       "title": "施行時点が不明な収録開始の起点の後の版が施行済み",
       "requirements": [
         "XREF-04",
-        "XREF-07",
-        "XREF-08",
-        "XREF-09"
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -954,9 +961,9 @@
       "title": "施行日が未定の改正の版がある",
       "requirements": [
         "XREF-04",
-        "XREF-07",
-        "XREF-08",
-        "XREF-09"
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -977,9 +984,9 @@
       "title": "精度が月の施行時点の版がTより後",
       "requirements": [
         "XREF-04",
-        "XREF-07",
-        "XREF-08",
-        "XREF-09"
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -1000,8 +1007,8 @@
       "title": "精度が月の施行時点の版の区間がTを含む",
       "requirements": [
         "XREF-04",
-        "XREF-07",
-        "XREF-08"
+        "CLREF-01",
+        "CLREF-02"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -1022,8 +1029,8 @@
       "title": "施行時点が不明な改正の版がある",
       "requirements": [
         "XREF-04",
-        "XREF-07",
-        "XREF-08"
+        "CLREF-01",
+        "CLREF-02"
       ],
       "check": "L4",
       "category": "clauseReference",
@@ -1139,6 +1146,7 @@
       "requirements": [
         "CHG-02",
         "CHG-04",
+        "CHG-09",
         "VAL-04"
       ],
       "check": "change",
@@ -1158,6 +1166,7 @@
       "requirements": [
         "CHG-02",
         "CHG-04",
+        "CHG-09",
         "VAL-04"
       ],
       "check": "change",
@@ -1194,7 +1203,7 @@
       "id": "common-062",
       "title": "headそのものをbaseとして与える",
       "requirements": [
-        "CHG-03"
+        "CHG-07"
       ],
       "check": "change",
       "normative": true,
@@ -1211,7 +1220,7 @@
       "id": "common-063",
       "title": "リポジトリにないcommitをbaseとして与える",
       "requirements": [
-        "CHG-03"
+        "CHG-07"
       ],
       "check": "change",
       "normative": true,
@@ -1228,7 +1237,7 @@
       "id": "common-064",
       "title": "headから親を辿って到達できないcommitをbaseとして与える",
       "requirements": [
-        "CHG-03"
+        "CHG-07"
       ],
       "check": "change",
       "normative": true,
@@ -1245,7 +1254,7 @@
       "id": "common-065",
       "title": "headそのものを旧履歴の境界とbaseの両方として与える",
       "requirements": [
-        "CHG-03"
+        "CHG-07"
       ],
       "check": "change",
       "normative": true,
@@ -1258,6 +1267,355 @@
       },
       "expected": "conformance/common/v1alpha3/expected/common-065.json",
       "success": false
+    },
+    {
+      "id": "common-066",
+      "title": "組11の文字列のfixedだけでは対応なし",
+      "requirements": [
+        "SRCM-01",
+        "SRCM-02",
+        "SRCM-04",
+        "TYPE-02",
+        "TYPE-03"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-066/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-066.json",
+      "success": true
+    },
+    {
+      "id": "common-067",
+      "title": "組に当たらない参照先のノードを指す印",
+      "requirements": [
+        "CORE-05",
+        "XREF-04",
+        "CLREF-01",
+        "VAL-04",
+        "CLREF-02"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/invalid/common-067/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/invalid/common-067/source",
+          "conformance/common/v1alpha3/invalid/common-067/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-067.json",
+      "success": false
+    },
+    {
+      "id": "common-068",
+      "title": "組に当たらない参照先のRecordだけを指す印",
+      "requirements": [
+        "CORE-05",
+        "XREF-04",
+        "CLREF-01",
+        "VAL-04"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/invalid/common-068/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/invalid/common-068/source",
+          "conformance/common/v1alpha3/invalid/common-068/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-068.json",
+      "success": false
+    },
+    {
+      "id": "common-069",
+      "title": "処理不能の履歴マニフェストを持つ参照先のノードを指す印",
+      "requirements": [
+        "CORE-05",
+        "XREF-04",
+        "CLREF-01",
+        "VAL-04",
+        "CLREF-02"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/invalid/common-069/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/invalid/common-069/source",
+          "conformance/common/v1alpha3/invalid/common-069/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-069.json",
+      "success": false,
+      "rejectedBy": "schema"
+    },
+    {
+      "id": "common-070",
+      "title": "期間中の後続版の本文なし",
+      "requirements": [
+        "XREF-04",
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03",
+        "VAL-04"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-070/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-070/source",
+          "conformance/common/v1alpha3/valid/common-070/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-070.json",
+      "success": true
+    },
+    {
+      "id": "common-071",
+      "title": "partialの欠落のノードの子孫を指す印",
+      "requirements": [
+        "XREF-04",
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-071/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-071/source",
+          "conformance/common/v1alpha3/valid/common-071/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-071.json",
+      "success": true
+    },
+    {
+      "id": "common-072",
+      "title": "partialの欠落のノードの祖先を指す印",
+      "requirements": [
+        "XREF-04",
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-072/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-072/source",
+          "conformance/common/v1alpha3/valid/common-072/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-072.json",
+      "success": true
+    },
+    {
+      "id": "common-073",
+      "title": "partialの欠落のノードを範囲の途中に含む印",
+      "requirements": [
+        "XREF-04",
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-073/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-073/source",
+          "conformance/common/v1alpha3/valid/common-073/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-073.json",
+      "success": true
+    },
+    {
+      "id": "common-074",
+      "title": "partialの欠落のノードを範囲の端とする印",
+      "requirements": [
+        "XREF-04",
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-074/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-074/source",
+          "conformance/common/v1alpha3/valid/common-074/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-074.json",
+      "success": true
+    },
+    {
+      "id": "common-075",
+      "title": "nodesのないpartialの欠落で重なりを決められない印",
+      "requirements": [
+        "XREF-04",
+        "CLREF-01",
+        "CLREF-02",
+        "CLREF-03"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-075/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-075/source",
+          "conformance/common/v1alpha3/valid/common-075/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-075.json",
+      "success": true
+    },
+    {
+      "id": "common-076",
+      "title": "別名で書いた条項参照の印",
+      "requirements": [
+        "VAL-03",
+        "XREF-01",
+        "XREF-04",
+        "CLREF-01"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-076/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-076/source"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-076.json",
+      "success": true
+    },
+    {
+      "id": "common-077",
+      "title": "別名で書いた関係の起点",
+      "requirements": [
+        "VAL-03",
+        "XREF-01"
+      ],
+      "check": "L4",
+      "category": "relationResolution",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-077/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-077/source"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-077.json",
+      "success": true
+    },
+    {
+      "id": "common-078",
+      "title": "正本ブランチにmergeのcommitを置く",
+      "requirements": [
+        "CHG-06"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/invalid/common-078/repo.bundle",
+        "base": "82a832cadc028802cf7e91ed2b0473c938cdb59a",
+        "head": "67b26516d0ace3610672f34e2996e993ed92ff75"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-078.json",
+      "success": false
+    },
+    {
+      "id": "common-079",
+      "title": "書式変更と宣言して、版パッケージのファイルを実行可能にする",
+      "requirements": [
+        "CHG-08"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/invalid/common-079/repo.bundle",
+        "base": "82a832cadc028802cf7e91ed2b0473c938cdb59a",
+        "head": "ad4bf3e0341f14b5a9bbbe0dd09f7251f99f64b6"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-079.json",
+      "success": false
+    },
+    {
+      "id": "common-080",
+      "title": "ファイル名と違うRecordのファイル名で書いた関係の起点",
+      "requirements": [
+        "VAL-03",
+        "XREF-01",
+        "REG-01"
+      ],
+      "check": "L4",
+      "category": "relationResolution",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-080/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-080/source"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-080.json",
+      "success": true
+    },
+    {
+      "id": "common-081",
+      "title": "ファイル名と違うRecordのidで書いた関係の起点",
+      "requirements": [
+        "VAL-03",
+        "XREF-01",
+        "REG-01"
+      ],
+      "check": "L4",
+      "category": "relationResolution",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha3/valid/common-081/registry",
+        "repositories": [
+          "conformance/common/v1alpha3/valid/common-081/source"
+        ]
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-081.json",
+      "success": true
     }
   ]
 }

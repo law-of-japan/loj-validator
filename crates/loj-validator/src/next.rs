@@ -12,7 +12,7 @@ pub const USAGE: &str =
                      [--format json|text] [--ast FILE] [--registration-space SPACE] [--record ID]
   loj-validator check --registry DIR --repository DIR... [--level L4] [--category NAME]...
   loj-validator check BUNDLE [--repository-kind law|registry] [--base COMMIT] --head COMMIT
-                     [--legacy-boundary COMMIT]     (change check, CHG-02/03)
+                     [--legacy-boundary COMMIT]     (change check, CHG-02..09)
   loj-validator check BUNDLE --registry DIR --reference REF     (reference resolution)
 
   PATH is law.yaml or its directory (package), a law repository (history.yaml),
@@ -21,7 +21,7 @@ pub const USAGE: &str =
   The default repository kind for change checks is law.
   Without --base, the change check covers every commit reachable from --head,
   from the first commit (the commit without a parent) on. A --base that is not
-  in the bundle, is --head or is not an ancestor of --head fails CHG-03.
+  in the bundle, is --head or is not an ancestor of --head fails CHG-07.
   --legacy-boundary COMMIT is the parent of the first commit of a canonical
   branch started on a legacy repository commit: it and its ancestors are not
   checked, and its children are checked as first commits. It is never inferred;

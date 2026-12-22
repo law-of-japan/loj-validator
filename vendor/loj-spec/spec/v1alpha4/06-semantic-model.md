@@ -5,7 +5,7 @@
 - 規範のJSON表現は[AST Schema](../../schemas/v1alpha4/ast.schema.json)による。`schemaVersion`、Manifestと同じ`law`、`root`を持つ。
 - ノードは`kind`、`id`、`number`、`display`、`content`を持つ。Articleは`status`を、Subitemは`level`を、Paragraphは`numbering`を、Rowは`key`を、Amendmentは`instruction`（`explicit`／`implicit`。[AMEND-01](09-structures.md)）を持つ。Rowは`role`（[TABLE-02](09-structures.md)）を、Amendmentは`number`を、Cellは`rowspan`・`colspan`を（[TABLE-03](09-structures.md)）、Paragraphは`caption`を（[PARA-02](09-structures.md)）持てる。ほかのフィールドを持ってはならない（MUST NOT）。
 - `number`は正規の番号の文字列とする。範囲のラベルの削除条のArticleは、範囲の番号（[HEAD-04](04-headings.md)）とする。番号を持たないLaw、MainProvision、SupplementaryProvision、AppendedMaterial、AmendmentContent、EnactStatement、Toc、Preamble、Rowは`null`とする。Amendment・List・Tableの`number`と、`numbering=implicit`のParagraphの`number`は、同じ親の中の順序（[DIR-02](05-directives.md)）である。Cellの`number`は行の中での位置（1始まり）とする。
-- `display`は次のとおりとする。Lawは`law.title`、MainProvisionは空文字列、SupplementaryProvisionは附則の見出しの原文のラベル（HEAD-03）、AppendedMaterialは宣言した`title`。List、Table、Row、Cell、Amendment、AmendmentContent、EnactStatement、Toc、Preambleは空文字列。Paragraph・Item・Subitemは、表示番号の要件（[DISP-01](05-directives.md)）による（`numbering=implicit`の項と表示のない第1項は空文字列）。
+- `display`は次のとおりとする。Lawは`law.title`、MainProvisionは空文字列、SupplementaryProvisionは附則の見出しの原文のラベル（HEAD-03）、AppendedMaterialは宣言した`title`。分類（Part、Chapter、Section、Subsection、Division）とArticleは、見出し全体のラベルの原文（[HEAD-01](04-headings.md#head-01-見出しの形)。条の`（見出し）`を含む。範囲の削除条は範囲のラベルの原文（[HEAD-04](04-headings.md#head-04-削除条)）、[HEAD-05](04-headings.md#head-05-底本の誤りのある見出し)のマーカーを付けた見出しはラベルの原文の全体）。List、Table、Row、Cell、Amendment、AmendmentContent、EnactStatement、Toc、Preambleは空文字列。Paragraph・Item・Subitemは、表示番号の要件（[DISP-01](05-directives.md)）による（`numbering=implicit`の項と表示のない第1項は空文字列）。
 - `content`は、textのオブジェクトまたは子ノードの、順序のある配列でなければならない（MUST）。textは原文のMarkdownであり、HTMLにした結果ではない。
 - textでは、L2の参照の印と条項参照の印（認識は[REF-02](08-references.md#ref-02-印の構文)）のうちインラインリンクのものを、そのリンクのテキスト（原文のMarkdownのまま）に置き換える。印のリンク先とtitleは、textに残さない。置き換えは、リンク先の形、印の位置、参照先の有無によらない。参照リンク・自動リンクの印と、印でないリンク（`loj:`、`http(s):`、`#`、相対パス等）は、置き換えずに残す。このため、インラインリンクの印を付けても外しても、意味ASTは変わらない。
 - 親と子は次のとおりとなる。この表は、入力の要件から導かれる意味ASTの親と子の要約である。各行の制約の正と、違反を報告する規則は、「正の要件」の列の要件による。列に本要件（AST-01）を挙げた制約だけを、AST-01の規則で報告する。
@@ -38,7 +38,14 @@
 - 本文の区間は、開始のマーカーの行末の直後から、次の子の開始行の行頭、または終了のマーカーの行頭までとする。子の終了行の行末の直後から、親の本文を再開する。空行を保持し、本文の末尾の改行も保持する。本文の行の終端は、元の入力のまま（LFまたはCRLF。[BASIC-02](01-overview.md)）とし、正規化しない。構造の外の区切りの空行は、意味ASTに含めない。
 - ASTのフィールドの順は意味を持たず、配列の順は意味を持つ。
 
-### 旧版からのASTの対応表
+## AST-02 意味の検査
+
+- すべてのノードのIDは一意でなければならない（MUST）。
+- 親子の制約、IDの導出、元の入力との本文の一致、`display`と`number`、Manifestのメタデータの一致は、schemaだけでは十分に検査できない。意味の検査を必須とする。
+- 入力が不合格の場合、部分的なASTを返してよい（MAY）が、有効な完全なASTとして返してはならない（MUST NOT）。
+- 番号・`key`の重複は、そこから導いたノードIDの重複を生む。この現象は、番号・`key`の重複を定める規則（分類・条は[HEAD-02](04-headings.md)、項・号・細分・表は[DIR-02](05-directives.md)、行の`key`は[TABLE-02](09-structures.md)）の違反として報告する。本要件の違反として報告するのは、連鎖する違反（[VAL-07](../common/v1alpha3/03-validation.md)）である。番号・`key`の重複を本要件の違反だけで報告する実装は、それらの規則の違反を報告していない。
+
+## AST-03 旧版からのASTの対応表
 
 [変更検査](../common/v1alpha3/07-changes.md)で本版へ移す場合に限り、次の対応を使う。各版パッケージを移す前の仕様でL1に合格していることを前提とする。
 
@@ -50,13 +57,6 @@
 - 調べるリンクと、リンク先の先頭の調べ方（エスケープと文字参照を解き、ASCIIの大小文字を区別しない。コード内の字列、未使用の定義、画像のリンク先を含めない）は、印の認識（[REF-02](08-references.md#ref-02-印の構文)）と同じとする。ただし、各Markdownファイルの見出しの中のリンクも調べる。
 - `law`、全ノードの順序・種類・属性・ID、`text`、`display`を含む残りの値はすべて保存する。このため、字体注記（[組11](../loj-glyphs/v1alpha2/01-glyphs.md)・[組13](../loj-glyphs/v1alpha3/01-glyphs.md)）の`node`・`offset`と[Scope](../common/v1alpha3/05-types.md)の`nodes`はそのまま使える。
 - 前提を満たさない入力、表にない移行元、逆向きの変換には対応を定めない。比較できない版の扱いは[CHG-04](../common/v1alpha3/07-changes.md)による。
-
-## AST-02 意味の検査
-
-- すべてのノードのIDは一意でなければならない（MUST）。
-- 親子の制約、IDの導出、元の入力との本文の一致、`display`と`number`、Manifestのメタデータの一致は、schemaだけでは十分に検査できない。意味の検査を必須とする。
-- 入力が不合格の場合、部分的なASTを返してよい（MAY）が、有効な完全なASTとして返してはならない（MUST NOT）。
-- 番号・`key`の重複は、そこから導いたノードIDの重複を生む。この現象は、番号・`key`の重複を定める規則（分類・条は[HEAD-02](04-headings.md)、項・号・細分・表は[DIR-02](05-directives.md)、行の`key`は[TABLE-02](09-structures.md)）の違反として報告する。本要件の違反として報告するのは、連鎖する違反（[VAL-07](../common/v1alpha3/03-validation.md)）である。番号・`key`の重複を本要件の違反だけで報告する実装は、それらの規則の違反を報告していない。
 
 ## SRC-01 ソースの位置
 

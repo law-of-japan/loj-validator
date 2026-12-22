@@ -276,16 +276,21 @@ pub(crate) fn clause_node(ast: &Value, target: &str, gaps: &[Value]) -> (&'stati
     };
     let ids: Vec<_> = target.split("..").map(|s| format!("{law}/{s}")).collect();
     let found: Vec<_> = ids.iter().filter_map(|id| nodes.get(id.as_str())).collect();
+    // CLREF-03: a target (either end of a range) within a gap, that is a
+    // node listed in the `nodes` of a gap's Scope or one of its descendants
+    // (as in SRCM-01), has no text. An ancestor of a gap keeps its own text,
+    // and a range is examined only at its ends, its parent, kinds and order,
+    // so a gap that is an ancestor of the target, or lies strictly between
+    // the ends of a range, does not overlap it. A Scope without `nodes`
+    // leaves the overlap undecidable, which is `noText` as well.
     for gap in gaps {
         let Some(scope) = gap["nodes"].as_array() else {
             return ("noText", false);
         };
         for id in scope.iter().filter_map(Value::as_str) {
-            if ids.iter().any(|end| {
-                end == id
-                    || end.starts_with(&format!("{id}/"))
-                    || id.starts_with(&format!("{end}/"))
-            }) || matches!(found.as_slice(),[a,b] if nodes.get(id).is_some_and(|n|a.order<n.order&&n.order<b.order))
+            if ids
+                .iter()
+                .any(|end| end == id || end.starts_with(&format!("{id}/")))
             {
                 return ("noText", false);
             }
@@ -332,7 +337,44 @@ fn clause_ranges_and_gaps() {
     for target in ["c..a", "a..a", "a..d"] {
         assert_eq!(clause_node(&tree, target, &[]).0, "invalidTarget");
     }
-    for gap in [json!({"text":"unknown"}), json!({"nodes":["L/b"]})] {
+    for gap in [
+        json!({"text":"unknown"}),
+        json!({"nodes":["L/a"]}),
+        json!({"nodes":["L/c"]}),
+    ] {
         assert_eq!(clause_node(&tree, "a..c", &[gap]).0, "noText");
     }
+    // CLREF-03: only the ends of a range are examined; a gap strictly
+    // between them does not overlap the mark.
+    assert_eq!(
+        clause_node(&tree, "a..c", &[json!({"nodes":["L/b"]})]).0,
+        "resolved"
+    );
+}
+
+/// CLREF-03: a gap overlaps a target that is the listed node or one of its
+/// descendants, never one that is only its ancestor.
+#[test]
+fn clause_gaps_cover_descendants_not_ancestors() {
+    let tree = json!({"law":{"id":"L"},"root":{"id":"L","kind":"Law","content":[
+        {"id":"L/a","kind":"Article","content":[
+            {"id":"L/a/p1","kind":"Paragraph"},
+            {"id":"L/a/p2","kind":"Paragraph","content":[{"id":"L/a/p2/i1","kind":"Item"}]}]},
+        {"id":"L/ab","kind":"Article"}]}});
+    let gap = |id: &str| [json!({"nodes":[id]})];
+    // The node itself and its descendants have no text.
+    assert_eq!(clause_node(&tree, "a/p2", &gap("L/a/p2")).0, "noText");
+    assert_eq!(clause_node(&tree, "a/p2/i1", &gap("L/a/p2")).0, "noText");
+    assert_eq!(clause_node(&tree, "a/p2", &gap("L/a")).0, "noText");
+    // An ancestor, a sibling and a node whose ID only shares a prefix do not.
+    assert_eq!(clause_node(&tree, "a", &gap("L/a/p2")).0, "resolved");
+    assert_eq!(clause_node(&tree, "a/p1", &gap("L/a/p2")).0, "resolved");
+    assert_eq!(clause_node(&tree, "ab", &gap("L/a")).0, "resolved");
+    // Either end of a range within a gap has no text.
+    assert_eq!(
+        clause_node(&tree, "a/p1..a/p2", &gap("L/a/p2/i1")).0,
+        "resolved"
+    );
+    assert_eq!(clause_node(&tree, "a/p1..a/p2", &gap("L/a/p2")).0, "noText");
+    assert_eq!(clause_node(&tree, "a/p1..a/p2", &gap("L/a/p1")).0, "noText");
 }

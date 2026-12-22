@@ -82,6 +82,8 @@ impl Findings {
                         d.schema_version.as_str(),
                         "loj-history/v1alpha1" | "loj-history/v1alpha2"
                     ) && matches!(d.rule.as_str(), "HIST-06" | "HIST-12"))
+                    // CLREF-03: the recheck of later revisions only warns.
+                    && d.code != crate::xref::LATER_REVISION
             })
         {
             ResultValue::Incomplete
@@ -231,6 +233,28 @@ mod tests {
             assert_eq!(f.result(check), ResultValue::Fail);
             assert_eq!(f.result(Check::L0), ResultValue::NotApplicable);
         }
+        // CLREF-03: the recheck of later revisions only warns, so its
+        // undetermined notes do not decide the category (VAL-04); the
+        // undetermined notes of the marks themselves do.
+        let mut f = Findings::default();
+        f.applicable.insert(Check::CLAUSE_REFERENCE);
+        f.push(
+            Check::CLAUSE_REFERENCE,
+            Diagnostic::error("CLREF-03", "common/v1alpha3", "later revision")
+                .with_class(Class::Undetermined)
+                .with_code(crate::xref::LATER_REVISION),
+        );
+        assert_eq!(f.result(Check::CLAUSE_REFERENCE), ResultValue::Pass);
+        f.note(
+            Check::CLAUSE_REFERENCE,
+            Class::Undetermined,
+            "CLREF-03",
+            "common/v1alpha3",
+            "noText",
+            "",
+            "",
+        );
+        assert_eq!(f.result(Check::CLAUSE_REFERENCE), ResultValue::Incomplete);
         let mut f = Findings::default();
         f.unprocessable(
             Check::REGISTRY,

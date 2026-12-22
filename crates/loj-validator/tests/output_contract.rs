@@ -113,6 +113,16 @@ fn contract_problems(code: i32, value: &Value, suite_version: Option<&str>) -> V
         }
         return problems;
     }
+    // The CLI processes every row of the CORE-05 table, so an input that fits
+    // rows of several common versions (a history-only repository fits rows
+    // 1-7 and 11) is read with the newest (docs/conformance-levels.md). A
+    // change check reported so records its range in `target` (VAL-03), which
+    // only the common/v1alpha3 report schema has: such a report is not one of
+    // the suite's version.
+    let v3_report = ["base", "legacyBoundary"]
+        .iter()
+        .any(|key| value["target"].get(*key).is_some());
+    let suite_version = suite_version.filter(|_| !v3_report);
     for version in ["v1alpha3"].into_iter().chain(suite_version) {
         if let Some(e) = report_schema(version).iter_errors(value).next() {
             problems.push(format!(

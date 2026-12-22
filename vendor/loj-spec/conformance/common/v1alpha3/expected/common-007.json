@@ -29,7 +29,7 @@
   ],
   "diagnostics": [
     {
-      "rule": "XREF-08",
+      "rule": "CLREF-02",
       "class": "undetermined",
       "schemaVersion": "common/v1alpha3"
     }
