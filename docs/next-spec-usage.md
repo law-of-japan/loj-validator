@@ -42,9 +42,10 @@ YAMLやMarkdownがバイトの規則に反するファイルは、`schemaVersion
 
 ## 変更検査
 
-変更検査は、`--base`の後から`--head`までの各commitを、その親と比べて検査します。`--base`を省くと、`--head`から辿れるすべてのcommitを、最初のcommit（親のないcommit）から検査します。最初のcommitは変更前の版がないものとして検査します。法令（`--repository-kind law`、既定）では `revisionAdd`、登録台帳（`--repository-kind registry`）では `metadata` を宣言します。READMEだけを置く初回にも同じ規則を適用します。親のないcommitが二つ以上ある履歴では、それらを合わせるmergeのcommitがCHG-03の違反になります。`--base`がbundleにない、`--head`そのもの、または`--head`から辿れないときは、どのcommitも検査せずにCHG-03の違反（終了コード1）とします。`--head`がbundleにないときは未完了です。検査するcommitが10,000を超えるときは、どのcommitも検査せずに未完了（終了コード3）とします。検査が1時間を超えたときも、次のcommitに進まずに未完了とします。ただし、それまでに違反を見つけていれば、結果は違反（終了コード1）です。
+変更検査は、`--base`の後から`--head`までの各commitを、その親と比べて検査します。`--base`を省くと、`--head`から辿れるすべてのcommitを、最初のcommit（親のないcommit）から検査します。最初のcommitは変更前の版がないものとして検査します。法令（`--repository-kind law`、既定）では `revisionAdd`、登録台帳（`--repository-kind registry`）では `metadata` を宣言します。READMEだけを置く初回にも同じ規則を適用します。親のないcommitが二つ以上ある履歴では、それらを合わせるmergeのcommitがCHG-03の違反になります。`--base`がbundleにない、`--head`そのもの、または`--head`から辿れないときは、どのcommitも検査せずにCHG-07の違反（終了コード1）とします。
+規則は、commitのファイルを読む共通の版で決まります。草案の`common/v1alpha3`の組（組11・13）に当たるcommitでは、mergeのcommitと種類の誤った最初のcommitをCHG-06、正本のデータのファイルのモードをCHG-08で報告します。それ以外では従来どおりCHG-03・CHG-02です。`--head`がbundleにないときは未完了です。検査するcommitが10,000を超えるときは、どのcommitも検査せずに未完了（終了コード3）とします。検査が1時間を超えたときも、次のcommitに進まずに未完了とします。ただし、それまでに違反を見つけていれば、結果は違反（終了コード1）です。
 旧リポジトリのcommitの上に始めた法令リポジトリでは、`--legacy-boundary`に旧履歴の境界（正本ブランチの最初のcommitの親）を与えます。境界とその祖先は旧履歴のcommitとして検査せず、境界を親とするcommitを最初のcommitとして、境界の木と比べずに検査します。`--base`が旧履歴のcommitのときも、最初のcommitから検査します。mergeの別の親から入る枝は、境界から辿れなければ検査します。境界はファイルやcommitメッセージから推定しません。省くと従来どおりです。境界がbundleにない、`--head`そのもの、`--head`から辿れない、または登録台帳の検査に与えたときは、どのcommitも検査せずにCHG-03の違反（終了コード1）とします。
-`LoJ-Change: migration`のcommitは、草案の`common/v1alpha3`で検査し、診断もこの版で出します。すべての版パッケージを`loj/v1alpha2`または`loj/v1alpha3`から`loj/v1alpha4`へ一度に移し、`loj/v1alpha4`のASTの対応表（`schemaVersion`だけを置き換える）で変換した旧ASTが新ASTと一致することを確かめます。`loj/v1alpha2`から移す版は、`lojref:`・`lojxref:`で始まるリンク（大文字・小文字を区別しない）を持ってはなりません。
+`LoJ-Change: migration`のcommitは、草案の`common/v1alpha3`で検査し、診断もこの版のCHG-09で出します（範囲の外のファイルの変更はCHG-02）。すべての版パッケージを`loj/v1alpha2`または`loj/v1alpha3`から`loj/v1alpha4`へ一度に移し、`loj/v1alpha4`のASTの対応表（`schemaVersion`だけを置き換える）で変換した旧ASTが新ASTと一致することを確かめます。`loj/v1alpha2`から移す版は、`lojref:`・`lojxref:`で始まるリンク（大文字・小文字を区別しない）を持ってはなりません。
 変えてよいのは版パッケージのファイルと、再構築報告の`schemaVersion`（`loj-rebuild/v1alpha1`から`v1alpha2`）だけです。字体注記は値を、履歴マニフェストはファイルを保ちます。移した後のファイルの版は対応表の組に当たらなければなりません。移す前か後の版のASTを作れないときは、その版をCHG-04の判定不能（終了コード3）とします。
 
 ## 版内参照（L2）
@@ -63,7 +64,10 @@ YAMLやMarkdownがバイトの規則に反するファイルは、`schemaVersion
 `loj-validator check --registry REG --repository SOURCE --repository TARGET --registration-space loj --check L4/clauseReference --format json` で条項参照を解決します。
 `--category clauseReference` でも選べます。既定と `--level L4` だけの区分は従来どおりです。
 `clauseReferences` に印ごとの位置、リンク先、結果、Record、候補版を返します。ディレクトリ入力では記録版を特定できないため `snapshots` は空です。
-版を省略した場合は施行日と基礎状態から候補を求めます。期間中の消失や削除条は警告、未取得や候補の結果の分岐は未完了です。
+版を省略した場合は施行日と基礎状態から候補を求めます（CLREF-01〜03）。期間中の消失や削除条は警告、未取得や候補の結果の分岐は未完了です。
+期間中の後続版を再検査できないとき（本文がない、欠落に重なる、版パッケージを取得できない・処理不能・L1不合格）は、その後続版についてCLREF-03の判定不能を出しますが、区分の結果には数えません。
+参照先のRecordが組に当たらないとき、その履歴マニフェストが処理不能のとき、候補の版パッケージが`loj/v1alpha4`でないときは、参照先を読む印の結果を`unprocessable`とし、区分は未完了になります。
+印のRecord IDは、登録台帳のRecordの`id`とだけ比べます。別名や大小文字だけが違う値は`unavailable`です。
 
 ## 原典照合（草案の組13）
 
