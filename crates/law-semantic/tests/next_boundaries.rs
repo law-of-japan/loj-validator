@@ -2097,6 +2097,189 @@ fn heading_markers_attach_to_the_next_line_only() {
     assert!(rules(&result).is_empty(), "{:?}", result.report.diagnostics);
 }
 
+/// VAL-04 (common/v1alpha3): one CORE-05 reason without a location for a
+/// registry of mixed versions, whichever they are, and no violation of its
+/// files. The version of a file that violates CORE-03 counts; a file whose
+/// version cannot be read does not, and has a REG-01 reason of its own.
+#[test]
+fn a_mixed_registry_reports_its_reason_alone() {
+    let check = |files: &[(&str, &str)]| {
+        let dir = Scratch::new();
+        for (name, text) in files {
+            dir.write(&format!("records/{name}"), text);
+        }
+        let report = run_with_space(
+            &Input::Registry(dir.0.clone()),
+            &[Check::REGISTRY],
+            Some("loj"),
+        );
+        let found: Vec<_> = report
+            .diagnostics
+            .iter()
+            .map(|d| {
+                assert_eq!(d.class, Class::Error);
+                (
+                    d.rule.clone(),
+                    d.schema_version.clone(),
+                    d.location.is_some(),
+                )
+            })
+            .collect();
+        (report.result(Check::REGISTRY), found)
+    };
+    let reason = || ("CORE-05".into(), "common/v1alpha3".into(), false);
+    let unread = || ("REG-01".into(), "loj-registry/v1alpha3".into(), true);
+    let v = |n: u8| format!("schemaVersion: loj-registry/v1alpha{n}\n");
+    let (v1, v2, v3) = (v(1), v(2), v(3));
+    // The files themselves violate REG-02, and more in some of them.
+    let duplicate = format!("{v2}id: x\nid: x\n");
+    let syntax = format!("{v2}id: [\n");
+    let bom = format!("\u{feff}{v2}id: x\n");
+    let twice = format!("{v2}{v2}");
+    for (a, b) in [
+        (&v1, &v2),
+        (&v1, &v3),
+        (&v2, &v3),
+        (&v3, &duplicate),
+        (&v3, &syntax),
+        (&v3, &bom),
+        (&v3, &twice),
+    ] {
+        assert_eq!(
+            check(&[("a.yaml", a), ("b.yaml", b), ("stray.txt", "x")]),
+            (Some(ResultValue::Incomplete), vec![reason()]),
+            "{a:?} {b:?}"
+        );
+    }
+    let comment = format!("{} # note\nid: [\n", v2.trim_end());
+    let differ = format!("{v2}{v3}");
+    let json = "{\"schemaVersion\": \"loj-registry/v1alpha2\", \"id\": 1, \"id\": 1}";
+    for text in [comment.as_str(), &differ, json, "", "schemaVersion: x\n"] {
+        // Alone it does not mix the registry: the other file is checked.
+        let (result, found) = check(&[("a.yaml", &v3), ("b.yaml", text)]);
+        assert_eq!(result, Some(ResultValue::Fail), "{text:?}");
+        assert!(found.contains(&unread()), "{text:?}: {found:?}");
+        assert!(found.iter().all(|d| d.0 != "CORE-05"), "{found:?}");
+        assert_eq!(
+            check(&[("b.yaml", text)]),
+            (Some(ResultValue::Incomplete), vec![unread()]),
+            "{text:?}"
+        );
+        assert_eq!(
+            check(&[("a.yaml", &v3), ("b.yaml", text), ("c.yaml", &v1)]),
+            (Some(ResultValue::Incomplete), vec![unread(), reason()]),
+            "{text:?}"
+        );
+    }
+    // Not mixed: the violation, under the version the line gives.
+    assert_eq!(
+        check(&[("b.yaml", &duplicate)]),
+        (
+            Some(ResultValue::Fail),
+            vec![("REG-01".into(), "loj-registry/v1alpha2".into(), true)]
+        )
+    );
+}
+
+/// VAL-04 (common/v1alpha3): every kind of YAML file that violates CORE-03
+/// is judged under the version of its `schemaVersion` line, and is
+/// unprocessable under the newest version of its kind without one.
+#[test]
+fn a_yaml_violation_is_judged_under_the_version_of_its_line() {
+    let base = "conformance/loj-history/v1alpha1/valid/hist-001/repo";
+    for (file, kind, own, newest, rule, check) in [
+        (
+            "history.yaml",
+            "loj-history",
+            "v1alpha1",
+            "v1alpha2",
+            "HIST-01",
+            Check::HISTORY_STRUCTURE,
+        ),
+        (
+            "rebuild.yaml",
+            "loj-rebuild",
+            "v1alpha1",
+            "v1alpha2",
+            "REBR-01",
+            Check::REBUILD,
+        ),
+        (
+            "glyphs.yaml",
+            "loj-glyphs",
+            "v1alpha1",
+            "v1alpha3",
+            "GLYPH-01",
+            Check::EVIDENCE,
+        ),
+    ] {
+        for (line, readable) in [
+            (format!("schemaVersion: {kind}/{own}\n"), true),
+            (format!("schemaVersion: {kind}/{own} # note\n"), false),
+        ] {
+            for violation in ["a: [\n", "a: 1\na: 1\n", "a: 1\r"] {
+                let dir = fixture(base);
+                let path = if file == "glyphs.yaml" {
+                    let version = std::fs::read_dir(dir.0.join("versions"))
+                        .unwrap()
+                        .map(|e| e.unwrap().path())
+                        .filter(|p| p.join("law.yaml").is_file())
+                        .min()
+                        .unwrap();
+                    version.join(file)
+                } else {
+                    dir.0.join(file)
+                };
+                std::fs::write(path, format!("{line}{violation}")).unwrap();
+                let report = repository(&dir);
+                let at = format!("{file} {line:?} {violation:?}: {:?}", report.diagnostics);
+                let expected = if readable {
+                    (ResultValue::Fail, format!("{kind}/{own}"))
+                } else {
+                    (ResultValue::Incomplete, format!("{kind}/{newest}"))
+                };
+                assert_eq!(report.result(check), Some(expected.0), "{at}");
+                let found: Vec<_> = report
+                    .diagnostics
+                    .iter()
+                    .filter(|d| d.rule == rule)
+                    .map(|d| (d.schema_version.clone(), d.class))
+                    .collect();
+                assert_eq!(found, [(expected.1, Class::Error)], "{at}");
+            }
+        }
+    }
+}
+
+/// VAL-04: the version read from the line of a file that violates CORE-03
+/// also takes part in the combination of its Record (CORE-05).
+#[test]
+fn the_version_of_an_invalid_file_decides_the_combination() {
+    let dir = fixture("conformance/loj-history/v1alpha1/valid/hist-001/repo");
+    let write = |line: &str| {
+        std::fs::write(dir.0.join("rebuild.yaml"), format!("{line}\na: 1\na: 1\n")).unwrap();
+        repository(&dir)
+    };
+    let fits = write("schemaVersion: loj-rebuild/v1alpha1");
+    assert_eq!(fits.result(Check::REBUILD), Some(ResultValue::Fail));
+    assert_eq!(
+        fits.result(Check::HISTORY_STRUCTURE),
+        Some(ResultValue::Pass)
+    );
+    // loj/v1alpha2 packages and loj-rebuild/v1alpha2 are no combination.
+    let misfit = write("schemaVersion: loj-rebuild/v1alpha2");
+    for check in [Check::REBUILD, Check::HISTORY_STRUCTURE] {
+        assert_eq!(misfit.result(check), Some(ResultValue::Incomplete));
+    }
+    // Without a readable version the file takes no part.
+    let unread = write("schemaVersion: loj-rebuild/v1alpha2 # note");
+    assert_eq!(unread.result(Check::REBUILD), Some(ResultValue::Incomplete));
+    assert_eq!(
+        unread.result(Check::HISTORY_STRUCTURE),
+        Some(ResultValue::Pass)
+    );
+}
+
 const L4_CASES: &str = "conformance/common/v1alpha3";
 
 /// L4 of the repositories `repos` of the case directory `dir` with its

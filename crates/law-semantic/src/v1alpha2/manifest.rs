@@ -7,6 +7,33 @@ use std::{collections::HashSet, path::Path};
 
 type Documents = Vec<(String, String, String)>;
 
+/// VAL-04: the version of a manifest that violates CORE-03 (its bytes or the
+/// YAML data model) is read from its `schemaVersion` line alone. Whether that
+/// gives a version this checker reads, which `ctx` then reports under;
+/// otherwise the manifest is unprocessable (see [`unreadable_version`]).
+fn version_by_line(bytes: &[u8], ctx: &mut Context) -> bool {
+    let version = crate::common::schema_version_line(bytes)
+        .as_deref()
+        .and_then(Version::parse);
+    if let Some(version) = version {
+        ctx.version = version;
+    }
+    version.is_some()
+}
+
+/// VAL-04: why a manifest of `len` bytes that violates CORE-03 is
+/// unprocessable. The violation is reported under no version.
+fn unreadable_version(len: usize, ctx: &mut Context) {
+    ctx.incomplete = true;
+    ctx.diag_with_code(
+        "BASIC-01",
+        "loj/v1alpha2/unsupported-version",
+        "The schemaVersion line of a manifest that violates CORE-03 gives no known version",
+        "law.yaml",
+        0..len,
+    );
+}
+
 fn read(path: &Path, name: &str, ctx: &mut Context, budget: &mut ReadBudget) -> Option<String> {
     let bytes = match budget.read_file(path) {
         Ok(Some(v)) => v,
@@ -35,37 +62,16 @@ fn read(path: &Path, name: &str, ctx: &mut Context, budget: &mut ReadBudget) -> 
         return None;
     }
     if name == "law.yaml"
-        && matches!(
-            crate::common::strict_bytes(&bytes),
-            Err(e) if e != crate::common::BytesError::Empty
-        )
+        && crate::common::strict_bytes(&bytes).is_err()
+        && !version_by_line(&bytes, ctx)
     {
-        // VAL-04: with a byte violation, the version is read from the
-        // `schemaVersion` line alone. Unless it names a version this checker
-        // reads, the manifest is unprocessable, and its byte violation is
-        // reported under no version.
-        match crate::common::schema_version_line(&bytes)
-            .as_deref()
-            .and_then(Version::parse)
-        {
-            Some(version) => ctx.version = version,
-            None => {
-                ctx.incomplete = true;
-                let len = bytes.len();
-                ctx.sources.push(Source {
-                    path: name.into(),
-                    content: String::from_utf8(bytes).map_err(|e| e.into_bytes()),
-                });
-                ctx.diag_with_code(
-                    "BASIC-01",
-                    "loj/v1alpha2/unsupported-version",
-                    "The schemaVersion line of a manifest with a byte violation gives no known version",
-                    name,
-                    0..len,
-                );
-                return None;
-            }
-        }
+        let len = bytes.len();
+        ctx.sources.push(Source {
+            path: name.into(),
+            content: String::from_utf8(bytes).map_err(|e| e.into_bytes()),
+        });
+        unreadable_version(len, ctx);
+        return None;
     }
     let source = match String::from_utf8(bytes) {
         Ok(s) => s,
@@ -118,10 +124,21 @@ fn oversized(v: &Value) -> bool {
 /// MAN-01 / BASIC-01: the manifest as YAML of this version that satisfies
 /// its schema. `None` when the documents cannot be read from it.
 fn parse(source: &str, ctx: &mut Context) -> Option<Value> {
-    let manifest = match yaml(source) {
+    let read = yaml(source).and_then(|v| {
+        if v.is_object() {
+            Ok(v)
+        } else {
+            Err("top level must be a mapping".into())
+        }
+    });
+    let manifest = match read {
         Ok(v) => v,
         Err(e) => {
-            ctx.diag("MAN-01", &e, "law.yaml", 0, source.len());
+            if version_by_line(source.as_bytes(), ctx) {
+                ctx.diag("MAN-01", &e, "law.yaml", 0, source.len());
+            } else {
+                unreadable_version(source.len(), ctx);
+            }
             return None;
         }
     };

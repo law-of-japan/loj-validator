@@ -132,7 +132,8 @@ pub struct Registry {
     pub records: BTreeMap<String, Value>,
     /// Lowercased alias -> record ID.
     pub aliases: HashMap<String, String>,
-    /// The registry versions of the Records (CORE-05). A registry of more
+    /// The registry versions of the Record files (CORE-05), those that
+    /// violate CORE-03 included (VAL-04). A registry of more
     /// than one ([`Registry::is_mixed`]) has no `records`.
     pub(crate) versions: BTreeSet<&'static str>,
 }
@@ -368,6 +369,9 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
     // Read every Record first: CORE-05 decides on the versions of all of
     // them before any is checked.
     let mut loaded = Vec::new();
+    // Violations found while reading. They are not reported when the registry
+    // is of mixed versions (VAL-04).
+    let mut violations = Findings::default();
     for path in files {
         if crate::cancellation::checkpoint() {
             // A partial set of versions cannot be judged (CORE-05).
@@ -381,7 +385,7 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
             .into_owned();
         let rel = format!("records/{name}");
         let Some(stem) = name.strip_suffix(".yaml") else {
-            f.error(
+            violations.error(
                 R,
                 "REG-01",
                 REGISTRY,
@@ -393,14 +397,16 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
         };
         let rec = match load_yaml(&path) {
             Loaded::Ok(v, _) => v,
-            Loaded::Invalid(e) => {
-                f.error(R, "REG-01", REGISTRY, e, &rel, "");
+            Loaded::Invalid(e, sv) => {
+                reg.versions.insert(sv);
+                violations.error(R, "REG-01", sv, e, &rel, "");
                 continue;
             }
             Loaded::Unreadable(e) => {
                 f.unprocessable(
                     R,
-                    crate::common::Diagnostic::error("REG-01", REGISTRY, e).at_pointer(&rel, ""),
+                    // VAL-04: the newest registry version, as below.
+                    crate::common::Diagnostic::error("REG-01", REGISTRY_V3, e).at_pointer(&rel, ""),
                 );
                 f.incomplete.insert(R);
                 continue;
@@ -423,29 +429,27 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
             f.incomplete.insert(R);
             continue;
         };
+        reg.versions.insert(sv);
         loaded.push((rel, stem.to_owned(), sv, rec));
     }
-    reg.versions = loaded.iter().map(|(_, _, sv, _)| *sv).collect();
     if reg.is_mixed() {
-        // VAL-04: Records of two versions are not read together; none is
-        // checked. This does not depend on the rows of the table processed.
+        // VAL-04 (common/v1alpha3): the registry as a whole is unprocessable,
+        // whichever versions are mixed and whatever rows of the table are
+        // processed. One diagnostic without a location gives the reason, and
+        // no violation is reported. Files without a readable version do not
+        // take part; the reason of each is reported above.
         let read: Vec<&str> = reg.versions.iter().copied().collect();
         let why = format!(
             "Records of several registry versions ({}) are not read together (CORE-05)",
             read.join(", ")
         );
-        f.note(
+        f.unprocessable(
             R,
-            crate::common::Class::Undetermined,
-            "CORE-05",
-            COMMON,
-            why,
-            "records",
-            "",
+            crate::common::Diagnostic::error("CORE-05", "common/v1alpha3", why),
         );
-        f.incomplete.insert(R);
         return Some(reg);
     }
+    f.items.append(&mut violations.items);
     for (rel, stem, sv, rec) in loaded {
         if crate::cancellation::checkpoint() {
             break;

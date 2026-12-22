@@ -3,7 +3,7 @@
 ## MAN-01 law.yamlの形
 
 - `law.yaml`は、[CORE-03](../common/v1alpha3/01-overview.md)のYAMLのデータモデルに従う単一のmappingでなければならない（MUST）。
-- 本要件で報告するのはYAMLのデータモデルの違反であり、`law.yaml`のバイトの違反は[BASIC-02](01-overview.md)で報告する。
+- 本要件で報告するのはYAMLのデータモデルの違反であり、`law.yaml`のバイトの違反は[BASIC-02](01-overview.md)で報告する。ただし、YAMLのデータモデルの違反のある`law.yaml`の版を`schemaVersion`の行から読めないときは、処理不能とし、本要件の違反として報告しない（[VAL-04](../common/v1alpha3/03-validation.md#val-04-結果の値)）。
 - すべての階層の未知のフィールドを拒否し（[CORE-02](../common/v1alpha3/01-overview.md#core-02-ファイルの種類とschemaversion)）、本要件の規則で報告する。必須・任意のフィールドと型は[Manifest Schema](../../schemas/v1alpha4/manifest.schema.json)で定める。schemaの検査では、日付の`format`の検査を有効にしなければならない（MUST）。
 - 必須のフィールドは、`schemaVersion`、`law`（`id`、`title`、`type`、`number`、`promulgatedAt`、`language`）、`documents`である。
   - `number`と`promulgatedAt`は、表示用の値である。その扱いは[CORE-02](../common/v1alpha3/01-overview.md#core-02-ファイルの種類とschemaversion)による。

@@ -56,8 +56,11 @@ fn version<'a>(snapshot: &'a Snapshot, path: &str) -> Option<&'a str> {
 }
 
 /// The `schemaVersion` of a `law.yaml` of the snapshot, if this checker
-/// processes it (VAL-04).
+/// processes it (VAL-04), also of one that violates CORE-03.
 fn known_version<'a>(snapshot: &'a Snapshot, path: &str) -> Option<&'a str> {
+    if let Some(version) = snapshot.invalid.get(path) {
+        return *version;
+    }
     version(snapshot, path).filter(|v| crate::v1alpha2::Version::parse(v).is_some())
 }
 
@@ -120,8 +123,8 @@ impl Change<'_> {
                 unreadable |= side.is_none() && !self.unprocessable_package(snapshot, id, f);
             }
             if unreadable {
-                // A manifest that is no YAML mapping has no version to read
-                // and no AST: the package cannot be compared (CHG-04).
+                // A manifest that could not be read at all: the package
+                // cannot be compared (CHG-04).
                 f.incomplete.insert(CH);
                 f.note(
                     CH,

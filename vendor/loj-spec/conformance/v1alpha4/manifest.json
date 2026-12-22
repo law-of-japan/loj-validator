@@ -820,6 +820,57 @@
           ]
         }
       ]
+    },
+    {
+      "id": "pkg-050",
+      "title": "law.yamlのYAMLの構文エラー",
+      "requirements": [
+        "MAN-01",
+        "CORE-03",
+        "VAL-04"
+      ],
+      "check": "L0",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-050/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-050.json",
+      "success": false
+    },
+    {
+      "id": "pkg-051",
+      "title": "law.yamlのYAMLの構文エラーと、schemaVersionの行の行末のコメント",
+      "requirements": [
+        "BASIC-01",
+        "CORE-03",
+        "VAL-04"
+      ],
+      "check": "L0",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-051/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-051.json",
+      "success": false
+    },
+    {
+      "id": "pkg-052",
+      "title": "law.yamlの値の違う二つのschemaVersionの行",
+      "requirements": [
+        "BASIC-01",
+        "CORE-03",
+        "VAL-04"
+      ],
+      "check": "L0",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-052/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-052.json",
+      "success": false
     }
   ]
 }

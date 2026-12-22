@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `240cb1ffb2b208579011c4fb0e162a47b8e26fc8`, vendored as
+Target: loj-spec commit `172180febdc87b6bfd2c72e9160a0a3f92bf057f`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -276,7 +276,7 @@ or nothing passed.
 |---|---|---|---|
 | loj/v1alpha2 | 232 | 232 | 1 (pkg-026, L2) |
 | loj/v1alpha3 | 284 | 284 | 0 |
-| loj/v1alpha4 | 49 | 49 | 0 |
+| loj/v1alpha4 | 52 | 52 | 0 |
 | common/v1alpha3 | 84 | 84 | 0 |
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
@@ -286,7 +286,7 @@ or nothing passed.
 | loj-collation/v1alpha1 | 22 | 22 | 0 |
 | loj-registry/v1alpha1 | 16 | 16 | 0 |
 | loj-registry/v1alpha2 | 30 | 30 | 0 |
-| loj-registry/v1alpha3 | 5 | 5 | 0 |
+| loj-registry/v1alpha3 | 9 | 9 | 0 |
 | loj-rebuild/v1alpha1 | 7 | 7 | 0 |
 | loj-rebuild/v1alpha2 | 9 | 9 | 0 |
 
@@ -362,11 +362,18 @@ Since loj-spec 3539c27 the following rules are also checked:
 
 Since loj-spec 50909a6 the following rules are also checked:
 
-- VAL-04: when a YAML file or `law.yaml` breaks the byte rules (CORE-03), its
-  `schemaVersion` is read from its one line that starts with `schemaVersion:`,
-  without YAML (`common::schema_version_line`). Only a known version of the file's
-  kind makes the byte violation a finding of that version; otherwise the file is
-  unprocessable (`incomplete`). An unknown version is reported under the newest
+- VAL-04: when a YAML file (`law.yaml` included) violates CORE-03, by its bytes or by
+  the YAML data model (a syntax error, a duplicate key, several documents), its
+  `schemaVersion` is read from its lines that start with `schemaVersion:`, without
+  YAML (`common::schema_version_line`). Several such lines must give one value. Only a
+  known version of the file's kind makes the violation a finding of that version;
+  otherwise the file is unprocessable (`incomplete`) and the violation is not
+  reported. So a file with a trailing comment on that line, one written as JSON and an
+  empty one are unprocessable once they violate CORE-03. The version read also decides
+  the combination of the Record and whether a registry is mixed. common/v1alpha1 and
+  v1alpha2 do not say how to read such a file: one whose line gives a version is a
+  violation of that version as before, and one whose version cannot be read belongs to
+  neither, so common/v1alpha3 decides. An unknown version is reported under the newest
   version of its kind (`loj/v1alpha4`, `loj-history/v1alpha2`, `loj-glyphs/v1alpha3`,
   `loj-registry/v1alpha3`, `loj-rebuild/v1alpha2`).
 - MAN-03 (loj/v1alpha4): a main provision or supplement in the paragraph form split
@@ -481,8 +488,12 @@ are left out; their own checks report them as unprocessable.
   one package each and are always run. So a repository with a rebuild report and
   `loj/v1alpha3` packages, or with packages or glyph notes of two versions, passes
   L0/L1 but is incomplete at L3 and for the rebuild check (CLI exit code 3).
-- A registry's versions are those of its Records: the registry check is
-  unprocessable when Records of two versions are present, and no Record is checked.
+- A registry's versions are those of its Record files: the registry check is
+  unprocessable when Records of two versions are present, whichever they are. It then
+  has one `CORE-05` error of common/v1alpha3 without a location (coded
+  `/unprocessable`, VAL-04), and no violation of its files, in `records/` or against
+  CORE-03, is reported. A file whose version cannot be read does not take part and
+  keeps its own `REG-01` reason.
   Otherwise it is judged by the registry version and the common version that cites
   (`registry::common_version`), whatever rows are processed.
   Reference resolution (FIXREF) through such a registry is `notFetched`.
@@ -525,7 +536,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 960 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 967 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are

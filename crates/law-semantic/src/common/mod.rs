@@ -20,7 +20,7 @@ pub mod yaml;
 pub use report::{Check, Class, Diagnostic, Report, ResultValue};
 
 /// loj-spec commit of the vendored next specification.
-pub const SPEC_COMMIT: &str = "240cb1ffb2b208579011c4fb0e162a47b8e26fc8";
+pub const SPEC_COMMIT: &str = "172180febdc87b6bfd2c72e9160a0a3f92bf057f";
 /// Rule namespace of the common requirements.
 pub const COMMON: &str = "common/v1alpha1";
 /// Per-file read limit; larger inputs are reported as incomplete.
@@ -94,33 +94,40 @@ pub fn strict_bytes(b: &[u8]) -> Result<(), BytesError> {
 }
 
 /// VAL-04 (common/v1alpha3): the value of the `schemaVersion` line of a YAML
-/// file with a byte violation, read without the YAML lexical rules. The line
+/// file that violates CORE-03 (its bytes or the YAML data model), read without
+/// the YAML lexical rules. The line
 /// starts (after a leading BOM of the file) with `schemaVersion:`; lines end
 /// at LF, CRLF or a bare CR. The value is the rest of the line without
 /// surrounding SP and TAB, and without one pair of `'` or `"` around it all;
-/// a trailing comment is part of the value. `None` when there is no such
-/// line, more than one, or the line holds a NUL or bytes that are not UTF-8:
-/// then the version cannot be read and the file is unprocessable.
+/// a trailing comment is part of the value. Several such lines give a value
+/// only when they all give the same one. `None` when there is no such line,
+/// the values differ, or one of the lines holds a NUL or bytes that are not
+/// UTF-8: then the version cannot be read and the file is unprocessable.
 #[must_use]
 pub fn schema_version_line(bytes: &[u8]) -> Option<String> {
     const KEY: &[u8] = b"schemaVersion:";
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    let value = |line: &[u8]| {
+        if line.contains(&0) {
+            return None;
+        }
+        let value = std::str::from_utf8(&line[KEY.len()..]).ok()?;
+        let value = value.trim_matches([' ', '\t']);
+        let unquoted = ['\'', '"'].iter().find_map(|q| {
+            value
+                .strip_prefix(*q)
+                .and_then(|v| v.strip_suffix(*q))
+                .filter(|_| value.len() >= 2)
+        });
+        Some(unquoted.unwrap_or(value).to_owned())
+    };
     let mut lines = bytes
         .split(|b| *b == b'\n' || *b == b'\r')
         .filter(|line| line.starts_with(KEY));
-    let line = lines.next()?;
-    if lines.next().is_some() || line.contains(&0) {
-        return None;
-    }
-    let value = std::str::from_utf8(&line[KEY.len()..]).ok()?;
-    let value = value.trim_matches([' ', '\t']);
-    let unquoted = ['\'', '"'].iter().find_map(|q| {
-        value
-            .strip_prefix(*q)
-            .and_then(|v| v.strip_suffix(*q))
-            .filter(|_| value.len() >= 2)
-    });
-    Some(unquoted.unwrap_or(value).to_owned())
+    let first = value(lines.next()?)?;
+    lines
+        .all(|line| value(line).as_ref() == Some(&first))
+        .then_some(first)
 }
 
 /// Every `schemaVersion` this checker reads, of every kind (CORE-02).
@@ -143,6 +150,14 @@ pub(crate) const KNOWN_VERSIONS: [&str; 17] = [
     "common/v1alpha2",
     "common/v1alpha3",
 ];
+
+/// `value` as a `schemaVersion` this checker reads, of the kind whose versions
+/// start with `kind` (of any kind without one).
+fn known_version(value: &str, kind: Option<&str>) -> Option<&'static str> {
+    KNOWN_VERSIONS
+        .into_iter()
+        .find(|v| *v == value && kind.is_none_or(|k| v.starts_with(k)))
+}
 
 /// The `schemaVersion` prefix of the kind a file is by its place (CORE-02),
 /// from its file name; `None` for a name of no kind.
@@ -195,10 +210,26 @@ impl std::error::Error for BytesError {}
 pub enum Loaded {
     /// Parsed document and its source text.
     Ok(serde_json::Value, String),
-    /// The file is missing or unreadable (incomplete).
+    /// The file is missing or unreadable, or violates CORE-03 and its version
+    /// cannot be read (incomplete, VAL-04).
     Unreadable(String),
-    /// Bytes or YAML data model violation (the kind's format rule).
-    Invalid(String),
+    /// Bytes or YAML data model violation (CORE-03): why, and the known
+    /// version its `schemaVersion` line gives. It is a violation of the
+    /// format rule of the kind in that version.
+    Invalid(String, &'static str),
+}
+
+impl Loaded {
+    /// The `schemaVersion` of the file when it is a known one of the kind
+    /// whose versions start with `kind`, also of a file that violates CORE-03
+    /// (VAL-04).
+    pub(crate) fn version(&self, kind: &str) -> Option<&'static str> {
+        match self {
+            Loaded::Ok(doc, _) => known_version(doc["schemaVersion"].as_str()?, Some(kind)),
+            Loaded::Invalid(_, version) => known_version(version, Some(kind)),
+            Loaded::Unreadable(_) => None,
+        }
+    }
 }
 
 /// Read a YAML file under CORE-03.
@@ -212,34 +243,28 @@ pub fn load_yaml(path: &std::path::Path) -> Loaded {
 }
 
 /// Parse the bytes of a YAML file of the kind whose `schemaVersion` starts
-/// with `kind` (CORE-02, by the file's place). A byte violation (CORE-03) is
-/// [`Loaded::Invalid`] only when the version can be read from the
+/// with `kind` (CORE-02, by the file's place). A violation of CORE-03, of
+/// the bytes or of the YAML data model, is [`Loaded::Invalid`] only when the version can be read from the
 /// `schemaVersion` line and is one this checker reads of that kind; otherwise
 /// the version is unknown and the file is [`Loaded::Unreadable`]
-/// (unprocessable, VAL-04), and the byte violation is reported under no version.
+/// (unprocessable, VAL-04), and the violation is reported under no version. An
+/// empty file has no such line.
 pub(crate) fn parse_yaml_bytes(bytes: Vec<u8>, kind: Option<&str>) -> Loaded {
     let line = schema_version_line(&bytes);
-    let text = match strict_text(bytes) {
-        Ok(t) => t,
-        Err(e) => {
-            // An empty file has no byte violation: it is no YAML mapping.
-            let known = e == BytesError::Empty
-                || line.as_deref().is_some_and(|v| {
-                    KNOWN_VERSIONS.contains(&v) && kind.is_none_or(|k| v.starts_with(k))
-                });
-            return if known {
-                Loaded::Invalid(e.to_string())
-            } else {
-                Loaded::Unreadable(format!(
-                    "{e}, and the schemaVersion line gives no known version (VAL-04)"
-                ))
-            };
-        }
-    };
-    match yaml::parse(&text) {
-        Ok(v) if v.is_object() => Loaded::Ok(v, text),
-        Ok(_) => Loaded::Invalid("top level must be a mapping".into()),
-        Err(e) => Loaded::Invalid(e),
+    let read = strict_text(bytes)
+        .map_err(|e| e.to_string())
+        .and_then(|text| match yaml::parse(&text)? {
+            doc if doc.is_object() => Ok((doc, text)),
+            _ => Err("top level must be a mapping".into()),
+        });
+    match read {
+        Ok((doc, text)) => Loaded::Ok(doc, text),
+        Err(e) => match line.as_deref().and_then(|v| known_version(v, kind)) {
+            Some(version) => Loaded::Invalid(e, version),
+            None => Loaded::Unreadable(format!(
+                "{e}, and the schemaVersion line gives no known version (VAL-04)"
+            )),
+        },
     }
 }
 
@@ -326,6 +351,11 @@ mod tests {
         );
         assert_eq!(read(b"schemaVersion: '\n").as_deref(), Some("'"));
         assert_eq!(read(b"schemaVersion: \"x'\n").as_deref(), Some("\"x'"));
+        // Several lines of one value give it, however each is written.
+        assert_eq!(
+            read(b"schemaVersion: a\nlaw: x\nschemaVersion:  'a'\n").as_deref(),
+            Some("a")
+        );
         // Bytes elsewhere do not matter; in the line they do.
         assert_eq!(
             read(b"# \xff\0\nschemaVersion: loj/v1alpha4\n").as_deref(),
@@ -334,7 +364,12 @@ mod tests {
         for unreadable in [
             &b"schemaVersion: loj/v1alpha4\xff\n"[..],
             b"schemaVersion: loj/v1alpha4 \0\n",
-            b"schemaVersion: a\nschemaVersion: a\n",
+            b"schemaVersion: a\nschemaVersion: b\n",
+            b"schemaVersion: a\nschemaVersion: a # note\n",
+            b"schemaVersion: a\nschemaVersion: a\0\n",
+            b"schemaVersion: a\nschemaVersion: \xff\n",
+            // A file written as JSON has no such line.
+            b"{\"schemaVersion\": \"loj/v1alpha4\"}",
             b"law: x\n",
             // Not at the start of the line, or the key in another case.
             b" schemaVersion: loj/v1alpha4\n",
@@ -345,9 +380,9 @@ mod tests {
     }
 
     #[test]
-    fn a_byte_violation_is_judged_only_under_a_readable_known_version() {
+    fn a_core_03_violation_is_judged_only_under_a_readable_known_version() {
         let invalid =
-            |b: &[u8], kind| matches!(parse_yaml_bytes(b.to_vec(), kind), Loaded::Invalid(_));
+            |b: &[u8], kind| matches!(parse_yaml_bytes(b.to_vec(), kind), Loaded::Invalid(..));
         let unreadable =
             |b: &[u8], kind| matches!(parse_yaml_bytes(b.to_vec(), kind), Loaded::Unreadable(_));
         let bom = b"\xef\xbb\xbfschemaVersion: loj-history/v1alpha1\n";
@@ -365,6 +400,49 @@ mod tests {
         assert!(unreadable(
             b"\xef\xbb\xbfschemaVersion: loj-history/v1alpha1 # c\n",
             Some("loj-history/")
+        ));
+        // The YAML data model: the same reading (loj-spec #432).
+        let version = |b: &[u8]| match parse_yaml_bytes(b.to_vec(), Some("loj-history/")) {
+            Loaded::Invalid(_, version) => Some(version),
+            Loaded::Unreadable(_) => None,
+            Loaded::Ok(..) => panic!("valid"),
+        };
+        for (text, expected) in [
+            // A syntax error, a duplicate key, several documents, an anchor.
+            ("schemaVersion: loj-history/v1alpha2\na: [\n", true),
+            ("schemaVersion: loj-history/v1alpha2\na: 1\na: 1\n", true),
+            ("schemaVersion: loj-history/v1alpha2\n---\na: 1\n", true),
+            ("schemaVersion: loj-history/v1alpha2\na: &x 1\n", true),
+            (
+                "schemaVersion: loj-history/v1alpha2\nschemaVersion: loj-history/v1alpha2\n",
+                true,
+            ),
+            (
+                "schemaVersion: loj-history/v1alpha2\nschemaVersion: loj-history/v1alpha1\n",
+                false,
+            ),
+            ("schemaVersion: loj-history/v1alpha2 # c\na: [\n", false),
+            ("schemaVersion: loj-glyphs/v1alpha2\na: [\n", false),
+            (
+                "{\"schemaVersion\": \"loj-history/v1alpha2\", a: 1, a: 1}",
+                false,
+            ),
+            ("- a\n", false),
+            ("", false),
+        ] {
+            assert_eq!(
+                version(text.as_bytes()),
+                expected.then_some("loj-history/v1alpha2"),
+                "{text}"
+            );
+        }
+        // Without a violation the YAML reader gives the value.
+        assert!(matches!(
+            parse_yaml_bytes(
+                b"{\"schemaVersion\": \"loj-history/v1alpha2\"} # c".to_vec(),
+                Some("loj-history/")
+            ),
+            Loaded::Ok(..)
         ));
         assert_eq!(
             kind_prefix(std::path::Path::new("registry/records/a7k2m9qd3x.yaml")),

@@ -135,7 +135,7 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 - 登録台帳を入力に含む検査（L4等）でRecordが組に当たるのは、Recordのファイルの版がその組の列の版に当たり、かつ入力の登録台帳の版が、この表のその組の共通の型の行にあるときである。登録台帳を読まない検査では、Recordのファイルの版だけで組に当たる。
 - 登録台帳の版とは、登録台帳のRecordのファイルに共通の`schemaVersion`の版をいう。`schemaVersion`が処理不能のファイル（知らない版等）は、版を決めるのに使わない。版を決めるのに使うファイルが一つもない登録台帳は、組を限らない。版の違うRecordのファイルが混ざる登録台帳は、どの組とも一緒に読めない組み合わせである。IDの衝突の比べ方（RID-01）等が版によって違い、一つの登録台帳をどの版の規則で読むかを決められないためである。登録台帳の版を上げるときは、すべてのRecordのファイルを一つのcommitで移せば、版の混ざる記録版はできない。
 - 共通の型の版と登録台帳の版は、同じ規則を違う内容で定めることがある。いまの版で当たるのは、参照の値を登録台帳のRecordの別名（`aliases`）で解決するかである。組の共通の型の版が解決のしかたを定めていれば（v1alpha3の[VAL-03](common/v1alpha3/03-validation.md#val-03-判定の入力と対象の記録版)）それにより、定めていなければ（v1alpha1・v1alpha2）登録台帳の版のRID-03による。例えば、組11・13では、`loj-registry/v1alpha1`の登録台帳でも別名で解決しない。組1・3・4・5では、`loj-registry/v1alpha1`・`v1alpha2`の登録台帳は別名で解決し、`loj-registry/v1alpha3`の登録台帳は別名で解決しない。
-- 登録台帳だけを対象とする検査（REG・RIDの規則の検査）は、組によらず、登録台帳の版の要件と、それが引く共通の型の版の要件で判定する。共通の型の版は、`loj-registry/v1alpha1`・`v1alpha2`では`common/v1alpha1`、`loj-registry/v1alpha3`では`common/v1alpha3`である。
+- 登録台帳だけを対象とする検査（REG・RIDの規則の検査）は、組によらず、登録台帳の版の要件と、それが引く共通の型の版の要件で判定する。共通の型の版は、`loj-registry/v1alpha1`・`v1alpha2`では`common/v1alpha1`、`loj-registry/v1alpha3`では`common/v1alpha3`である。版の混ざる登録台帳の検査が処理不能となる理由の示し方は、common/v1alpha3の[VAL-04](common/v1alpha3/03-validation.md#val-04-結果の値)にある。公開した共通の型（v1alpha1・v1alpha2）だけを実装する検査器には及ばず、その理由の示し方は、それらの版のVAL-04（[common/v1alpha1](common/v1alpha1/03-validation.md#val-04-結果の値)、[common/v1alpha2](common/v1alpha2/03-validation.md#val-04-結果の値)）による。
 - 登録台帳の新しい版を設けるときは、一緒に読める共通の型の行にだけ加える。L4が登録台帳から読む値（Recordの`id`、`status`、`replacedBy`、`numbers`）の形か意味が変わる版は、それを読めない共通の型の行に加えない。
 - 公開した版の組み合わせをこの表から除かない。除くと、処理できていた入力が処理不能になるためである。
 

@@ -340,13 +340,17 @@ fn load(repo: &Path, n: &str, f: &mut Findings) -> Option<Value> {
         return None;
     };
     match load_yaml(&path) {
-        Loaded::Unreadable(_) => {
-            // HIST-08 reports the missing file; the evidence cannot be judged.
-            f.incomplete.insert(EV);
+        Loaded::Unreadable(e) => {
+            // VAL-04: the newest glyph-notes version, as for an unknown one
+            // below. The evidence cannot be judged.
+            f.unprocessable(
+                EV,
+                crate::common::Diagnostic::error("GLYPH-01", super::GLYPHS_V3, e).at_pointer(n, ""),
+            );
             None
         }
-        Loaded::Invalid(e) => {
-            f.error(EV, "GLYPH-01", GLYPHS, e, n, "");
+        Loaded::Invalid(e, version) => {
+            f.error(EV, "GLYPH-01", version, e, n, "");
             None
         }
         Loaded::Ok(v, _) => {

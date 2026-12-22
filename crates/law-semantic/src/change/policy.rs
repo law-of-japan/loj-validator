@@ -1096,7 +1096,8 @@ impl Change<'_> {
     /// reported once per commit and file under BASIC-01, with the newest
     /// version-package version of the combinations of common/v1alpha3, as
     /// the version of the file cannot be read. Whether the package is such a
-    /// package (a `law.yaml` that is no YAML mapping has no version to read).
+    /// package; one that violates CORE-03 is, unless its `schemaVersion` line
+    /// gives a version this checker processes.
     pub(super) fn unprocessable_package(
         &self,
         snapshot: &Snapshot,
@@ -1105,6 +1106,9 @@ impl Change<'_> {
     ) -> bool {
         if !matches!(snapshot.asts.get(id), Some(Ast::Unprocessable(_)))
             && !snapshot.packages.get(id).is_some_and(|path| {
+                if let Some(version) = snapshot.invalid.get(path) {
+                    return version.is_none();
+                }
                 snapshot.documents.get(path).is_some_and(|law| {
                     law["schemaVersion"]
                         .as_str()
