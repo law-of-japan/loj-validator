@@ -23,7 +23,8 @@ pub(crate) const EVIDENCE: Check = Check::EVIDENCE;
 /// CORE-05: the versions of the files of a law repository: the history
 /// manifest, every version package, every glyph-notes file and the rebuild
 /// report. A file that cannot be read, or whose version is unknown, is left
-/// out: its own check reports it as unprocessable. Paths are resolved as the
+/// out: its own check reports it as unprocessable. The version of a file that
+/// violates CORE-03 is the one its `schemaVersion` line gives (VAL-04). Paths are resolved as the
 /// checks resolve them, so nothing outside the repository is read.
 ///
 /// `Err` when the versions cannot all be gathered (the repository paths
@@ -42,11 +43,8 @@ pub(crate) fn versions(
     }
     let mut paths = crate::common::documents::DocumentPaths::new(&repo.join("history.yaml"))
         .map_err(|e| format!("repository paths cannot be resolved: {e}"))?;
-    let mut read = |name: &str| match paths.resolve_yaml(name) {
-        Ok(path) if path.is_file() => match load_yaml(&path) {
-            Loaded::Ok(doc, _) => Some(doc),
-            _ => None,
-        },
+    let mut read = |name: &str, kind: &str| match paths.resolve_yaml(name) {
+        Ok(path) if path.is_file() => load_yaml(&path).version(kind),
         _ => None,
     };
     for r in history::list(&h["revisions"]) {
@@ -57,27 +55,12 @@ pub(crate) fn versions(
             continue;
         };
         if matches!(r["text"]["status"].as_str(), Some("complete" | "partial")) {
-            if let Some(version) = read(&history::package_path(r)).and_then(|m| {
-                m["schemaVersion"]
-                    .as_str()
-                    .and_then(crate::v1alpha2::Version::parse)
-            }) {
-                v.loj.insert(version.schema_version());
-            }
+            v.loj.extend(read(&history::package_path(r), "loj/"));
         }
-        if let Some(version) = read(&format!("versions/{id}/glyphs.yaml"))
-            .as_ref()
-            .and_then(glyphs::version)
-        {
-            v.glyphs.insert(version);
-        }
+        v.glyphs
+            .extend(read(&format!("versions/{id}/glyphs.yaml"), "loj-glyphs/"));
     }
-    if let Some(version) = read(crate::rebuild::FILE)
-        .as_ref()
-        .and_then(crate::rebuild::version)
-    {
-        v.rebuild.insert(version);
-    }
+    v.rebuild.extend(read(crate::rebuild::FILE, "loj-rebuild/"));
     Ok(v)
 }
 
@@ -129,7 +112,9 @@ pub(crate) fn load_history(repo: &Path, f: &mut Findings) -> Option<Value> {
                 HS,
                 crate::common::Diagnostic::error(
                     "HIST-01",
-                    HISTORY,
+                    // VAL-04: the newest history version, as for an unknown
+                    // one below.
+                    HISTORY_V2,
                     format!("history.yaml unreadable: {e}"),
                 )
                 .at_pointer("history.yaml", ""),
@@ -138,8 +123,8 @@ pub(crate) fn load_history(repo: &Path, f: &mut Findings) -> Option<Value> {
             f.incomplete.insert(EVIDENCE);
             None
         }
-        Loaded::Invalid(e) => {
-            f.error(HS, "HIST-01", HISTORY, e, "history.yaml", "");
+        Loaded::Invalid(e, version) => {
+            f.error(HS, "HIST-01", version, e, "history.yaml", "");
             f.incomplete.insert(EVIDENCE);
             None
         }

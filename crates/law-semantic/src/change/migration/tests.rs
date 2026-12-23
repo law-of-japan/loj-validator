@@ -318,8 +318,12 @@ fn a_loj_v1alpha3_package_moves_without_the_link_precondition() {
 #[test]
 fn an_unreadable_manifest_is_undetermined_not_kept() {
     let repo = Repo::new("common-014");
-    {
-        let text = "schemaVersion: [\n";
+    // VAL-04: the `schemaVersion` line gives the version of a manifest that
+    // violates the YAML data model. It fails L1, so it is a CHG-04 note.
+    for text in [
+        "schemaVersion: loj/v1alpha4\nlaw: [\n",
+        "schemaVersion: loj/v1alpha4\nlaw: 1\nlaw: 1\n",
+    ] {
         let r = repo.migrate(
             C014_BASE,
             &repo.moved(C014_BASE, vec![(PACKAGES[0], Some(text.to_owned()))]),
@@ -344,6 +348,9 @@ fn an_unreadable_manifest_is_undetermined_not_kept() {
     // version is not used to judge the range of the migration.
     for text in [
         "law: {}\n",
+        // CORE-03 violated, and no line gives a known version.
+        "schemaVersion: [\n",
+        "schemaVersion: loj/v1alpha4 # note\nlaw: [\n",
         "schemaVersion: loj/v9alpha9\n",
         "schemaVersion: Loj/v1alpha4\n",
     ] {
@@ -370,8 +377,9 @@ fn an_unreadable_manifest_is_undetermined_not_kept() {
             r.diagnostics
         );
     }
-    // Each side is reported on its own: an unknown version before the
-    // commit does not hide that the manifest after it is no YAML.
+    // CHG-04: with an unknown version on one side the comparison is
+    // unprocessable, which is not reported as an undetermined CHG-04, whatever
+    // the other side is.
     let parent = repo.commit(
         C014_BASE,
         &[(
@@ -380,28 +388,28 @@ fn an_unreadable_manifest_is_undetermined_not_kept() {
         )],
         "metadata",
     );
-    let r = repo.migrate(
-        &parent,
-        &repo.moved(
-            C014_BASE,
-            vec![(PACKAGES[0], Some("schemaVersion: [\n".to_owned()))],
-        ),
-    );
-    assert_eq!(result(&r), ResultValue::Incomplete, "{:?}", r.diagnostics);
-    assert!(
-        r.diagnostics.iter().any(|d| d.rule == "BASIC-01"
-            && d.schema_version == "loj/v1alpha4"
-            && d.code.ends_with("/unprocessable")),
-        "{:?}",
-        r.diagnostics
-    );
-    assert!(
-        r.diagnostics
-            .iter()
-            .any(|d| d.rule == "CHG-04" && d.message.contains("revision 98mj5vgx not compared")),
-        "{:?}",
-        r.diagnostics
-    );
+    for text in [
+        "schemaVersion: [\n",
+        "schemaVersion: loj/v1alpha4\nlaw: [\n",
+    ] {
+        let r = repo.migrate(
+            &parent,
+            &repo.moved(C014_BASE, vec![(PACKAGES[0], Some(text.to_owned()))]),
+        );
+        assert_eq!(result(&r), ResultValue::Incomplete, "{:?}", r.diagnostics);
+        assert!(
+            r.diagnostics.iter().any(|d| d.rule == "BASIC-01"
+                && d.schema_version == "loj/v1alpha4"
+                && d.code.ends_with("/unprocessable")),
+            "{:?}",
+            r.diagnostics
+        );
+        assert!(
+            r.diagnostics.iter().all(|d| d.rule != "CHG-04"),
+            "{:?}",
+            r.diagnostics
+        );
+    }
 }
 
 #[test]

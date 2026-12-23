@@ -351,11 +351,11 @@ fn optional(repo: &Path, store: &mut Store, file: &str, f: &mut Findings) -> Opt
     };
     match crate::common::parse_yaml_bytes(bytes, crate::common::kind_prefix(&path)) {
         Loaded::Ok(v, _) => Optional::Read(v),
-        Loaded::Invalid(msg) if file.ends_with("/collation.yaml") => {
+        Loaded::Invalid(msg, _) if file.ends_with("/collation.yaml") => {
             f.error(SM, "COLL-01", COLL, msg, file, "");
             Optional::Invalid
         }
-        Loaded::Invalid(msg) | Loaded::Unreadable(msg) => {
+        Loaded::Invalid(msg, _) | Loaded::Unreadable(msg) => {
             unprocessable(file, format!("Cannot read input: {msg}"), f);
             Optional::Unprocessable
         }

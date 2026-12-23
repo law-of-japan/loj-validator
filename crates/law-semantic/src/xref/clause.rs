@@ -44,13 +44,7 @@ pub(super) fn load(manifests: &BTreeMap<String, (String, Value)>, packages: &mut
                 continue;
             };
             let pkg = check_with_budget(&path, &[Check::L1], Version::V1alpha4, &mut budget);
-            let version = match crate::common::load_yaml(&path) {
-                crate::common::Loaded::Ok(m, _) => m["schemaVersion"]
-                    .as_str()
-                    .and_then(Version::parse)
-                    .map(Version::schema_version),
-                _ => None,
-            };
+            let version = crate::common::load_yaml(&path).version("loj/");
             // VAL-04: a package whose version this checker does not process
             // is unprocessable; its own diagnostic gives the reason.
             let unsupported = pkg

@@ -88,11 +88,8 @@ pub(crate) fn unprocessable_combination(
     repo: &Path,
     why: &str,
 ) -> Option<crate::common::Diagnostic> {
-    let doc = match load_yaml(&repo.join(FILE)) {
-        Loaded::Ok(doc, _) => doc,
-        _ => return None,
-    };
-    (version(&doc) == Some(REBUILD_V2)).then(|| {
+    let declared = load_yaml(&repo.join(FILE)).version("loj-rebuild/");
+    (declared == Some(REBUILD_V2)).then(|| {
         crate::common::Diagnostic::error("REBR-01", REBUILD_V2, why)
             .at_pointer(FILE, "/schemaVersion")
     })
@@ -182,14 +179,15 @@ fn load(repo: &Path, f: &mut Findings) -> Option<Value> {
     f.applicable.insert(RB);
     let doc = match load_yaml(&path) {
         Loaded::Ok(v, _) => v,
-        Loaded::Invalid(e) => {
-            f.error(RB, "REBR-01", REBUILD, e, FILE, "");
+        Loaded::Invalid(e, version) => {
+            f.error(RB, "REBR-01", version, e, FILE, "");
             return None;
         }
         Loaded::Unreadable(e) => {
             f.unprocessable(
                 RB,
-                crate::common::Diagnostic::error("REBR-01", REBUILD, e).at_pointer(FILE, ""),
+                // VAL-04: the newest version, as for an unknown one below.
+                crate::common::Diagnostic::error("REBR-01", REBUILD_V2, e).at_pointer(FILE, ""),
             );
             return None;
         }

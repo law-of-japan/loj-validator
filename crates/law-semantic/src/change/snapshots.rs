@@ -50,6 +50,9 @@ pub(crate) struct Snapshot<'b> {
     /// a selected layout list them; an unfiltered snapshot refuses the tree.
     pub links: BTreeMap<String, (String, String)>,
     pub documents: BTreeMap<String, Value>,
+    /// The YAML files that violate CORE-03, with the version read from their
+    /// `schemaVersion` line, if it is a known one of their kind (VAL-04).
+    pub(super) invalid: BTreeMap<String, Option<&'static str>>,
     /// Why the history manifest could not be used (unreadable, an unsupported
     /// `schemaVersion`, an invalid Revision ID), if so. `history` and
     /// `packages` are then empty, while the file lists are complete, which
@@ -95,6 +98,7 @@ pub(super) fn read_snapshot<'b>(
     }
     let mut files = BTreeMap::new();
     let mut documents = BTreeMap::new();
+    let mut invalid = BTreeMap::new();
     let mut pending = vec![dir.clone()];
     while let Some(directory) = pending.pop() {
         if crate::cancellation::checkpoint() {
@@ -121,8 +125,23 @@ pub(super) fn read_snapshot<'b>(
                     continue;
                 }
                 if relative.ends_with(".yaml") {
-                    if let Ok(text) = std::str::from_utf8(&bytes) {
-                        if let Ok(value) = crate::common::yaml::parse(text) {
+                    let kind = crate::common::kind_prefix(&path);
+                    let violation = match crate::common::parse_yaml_bytes(bytes.clone(), kind) {
+                        Loaded::Ok(value, _) => {
+                            documents.insert(relative.clone(), value);
+                            None
+                        }
+                        Loaded::Invalid(_, version) => Some(Some(version)),
+                        Loaded::Unreadable(_) => Some(None),
+                    };
+                    if let Some(version) = violation {
+                        invalid.insert(relative.clone(), version);
+                        // The values are still compared when only the bytes
+                        // violate CORE-03.
+                        if let Some(value) = std::str::from_utf8(&bytes)
+                            .ok()
+                            .and_then(|text| crate::common::yaml::parse(text).ok())
+                        {
                             documents.insert(relative.clone(), value);
                         }
                     }
@@ -157,6 +176,7 @@ pub(super) fn read_snapshot<'b>(
         executable,
         links,
         documents,
+        invalid,
         manifest_error: None,
         v3: std::cell::OnceCell::new(),
         directory: dir,

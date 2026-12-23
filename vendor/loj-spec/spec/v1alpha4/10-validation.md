@@ -28,7 +28,7 @@
 
 - SRC-02（元の入力の保持）は、ファイルを書き出す機能を提供する実装への要件であり、どのレベルの規則でもない。
 - 一つの要件のうち、L1で検査するものと、原典と比べないと判定できず原典照合（L3）で確かめるものの分担は、各要件の本文による（[PARA-02](09-structures.md#para-02-項の見出し)、[PARA-03](09-structures.md#para-03-項の形式の本則)、[LIST-01](09-structures.md#list-01-列記)、[TABLE-01](09-structures.md#table-01-表の構造)、[TABLE-02](09-structures.md#table-02-行のkey)、[TABLE-03](09-structures.md#table-03-セル)、[AMEND-01](09-structures.md#amend-01-改正規定と改正内容)）。
-- L0は、Manifestの構造と意味の制約、ファイルとencodingを検査する。CommonMarkの構文解析は失敗しない（どの文字列も文書として解析できる）ので、L0の規則を置かない。厳密なUTF-8でないバイト（デコードできないバイトの列を含む）は、読めない入力ではなくBASIC-02の違反とする。ただし、バイトの違反のある`law.yaml`の版を、`schemaVersion`の行からVAL-04の読み方で読めないときは処理不能とする（[VAL-04](../common/v1alpha3/03-validation.md#val-04-結果の値)）。CommonMarkの構文と法令の構造の区別はMD-03による。
+- L0は、Manifestの構造と意味の制約、ファイルとencodingを検査する。CommonMarkの構文解析は失敗しない（どの文字列も文書として解析できる）ので、L0の規則を置かない。厳密なUTF-8でないバイト（デコードできないバイトの列を含む）は、読めない入力ではなくBASIC-02の違反とする。ただし、バイトの違反またはYAMLのデータモデルの違反（MAN-01）のある`law.yaml`の版を、`schemaVersion`の行からVAL-04の読み方で読めないときは処理不能とする（[VAL-04](../common/v1alpha3/03-validation.md#val-04-結果の値)）。CommonMarkの構文と法令の構造の区別はMD-03による。
 - L1は、法令の構造の規則、番号、表示、ID、AST、未対応の構造の申告の有無を検査する（上の表。レベルと規則の対応は[VAL-07](../common/v1alpha3/03-validation.md)）。L1の実行時に、入力の読み込みやManifestの検査を共通の処理として行っても、L0全体への適合を保証しない。
 - L2は、本文に付けた参照の印を検査する。印の構文はASTを使わずに、印の位置・参照先・範囲はL1の意味ASTで検査する。L1が合格でないときは、後者を判定不能とし、L2は構文の違反がなければ未完了になる。印がなければ対象なしとする（[REF-07](08-references.md)）。
 - L0・L1の結果は、原典との一致、未申告の意味の欠落、法的な有効性を保証しない。L2の合格が示す範囲は[REF-07](08-references.md#ref-07-l2の判定と結果)による。
