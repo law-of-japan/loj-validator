@@ -412,6 +412,90 @@ fn an_unreadable_manifest_is_undetermined_not_kept() {
     }
 }
 
+/// CHG-04 / VAL-04: a version without its `law.yaml` before and after the
+/// move is unprocessable for one BASIC-01 reason. The packages that
+/// can be read and the files outside the migration are still judged, and a
+/// violation still fails the check.
+#[test]
+fn a_manifest_missing_on_both_sides_is_unprocessable() {
+    let repo = Repo::new("common-014");
+    let without = |missing: &[&str]| {
+        let removed: Vec<_> = missing.iter().map(|p| (*p, None)).collect();
+        repo.commit(C014_BASE, &removed, "metadata")
+    };
+    let moved = |missing: &[&str], extra: Vec<Edit<'static>>| {
+        let mut edits = repo.moved(C014_BASE, extra);
+        edits.retain(|(p, _)| !missing.contains(p));
+        edits
+    };
+    let outcome = |missing: &[&str], extra: Vec<Edit<'static>>| {
+        let r = repo.migrate(&without(missing), &moved(missing, extra));
+        let (reasons, rest): (Vec<_>, Vec<_>) =
+            r.diagnostics.iter().partition(|d| d.rule == "BASIC-01");
+        for path in missing {
+            let of_path = reasons.iter().filter(|d| d.message.contains(path)).count();
+            assert_eq!(of_path, 1, "{path}: {:?}", r.diagnostics);
+        }
+        assert_eq!(reasons.len(), missing.len(), "{:?}", r.diagnostics);
+        assert!(reasons.iter().all(|d| d.is_error()
+            && d.schema_version == "loj/v1alpha4"
+            && d.code == "loj/v1alpha4/unprocessable"));
+        let rest: Vec<_> = rest
+            .iter()
+            .map(|d| {
+                assert!(d.is_error(), "{d:?}");
+                let (_, message) = d.message.split_once(": ").unwrap();
+                (d.rule.clone(), message.to_owned())
+            })
+            .collect();
+        (result(&r), rest)
+    };
+    // Every package, or one next to a package that moves as it should.
+    assert_eq!(
+        outcome(&PACKAGES, vec![]),
+        (ResultValue::Incomplete, vec![])
+    );
+    assert_eq!(
+        outcome(&PACKAGES[..1], vec![]),
+        (ResultValue::Incomplete, vec![])
+    );
+    // The other package is still compared through the mapping table.
+    let title = repo
+        .replaced(C014_BASE, PACKAGES[1], "loj/v1alpha2", "loj/v1alpha4")
+        .replacen("title: ", "title: 新", 1);
+    let (found, rest) = outcome(&PACKAGES[..1], vec![(PACKAGES[1], Some(title))]);
+    assert_eq!(found, ResultValue::Fail);
+    assert_eq!(rest.len(), 1, "{rest:?}");
+    assert_eq!(rest[0].0, "CHG-09");
+    assert!(rest[0]
+        .1
+        .contains("zwgmz1rt after the migration is not the mapped AST"));
+    // A file outside the migration is judged by its path and bytes.
+    let history = repo.show(C014_BASE, "history.yaml") + "# changed\n";
+    let (found, rest) = outcome(&PACKAGES, vec![("history.yaml", Some(history))]);
+    assert_eq!(found, ResultValue::Fail);
+    assert_eq!(rest.len(), 1, "{rest:?}");
+    assert!(rest[0].1.contains("history.yaml"), "{rest:?}");
+    // On one side only it is a package added or removed, as before.
+    for (parent, edits, verb) in [
+        (without(&PACKAGES[..1]), moved(&[], vec![]), "adds"),
+        (
+            C014_BASE.to_owned(),
+            moved(&[], vec![(PACKAGES[0], None)]),
+            "removes",
+        ),
+    ] {
+        let r = repo.migrate(&parent, &edits);
+        assert_eq!(
+            errors(&r),
+            (
+                ResultValue::Fail,
+                vec![format!("migration {verb} version package 98mj5vgx")]
+            )
+        );
+    }
+}
+
 #[test]
 fn the_text_and_the_ast_are_kept() {
     let repo = Repo::new("common-014");

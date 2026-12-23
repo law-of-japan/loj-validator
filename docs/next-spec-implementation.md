@@ -403,7 +403,9 @@ Since loj-spec 50909a6 the following rules are also checked:
   is undetermined.
 - CHG-04: a package whose `schemaVersion` is unknown before or after a change makes
   the change check unprocessable (BASIC-01 of loj/v1alpha4, `/unprocessable`)
-  instead of a CHG-04 note. So does a package without its `law.yaml`.
+  instead of a CHG-04 note. So does a package without its `law.yaml`
+  (in a `migration`, without it on both sides; on one side it is a package added or removed,
+  CHG-09).
 
 Since loj-spec 7d433b9 the following rules are also checked:
 

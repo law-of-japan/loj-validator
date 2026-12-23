@@ -91,7 +91,15 @@ impl Change<'_> {
                 |s: &Snapshot, p: Option<&String>| p.is_some_and(|p| s.files.contains_key(p));
             match (present(before, old), present(after, new)) {
                 (true, true) => {}
-                (false, false) => continue,
+                // VAL-04: without a law.yaml on either side nothing was added
+                // or removed, but neither the versions nor the ASTs can be
+                // compared: unprocessable (CHG-04).
+                (false, false) => {
+                    for snapshot in [before, after] {
+                        let _ = self.unprocessable_package(snapshot, id, f);
+                    }
+                    continue;
+                }
                 (false, true) => {
                     self.error(
                         f,
