@@ -280,11 +280,15 @@ pub(crate) fn check_with_fetch(
                     continue;
                 }
                 let Some(ast) = asts.get(id) else { continue };
+                // HIST-08: the file is the one of the revision's own path. A
+                // missing one is unreadable input when `glyphNotes` names it
+                // (VAL-04); any other `glyphNotes` is not followed.
                 let notes = format!("versions/{id}/glyphs.yaml");
+                let named = r["text"]["glyphNotes"] == notes.as_str();
                 glyphs::check(
                     repo,
                     id,
-                    repo.join(&notes).is_file().then_some(notes.as_str()),
+                    (named || repo.join(&notes).is_file()).then_some(notes.as_str()),
                     ast.as_ref(),
                     &sources,
                     h,

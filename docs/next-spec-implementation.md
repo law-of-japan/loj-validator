@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `172180febdc87b6bfd2c72e9160a0a3f92bf057f`, vendored as
+Target: loj-spec commit `3281c1241b99a779dc70da031b4f695d95fbc0a1`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -276,7 +276,7 @@ or nothing passed.
 |---|---|---|---|
 | loj/v1alpha2 | 232 | 232 | 1 (pkg-026, L2) |
 | loj/v1alpha3 | 284 | 284 | 0 |
-| loj/v1alpha4 | 52 | 52 | 0 |
+| loj/v1alpha4 | 53 | 53 | 0 |
 | common/v1alpha3 | 84 | 84 | 0 |
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
@@ -286,7 +286,7 @@ or nothing passed.
 | loj-collation/v1alpha1 | 22 | 22 | 0 |
 | loj-registry/v1alpha1 | 16 | 16 | 0 |
 | loj-registry/v1alpha2 | 30 | 30 | 0 |
-| loj-registry/v1alpha3 | 9 | 9 | 0 |
+| loj-registry/v1alpha3 | 10 | 10 | 0 |
 | loj-rebuild/v1alpha1 | 7 | 7 | 0 |
 | loj-rebuild/v1alpha2 | 9 | 9 | 0 |
 
@@ -375,7 +375,9 @@ Since loj-spec 50909a6 the following rules are also checked:
   violation of that version as before, and one whose version cannot be read belongs to
   neither, so common/v1alpha3 decides. An unknown version is reported under the newest
   version of its kind (`loj/v1alpha4`, `loj-history/v1alpha2`, `loj-glyphs/v1alpha3`,
-  `loj-registry/v1alpha3`, `loj-rebuild/v1alpha2`).
+  `loj-registry/v1alpha3`, `loj-rebuild/v1alpha2`). So is a missing `glyphs.yaml` that
+  `glyphNotes` names by the revision's own path (GLYPH-01, L3 evidence incomplete),
+  next to the HIST-08 violation of the history manifest.
 - MAN-03 (loj/v1alpha4): a main provision or supplement in the paragraph form split
   over two or more files is MAN-03 instead of PARA-03/HEAD-03; mixing the forms stays
   PARA-03/HEAD-03.
@@ -536,7 +538,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 967 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 969 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are

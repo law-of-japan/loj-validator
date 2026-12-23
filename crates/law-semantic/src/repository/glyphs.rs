@@ -324,6 +324,19 @@ pub(crate) fn check(
 
 /// GLYPH-01: read the notes file `n`. `None` when it cannot be used.
 fn load(repo: &Path, n: &str, f: &mut Findings) -> Option<Value> {
+    // VAL-04: without its bytes the file is unreadable input. The reason has
+    // the newest glyph-notes version, as for an unknown one below, and the
+    // evidence cannot be judged.
+    let unreadable = |f: &mut Findings, e: String| {
+        f.unprocessable(
+            EV,
+            crate::common::Diagnostic::error("GLYPH-01", super::GLYPHS_V3, e).at_pointer(n, ""),
+        );
+    };
+    if let Err(e) = std::fs::metadata(repo.join(n)) {
+        unreadable(f, e.to_string());
+        return None;
+    }
     let Some(path) = crate::common::documents::DocumentPaths::new(&repo.join("history.yaml"))
         .ok()
         .and_then(|mut paths| paths.resolve_yaml(n).ok())
@@ -341,12 +354,7 @@ fn load(repo: &Path, n: &str, f: &mut Findings) -> Option<Value> {
     };
     match load_yaml(&path) {
         Loaded::Unreadable(e) => {
-            // VAL-04: the newest glyph-notes version, as for an unknown one
-            // below. The evidence cannot be judged.
-            f.unprocessable(
-                EV,
-                crate::common::Diagnostic::error("GLYPH-01", super::GLYPHS_V3, e).at_pointer(n, ""),
-            );
+            unreadable(f, e);
             None
         }
         Loaded::Invalid(e, version) => {

@@ -871,6 +871,23 @@
       },
       "expected": "conformance/v1alpha4/expected/pkg-052.json",
       "success": false
+    },
+    {
+      "id": "pkg-053",
+      "title": "空のlaw.yaml",
+      "requirements": [
+        "BASIC-01",
+        "CORE-03",
+        "VAL-04"
+      ],
+      "check": "L0",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-053/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-053.json",
+      "success": false
     }
   ]
 }
