@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "check": "registry",
+      "result": "incomplete"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "REG-01",
+      "schemaVersion": "loj-registry/v1alpha3",
+      "class": "error"
+    },
+    {
+      "rule": "REG-02",
+      "schemaVersion": "loj-registry/v1alpha3",
+      "class": "undetermined"
+    }
+  ]
+}

@@ -2537,3 +2537,172 @@ fn missing_glyph_notes_are_unreadable_input() {
     );
     assert_eq!(reasons(&report), expected);
 }
+
+/// HIST-08: a missing `glyphs.yaml` that `glyphNotes` names is a violation in
+/// loj-history/v1alpha2 only. The text of v1alpha1 does not judge it, so the
+/// structure is neither failed nor passed. L3 (evidence) is incomplete under
+/// both (VAL-04), whether or not the package can be read.
+#[test]
+fn missing_glyph_notes_are_a_history_violation_in_v1alpha2_only() {
+    for (case, version, class, result) in [
+        (
+            "common-086",
+            "loj-history/v1alpha2",
+            Class::Error,
+            ResultValue::Fail,
+        ),
+        (
+            "common-087",
+            "loj-history/v1alpha1",
+            Class::Undetermined,
+            ResultValue::Incomplete,
+        ),
+    ] {
+        let dir = fixture(&format!("conformance/common/v1alpha3/invalid/{case}/repo"));
+        let findings = |rule: &str| -> Vec<_> {
+            let report = repository(&dir);
+            assert_eq!(
+                report.result(Check::EVIDENCE),
+                Some(ResultValue::Incomplete),
+                "{case}"
+            );
+            report
+                .diagnostics
+                .iter()
+                .filter(|d| d.rule == rule)
+                .map(|d| (d.schema_version.clone(), d.class))
+                .collect()
+        };
+        let reason = [("loj-glyphs/v1alpha3".to_owned(), Class::Error)];
+        assert_eq!(findings("HIST-08"), [(version.to_owned(), class)]);
+        assert_eq!(findings("GLYPH-01"), reason);
+        assert_eq!(
+            repository(&dir).result(Check::HISTORY_STRUCTURE),
+            Some(result),
+            "{case}"
+        );
+        // A path that is not the revision's own is a violation in both.
+        let history = std::fs::read_to_string(dir.0.join("history.yaml")).unwrap();
+        dir.write(
+            "history.yaml",
+            history.replace("d5g8j3m6/glyphs.yaml", "d5g8j3m6/notes.yaml"),
+        );
+        assert_eq!(
+            repository(&dir).result(Check::HISTORY_STRUCTURE),
+            Some(ResultValue::Fail),
+            "{case}"
+        );
+        dir.write("history.yaml", history);
+        // Neither an L1-invalid package nor a missing one hides the reason.
+        dir.write("versions/d5g8j3m6/main.md", "# 第一条\n<!-- loj:x -->\n");
+        assert_eq!(findings("GLYPH-01"), reason);
+        std::fs::remove_file(dir.0.join("versions/d5g8j3m6/law.yaml")).unwrap();
+        assert_eq!(findings("GLYPH-01"), reason);
+    }
+}
+
+/// REG-02 (loj-registry/v1alpha3): a `replacedBy` that ends at an ID no
+/// Record has is undetermined while the `id` of some Record file cannot be
+/// read, and a violation otherwise.
+#[test]
+fn replaced_by_is_undetermined_while_a_record_id_cannot_be_read() {
+    let merged = |id: &str, target: Value| {
+        let mut r = record_v3(id);
+        r["status"] = json!("merged");
+        r["replacedBy"] = json!([{"record": target,
+            "evidence":[{"source":"s","locator":"2"}],"verification":{"state":"confirmed"}}]);
+        r
+    };
+    let reg02 = |records: &[(&str, String)]| {
+        let dir = Scratch::new();
+        for (name, text) in records {
+            dir.write(&format!("records/{name}.yaml"), text);
+        }
+        let report = run_with_space(
+            &Input::Registry(dir.0.clone()),
+            &[Check::REGISTRY],
+            Some("loj"),
+        );
+        let classes: Vec<_> = report
+            .diagnostics
+            .iter()
+            .filter(|d| d.rule == "REG-02" && d.message.starts_with("replacedBy"))
+            .map(|d| d.class)
+            .collect();
+        (report.result(Check::REGISTRY).unwrap(), classes)
+    };
+    let a = merged("a7k2m9qd3x", json!({"id": "b7k2m9qd3x"})).to_string();
+    let incomplete = (ResultValue::Incomplete, vec![Class::Undetermined]);
+    let failed = (ResultValue::Fail, vec![Class::Error]);
+    let unknown = "schemaVersion: loj-registry/v9alpha9\n".to_owned();
+    assert_eq!(reg02(&[("a7k2m9qd3x", a.clone())]), failed);
+    // The name of the unread file does not matter.
+    for name in ["b7k2m9qd3x", "z7k2m9qd3x"] {
+        for text in [unknown.clone(), String::new(), "id: [\n".into()] {
+            assert_eq!(
+                reg02(&[("a7k2m9qd3x", a.clone()), (name, text.clone())]),
+                incomplete,
+                "{name} {text:?}"
+            );
+        }
+        // CORE-03 violated, with a version: also a violation of its own.
+        assert_eq!(
+            reg02(&[
+                ("a7k2m9qd3x", a.clone()),
+                (name, "schemaVersion: loj-registry/v1alpha3\nid: [\n".into())
+            ]),
+            (ResultValue::Fail, vec![Class::Undetermined])
+        );
+    }
+    // The `id` of a file that only fails its schema is read.
+    assert_eq!(
+        reg02(&[
+            ("a7k2m9qd3x", a.clone()),
+            (
+                "z7k2m9qd3x",
+                json!({"schemaVersion": "loj-registry/v1alpha3", "id": "z7k2m9qd3x"}).to_string()
+            )
+        ]),
+        failed
+    );
+    // Another registration space points to no Record of this registry.
+    let other = merged("a7k2m9qd3x", json!({"id": "b7k2m9qd3x", "space": "other"}));
+    assert_eq!(
+        reg02(&[
+            ("a7k2m9qd3x", other.to_string()),
+            ("z7k2m9qd3x", unknown.clone())
+        ]),
+        failed
+    );
+    // The end of a chain of merged Records decides.
+    let c = merged("c7k2m9qd3x", json!({"id": "a7k2m9qd3x"})).to_string();
+    assert_eq!(
+        reg02(&[
+            ("a7k2m9qd3x", a.clone()),
+            ("c7k2m9qd3x", c),
+            ("z7k2m9qd3x", unknown.clone())
+        ]),
+        (
+            ResultValue::Incomplete,
+            vec![Class::Undetermined, Class::Undetermined]
+        )
+    );
+    // A Record that was read and leads nowhere is not explained by the file.
+    let mut withdrawn = record_v3("b7k2m9qd3x");
+    withdrawn["status"] = json!("withdrawn");
+    assert_eq!(
+        reg02(&[
+            ("a7k2m9qd3x", a),
+            ("b7k2m9qd3x", withdrawn.to_string()),
+            ("z7k2m9qd3x", unknown.clone())
+        ]),
+        failed
+    );
+    // The published loj-registry/v1alpha2 has no such rule.
+    let mut v2 = merged("a7k2m9qd3x", json!({"id": "b7k2m9qd3x"}));
+    v2["schemaVersion"] = json!("loj-registry/v1alpha2");
+    assert_eq!(
+        reg02(&[("a7k2m9qd3x", v2.to_string()), ("z7k2m9qd3x", unknown)]),
+        failed
+    );
+}

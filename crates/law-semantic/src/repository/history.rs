@@ -282,7 +282,7 @@ pub(crate) fn check(h: &Value, repo: &Path, f: &mut Findings) {
         verified_sources(h, r, &p, f);
     }
     one_revision_per_time(revisions, f);
-    packages(revisions, &by_id, repo, f);
+    packages(revisions, &by_id, &h["schemaVersion"], repo, f);
     termination(h, &relations, revisions, intervals, f);
     // TIME-02..04 on every TimePoint.
     let mut tps = Vec::new();
@@ -704,7 +704,8 @@ fn one_revision_per_time(revisions: &[Value], f: &mut Findings) {
 }
 
 /// HIST-08 / REV-03: packages and version directories correspond one-to-one.
-fn packages(revisions: &[Value], by_id: &ById, repo: &Path, f: &mut Findings) {
+fn packages(revisions: &[Value], by_id: &ById, version: &Value, repo: &Path, f: &mut Findings) {
+    let v2 = version == super::HISTORY_V2;
     let mut expected_dirs = HashSet::new();
     for (i, r) in revisions.iter().enumerate() {
         let Some(id) = r["id"].as_str() else { continue };
@@ -716,6 +717,7 @@ fn packages(revisions: &[Value], by_id: &ById, repo: &Path, f: &mut Findings) {
                 expected_dirs.insert(d.to_string_lossy().replace('\\', "/"));
             }
             package_files(r, id, &package, &p, repo, f);
+            glyph_notes(r, id, &p, repo, v2, f);
         } else if status == "absent" && repo.join("versions").join(id).exists() {
             f.error(
                 HS,
@@ -781,8 +783,18 @@ fn packages(revisions: &[Value], by_id: &ById, repo: &Path, f: &mut Findings) {
     }
 }
 
+/// Whether there is no file at `path`. A failure to look at it is no proof
+/// that it is missing (VAL-04).
+pub(super) fn missing(path: &Path) -> bool {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    match std::fs::metadata(path) {
+        Ok(m) => !m.is_file(),
+        Err(e) => matches!(e.kind(), NotFound | NotADirectory),
+    }
+}
+
 /// REV-03 / HIST-08 for one revision that has text: the package directory is
-/// named by the revision id, and the package and its glyph notes exist.
+/// named by the revision id, and the package exists.
 fn package_files(r: &Value, id: &str, package: &str, p: &str, repo: &Path, f: &mut Findings) {
     if r["text"]["package"]
         .as_str()
@@ -821,15 +833,41 @@ fn package_files(r: &Value, id: &str, package: &str, p: &str, repo: &Path, f: &m
             p,
         );
     }
+}
+
+/// HIST-08: `text.glyphNotes` is the revision's own path, given when the file
+/// exists. A file it names that is missing is a violation in
+/// loj-history/v1alpha2 (`v2`). The text of v1alpha1 does not say whether it
+/// is one, so there it is undetermined: neither failed nor passed.
+fn glyph_notes(r: &Value, id: &str, p: &str, repo: &Path, v2: bool, f: &mut Findings) {
     let default_notes = format!("versions/{id}/glyphs.yaml");
+    let missing = missing(&repo.join(&default_notes));
+    let pointer = format!("{p}/glyphNotes");
     match r["text"]["glyphNotes"].as_str() {
-        Some(n) if n != default_notes || !repo.join(&default_notes).is_file() => f.error(
+        Some(n) if n != default_notes => f.error(
+            HS,
+            "HIST-08",
+            HISTORY,
+            format!("glyphNotes {n} is not the revision's own {default_notes}"),
+            FILE,
+            &pointer,
+        ),
+        Some(n) if missing && v2 => f.error(
             HS,
             "HIST-08",
             HISTORY,
             format!("glyphNotes {n} does not exist"),
             FILE,
-            &format!("{p}/glyphNotes"),
+            &pointer,
+        ),
+        Some(n) if missing => f.note(
+            HS,
+            crate::common::Class::Undetermined,
+            "HIST-08",
+            HISTORY,
+            format!("glyphNotes {n} does not exist, which loj-history/v1alpha1 does not judge"),
+            FILE,
+            &pointer,
         ),
         None if repo.join(&default_notes).is_file() => f.error(
             HS,
@@ -1101,7 +1139,7 @@ mod tests {
         std::fs::write(root.join("versions"), "not a directory").unwrap();
         let mut f = Findings::default();
         f.applicable.insert(HS);
-        packages(&[], &ById::new(), &root, &mut f);
+        packages(&[], &ById::new(), &Value::Null, &root, &mut f);
         std::fs::remove_dir_all(root).unwrap();
         assert_eq!(f.result(HS), crate::common::ResultValue::Incomplete);
         assert!(f

@@ -146,6 +146,8 @@
 - `glyphCheck: verified`の意味は、字体注記の要件（loj-glyphs）による。
 - 字体注記の検査（loj-glyphs。L3（根拠））にかけるファイルは、`complete`・`partial`のRevisionごとに、`versions/<自身のrevision_id>/glyphs.yaml`とする。`glyphNotes`の値では決めない。
   - 自身のパスに`glyphs.yaml`があるRevisionは、`glyphNotes`を持たなければならない（MUST）。値は、表のとおり自身のパスとする。
+  - 逆に、`glyphNotes`が自身のパスを指すのに、そのパスに`glyphs.yaml`がないことは、本要件の違反である。版パッケージがない場合と同じく、履歴マニフェストと実際のファイルが食い違っているためである。L3（根拠）では、この違反とは別に、字体注記を読めない入力として処理不能とし、理由をGLYPH-01の診断で示す（[VAL-04](../../common/v1alpha3/03-validation.md#val-04-結果の値)）。
+  - `glyphs.yaml`があるが内容を読めない場合（IOの失敗、知らないschemaVersion等）は、本要件の違反とせず、L3（根拠）で扱う。本要件は、ファイルがあることだけを確かめる。
   - `glyphNotes`が自身のパスでない場合は、本要件の違反とし、指す先のファイルを、このRevisionの字体注記として読まない。誤った指定を優先しないためである（[FIXREF-03](../../common/v1alpha3/08-references.md)の`path`と同じ考え方）。
   - `absent`のRevisionのディレクトリ（持たないとした`versions/<revision_id>/`）に`glyphs.yaml`があっても、字体注記の検査にかけない。ディレクトリがあることを、本要件の違反として報告する。
   - `complete`・`partial`のRevisionのどれにも当たらない`glyphs.yaml`は、字体注記の検査にかけない。
