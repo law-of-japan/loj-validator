@@ -305,6 +305,39 @@
           ]
         }
       ]
+    },
+    {
+      "id": "reg-010",
+      "title": "版の違うRecordのファイルが混ざり、records/にRecordのファイルでないファイルがある",
+      "requirements": [
+        "CORE-05",
+        "VAL-04"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha3/invalid/reg-010/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha3/expected/reg-010.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha3/invalid/reg-010/registry",
+          "from": "conformance/loj-registry/v1alpha3/valid/reg-001/registry",
+          "edits": [
+            {
+              "file": "records/19660625-act-86.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha3\n",
+              "new": "schemaVersion: loj-registry/v1alpha2\n"
+            },
+            {
+              "file": "records/notes.txt",
+              "content": "作業メモ\n"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

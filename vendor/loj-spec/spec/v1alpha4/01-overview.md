@@ -15,7 +15,7 @@
 ## BASIC-02 入力のバイト
 
 - すべての入力（`law.yaml`とMarkdown）のバイトは、[CORE-03](../common/v1alpha3/01-overview.md)の規則（BOMのない厳密なUTF-8、NULを含まないこと、単独のCRを使わないこと）による。その違反は、`law.yaml`の違反も含めて、本要件の違反として報告する。ただし、バイトの違反のある`law.yaml`の版を`schemaVersion`の行から読めないときは、処理不能とし、本要件の違反として報告しない（[VAL-04](../common/v1alpha3/03-validation.md#val-04-結果の値)）。
-- 空のファイルを使ってはならない（MUST NOT）。最終行の改行を推奨する（SHOULD）。
+- 空のファイルを使ってはならない（MUST NOT）。最終行の改行を推奨する（SHOULD）。空の`law.yaml`には`schemaVersion`の行がなく、版を読めないので、処理不能とし、本要件の違反として報告しない（[VAL-04](../common/v1alpha3/03-validation.md#val-04-結果の値)）。
 - 本文の文字は、コードポイント列のまま保持する。Unicode正規化、旧字体の変換、空白の除去を施さないことを含め、文字の保持は[CHAR-01〜05](../common/v1alpha3/02-characters.md)による。
 - 意味ASTと診断の位置は、元のファイルのUTF-8のバイト数で数える（[SRC-01](06-semantic-model.md#src-01-ソースの位置)）。元の入力の保持は、ファイルを損失なく書き出す機能を提供する実装への要件である（[SRC-02](06-semantic-model.md#src-02-元の入力の保持)）。
 - L0・L1の規則は、正規化されていない文字列、旧字体、CJK互換漢字、異体字セレクタの存在そのものを違反としてはならない（MUST NOT）。CJK互換漢字と異体字セレクタ付きの字に字体注記を求める規則は、字体注記の要件（L3根拠）に属する。

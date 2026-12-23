@@ -20,7 +20,7 @@ pub mod yaml;
 pub use report::{Check, Class, Diagnostic, Report, ResultValue};
 
 /// loj-spec commit of the vendored next specification.
-pub const SPEC_COMMIT: &str = "172180febdc87b6bfd2c72e9160a0a3f92bf057f";
+pub const SPEC_COMMIT: &str = "3281c1241b99a779dc70da031b4f695d95fbc0a1";
 /// Rule namespace of the common requirements.
 pub const COMMON: &str = "common/v1alpha1";
 /// Per-file read limit; larger inputs are reported as incomplete.

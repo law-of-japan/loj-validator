@@ -1,0 +1,15 @@
+{
+  "results": [
+    {
+      "check": "registry",
+      "result": "incomplete"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "CORE-05",
+      "schemaVersion": "common/v1alpha3",
+      "class": "error"
+    }
+  ]
+}
