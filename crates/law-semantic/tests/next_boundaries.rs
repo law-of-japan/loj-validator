@@ -2489,3 +2489,51 @@ fn a_record_of_an_earlier_combination_does_not_stop_the_others() {
         .iter()
         .all(|d| *d == ("CORE-05", "common/v1alpha1", Class::Undetermined)));
 }
+
+/// VAL-04 (common/v1alpha3): a glyph-notes file that `glyphNotes` names and
+/// that does not exist is unreadable input. The reason is GLYPH-01 of the
+/// newest version, and L3 (evidence) is incomplete, never passed or failed.
+#[test]
+fn missing_glyph_notes_are_unreadable_input() {
+    let dir = fixture("conformance/loj-history/v1alpha1/valid/hist-001/repo");
+    let missing = "versions/98mj5vgx/glyphs.yaml";
+    std::fs::remove_file(dir.0.join(missing)).unwrap();
+    let reasons = |report: &law_semantic::common::Report| -> Vec<_> {
+        report
+            .diagnostics
+            .iter()
+            .filter(|d| d.rule.starts_with("GLYPH-"))
+            .map(|d| {
+                (
+                    d.rule.clone(),
+                    d.schema_version.clone(),
+                    d.class,
+                    d.location.as_ref().unwrap()["file"].clone(),
+                )
+            })
+            .collect()
+    };
+    let expected = [(
+        "GLYPH-01".to_owned(),
+        "loj-glyphs/v1alpha3".to_owned(),
+        Class::Error,
+        json!(missing),
+    )];
+    let report = repository(&dir);
+    assert_eq!(
+        report.result(Check::EVIDENCE),
+        Some(ResultValue::Incomplete)
+    );
+    assert_eq!(reasons(&report), expected);
+
+    // Without the notes, a glyph that needs one cannot be called unnoted.
+    let main = dir.0.join("versions/98mj5vgx/main.md");
+    let text = std::fs::read_to_string(&main).unwrap();
+    std::fs::write(&main, text.replacen("自由", "\u{fa19}由", 1)).unwrap();
+    let report = repository(&dir);
+    assert_eq!(
+        report.result(Check::EVIDENCE),
+        Some(ResultValue::Incomplete)
+    );
+    assert_eq!(reasons(&report), expected);
+}
