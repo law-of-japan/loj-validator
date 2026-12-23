@@ -764,6 +764,79 @@ fn format_on_an_unchecked_package_is_undetermined_not_failed() {
     assert_eq!(f.items.len(), 1);
 }
 
+/// CHG-04 / VAL-04: a version without its `law.yaml` is unprocessable for a
+/// BASIC-01 reason, not undetermined. A side that cannot build an AST is
+/// still reported, and still fails a format commit without a review record.
+#[test]
+fn a_missing_manifest_is_unprocessable_when_its_ast_is_compared() {
+    let manifest = "versions/b7k2m9qd/law.yaml";
+    let state = |ast: Ast, present: bool| {
+        let mut s = with_packages(Snapshot::default());
+        if present {
+            s.files.insert(manifest.into(), [9; 32]);
+        } else {
+            s.documents.remove(manifest);
+        }
+        s.asts.insert("b7k2m9qd".into(), ast);
+        s
+    };
+    let missing = || {
+        state(
+            Ast::Undetermined("the package check did not complete".into()),
+            false,
+        )
+    };
+    let built = state(Ast::Built(json!({})), true);
+    let invalid = state(
+        Ast::Unbuildable("the package does not pass L1".into()),
+        true,
+    );
+    for common in [COMMON, "common/v1alpha3"] {
+        let change = |kind| Change {
+            initial: false,
+            commit: "c",
+            at: "c",
+            kind,
+            declared: &[],
+            reviewed: false,
+            common,
+        };
+        for (kind, before, after, others) in [
+            ("format", &built, &missing(), vec![]),
+            ("metadata", &missing(), &built, vec![]),
+            ("metadata", &missing(), &missing(), vec![]),
+            (
+                "metadata",
+                &invalid,
+                &missing(),
+                vec![("CHG-04", Class::Undetermined)],
+            ),
+            (
+                "format",
+                &invalid,
+                &missing(),
+                vec![("CHG-04", Class::Error), ("CHG-04", Class::Undetermined)],
+            ),
+        ] {
+            let mut f = Findings::default();
+            change(kind).kept_asts(before, after, &mut f);
+            let (reasons, rest): (Vec<_>, Vec<_>) =
+                f.items.iter().partition(|(_, d)| d.rule == "BASIC-01");
+            assert_eq!(reasons.len(), 1, "{:?}", f.items);
+            assert_eq!(reasons[0].1.schema_version, "loj/v1alpha4");
+            assert_eq!(reasons[0].1.class, Class::Error);
+            assert!(!Findings::violation(&reasons[0].1));
+            assert!(reasons[0].1.message.contains("does not exist"));
+            let rest: Vec<_> = rest
+                .iter()
+                .map(|(_, d)| (d.rule.as_str(), d.class))
+                .collect();
+            assert_eq!(rest, others, "{kind}");
+            assert!(f.incomplete.contains(&CH));
+        }
+    }
+}
+
 /// CHG-02 (combination 13): where a glyph note should be after a text change.
 #[test]
 fn glyph_notes_move_with_the_text_around_the_change() {

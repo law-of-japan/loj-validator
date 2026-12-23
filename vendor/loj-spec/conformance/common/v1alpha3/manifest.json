@@ -1677,6 +1677,58 @@
       },
       "expected": "conformance/common/v1alpha3/expected/common-084.json",
       "success": false
+    },
+    {
+      "id": "common-085",
+      "title": "glyphNotesの指すglyphs.yamlがない（履歴構造）",
+      "requirements": [
+        "HIST-08"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-085/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-085.json",
+      "success": false
+    },
+    {
+      "id": "common-086",
+      "title": "glyphNotesの指すglyphs.yamlがない（根拠）",
+      "requirements": [
+        "VAL-04",
+        "GLYPH-01",
+        "HIST-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-086/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-086.json",
+      "success": false
+    },
+    {
+      "id": "common-087",
+      "title": "組11の法令リポジトリで、glyphNotesの指すglyphs.yamlがない（根拠）",
+      "requirements": [
+        "VAL-04",
+        "GLYPH-01",
+        "HIST-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-087/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-087.json",
+      "success": false
     }
   ]
 }

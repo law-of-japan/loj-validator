@@ -338,6 +338,116 @@
           ]
         }
       ]
+    },
+    {
+      "id": "reg-011",
+      "title": "統合先のRecordのファイルが知らないschemaVersionを持つ",
+      "requirements": [
+        "REG-02",
+        "REG-01",
+        "VAL-04"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha3/invalid/reg-011/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha3/expected/reg-011.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha3/invalid/reg-011/registry",
+          "from": "conformance/loj-registry/v1alpha3/valid/reg-001/registry",
+          "edits": [
+            {
+              "file": "records/19660625-act-86.yaml",
+              "old": "status: active\n",
+              "new": "status: merged\nreplacedBy:\n  - record: {id: tfy1ccapzk}\n    evidence: [{source: src-legacy-19480720-law-178, locator: 統合の記録（架空）}]\n    verification: {state: confirmed}\n"
+            },
+            {
+              "file": "records/tfy1ccapzk.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha3\n",
+              "new": "schemaVersion: loj-registry/v9alpha9\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-012",
+      "title": "統合先と違う名前の、知らないschemaVersionのRecordのファイルがある",
+      "requirements": [
+        "REG-02",
+        "REG-01",
+        "VAL-03",
+        "VAL-04"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha3/invalid/reg-012/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha3/expected/reg-012.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha3/invalid/reg-012/registry",
+          "from": "conformance/loj-registry/v1alpha3/valid/reg-001/registry",
+          "edits": [
+            {
+              "file": "records/19660625-act-86.yaml",
+              "old": "status: active\n",
+              "new": "status: merged\nreplacedBy:\n  - record: {id: k7m2p9qd3x}\n    evidence: [{source: src-legacy-19480720-law-178, locator: 統合の記録（架空）}]\n    verification: {state: confirmed}\n"
+            },
+            {
+              "file": "records/tfy1ccapzk.yaml",
+              "old": "schemaVersion: loj-registry/v1alpha3\n",
+              "new": "schemaVersion: loj-registry/v9alpha9\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reg-013",
+      "title": "統合先のRecordのファイルにYAMLの構文エラーがある",
+      "requirements": [
+        "REG-02",
+        "REG-01",
+        "CORE-03",
+        "VAL-04"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha3/invalid/reg-013/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha3/expected/reg-013.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha3/invalid/reg-013/registry",
+          "from": "conformance/loj-registry/v1alpha3/valid/reg-001/registry",
+          "edits": [
+            {
+              "file": "records/19660625-act-86.yaml",
+              "old": "status: active\n",
+              "new": "status: merged\nreplacedBy:\n  - record: {id: tfy1ccapzk}\n    evidence: [{source: src-legacy-19480720-law-178, locator: 統合の記録（架空）}]\n    verification: {state: confirmed}\n"
+            },
+            {
+              "file": "records/tfy1ccapzk.yaml",
+              "old": "status: active\n",
+              "new": "status: [active\n"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

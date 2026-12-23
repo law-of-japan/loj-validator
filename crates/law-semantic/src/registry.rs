@@ -263,6 +263,27 @@ impl Registry {
         }
         Resolution::NotFetched("merge chain too long".into())
     }
+    /// Whether `r`, followed through merged Records, ends at an `id` that no
+    /// Record read has (REG-02 of loj-registry/v1alpha3): a Record file whose
+    /// `id` cannot be read may be the one it points to. Every other failure to
+    /// resolve is decided by the Records that were read.
+    fn ends_at_unread_id(&self, r: &Value) -> bool {
+        let mut r = r;
+        for _ in 0..16 {
+            if r["space"].as_str().is_some_and(|s| s != self.space) {
+                return false;
+            }
+            let Some(id) = r["id"].as_str() else {
+                return false;
+            };
+            match self.records.get(id) {
+                None => return true,
+                Some(rec) if rec["status"] == "merged" => r = &rec["replacedBy"][0]["record"],
+                Some(_) => return false,
+            }
+        }
+        false
+    }
     pub fn target(&self, r: &Value) -> Option<String> {
         let space = r["space"].as_str().unwrap_or(&self.space);
         let id = r["id"].as_str()?;
@@ -372,6 +393,9 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
     // Violations found while reading. They are not reported when the registry
     // is of mixed versions (VAL-04).
     let mut violations = Findings::default();
+    // REG-02 (v1alpha3): whether the `id` of some Record file cannot be read,
+    // as the file is unprocessable or violates CORE-03.
+    let mut unread_id = false;
     for path in files {
         if crate::cancellation::checkpoint() {
             // A partial set of versions cannot be judged (CORE-05).
@@ -398,11 +422,13 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
         let rec = match load_yaml(&path) {
             Loaded::Ok(v, _) => v,
             Loaded::Invalid(e, sv) => {
+                unread_id = true;
                 reg.versions.insert(sv);
                 violations.error(R, "REG-01", sv, e, &rel, "");
                 continue;
             }
             Loaded::Unreadable(e) => {
+                unread_id = true;
                 f.unprocessable(
                     R,
                     // VAL-04: the newest registry version, as below.
@@ -413,6 +439,7 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
             }
         };
         let Some(sv) = version(&rec) else {
+            unread_id = true;
             f.push(
                 R,
                 // VAL-04: the version of the file cannot be read, so the
@@ -521,6 +548,18 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
                     Resolution::Resolved(_)
                 )
             {
+                if sv == REGISTRY_V3 && unread_id && reg.ends_at_unread_id(target) {
+                    f.note(
+                        R,
+                        crate::common::Class::Undetermined,
+                        "REG-02",
+                        sv,
+                        format!("replacedBy {target} may be a Record whose id cannot be read"),
+                        &format!("records/{id}.yaml"),
+                        &format!("/replacedBy/{i}"),
+                    );
+                    continue;
+                }
                 f.error(
                     R,
                     "REG-02",

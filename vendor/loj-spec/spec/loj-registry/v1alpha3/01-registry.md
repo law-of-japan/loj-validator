@@ -46,6 +46,11 @@
 - `merged`・`split`でないRecordは、`replacedBy`を持ってはならない（MUST NOT）。
 - 分割先が確定していない候補は、`verification.state: unverified`で残す。
 - `replacedBy`の各項目の`record`は、同じ登録台帳のRecordに解決できなければならない（MUST）。`space`が登録空間の入力と異なる`record`は、他の登録空間のRecordを指すので、この要求に反する。統合・分割の先は、同じ登録空間のRecordである。
+- 登録台帳に`id`を読めないRecordのファイルがあり、`id`を読めたRecordのどれにも前項の`record`を解決できないときは、前項の違反とせず、判定不能（`undetermined`）として本要件の規則で報告しなければならない（MUST）。
+  - `id`を読めないRecordのファイルとは、処理不能のファイル（読めないファイル、知らないschemaVersionのファイル等。[VAL-04](../../common/v1alpha3/03-validation.md#val-04-結果の値)）と、[CORE-03](../../common/v1alpha3/01-overview.md#core-03-ファイルのバイトとyamlのデータモデル)の違反のあるファイル（`schemaVersion`の行から版を読めたものを含む）をいう。schemaに合わないだけのファイルは、これに当たらない。
+  - そのファイルの名前が`record`の`id`と一致するかは問わない。解決はファイル名と比べず（[VAL-03](../../common/v1alpha3/03-validation.md#val-03-判定の入力と対象の記録版)）、ファイル名と`id`が違うファイルもありうるので、読めない`id`が`record`の指すものでないとは言えないためである。
+  - `space`が登録空間の入力と異なる`record`は、登録台帳のどのRecordも指さないので、`id`を読めないファイルがあっても前項の違反である。
+  - `id`を読めないファイルそのものの違反と処理不能の理由は、本項とは別に、[REG-01](#reg-01-置き場所と形式)の診断で示す。
 - 効力の終了（廃止・失効）は、`status`で表さない（[HIST-12](../../loj-history/v1alpha1/01-history.md)）。
 - `withdrawn`は、登録した対象が法令として存在しないこと（誤登録等）を確認して、登録を撤回したことを表す。L4では、不存在確認済みのRecordとする（[XREF-01](../../common/v1alpha3/10-cross-record.md)）。本文の不存在（`collection.state: nonexistentConfirmed`）とは別である。
 

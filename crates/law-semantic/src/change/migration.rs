@@ -91,7 +91,15 @@ impl Change<'_> {
                 |s: &Snapshot, p: Option<&String>| p.is_some_and(|p| s.files.contains_key(p));
             match (present(before, old), present(after, new)) {
                 (true, true) => {}
-                (false, false) => continue,
+                // VAL-04: without a law.yaml on either side nothing was added
+                // or removed, but neither the versions nor the ASTs can be
+                // compared: unprocessable (CHG-04).
+                (false, false) => {
+                    for snapshot in [before, after] {
+                        let _ = self.unprocessable_package(snapshot, id, f);
+                    }
+                    continue;
+                }
                 (false, true) => {
                     self.error(
                         f,
@@ -118,23 +126,10 @@ impl Change<'_> {
             // version of the other side is still judged. Each side is
             // reported on its own.
             let (from, to) = (known_version(before, old), known_version(after, new));
-            let mut unreadable = false;
             for (side, snapshot) in [(from, before), (to, after)] {
-                unreadable |= side.is_none() && !self.unprocessable_package(snapshot, id, f);
-            }
-            if unreadable {
-                // A manifest that could not be read at all: the package
-                // cannot be compared (CHG-04).
-                f.incomplete.insert(CH);
-                f.note(
-                    CH,
-                    Class::Undetermined,
-                    "CHG-04",
-                    self.common(),
-                    format!("{commit}: revision {id} not compared: no readable schemaVersion"),
-                    self.at,
-                    "",
-                );
+                if side.is_none() {
+                    let _ = self.unprocessable_package(snapshot, id, f);
+                }
             }
             sources.extend(from);
             targets.extend(to);

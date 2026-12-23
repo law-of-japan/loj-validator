@@ -279,16 +279,21 @@ pub(crate) fn check_with_fetch(
                 if !matches!(r["text"]["status"].as_str(), Some("complete" | "partial")) {
                     continue;
                 }
-                let Some(ast) = asts.get(id) else { continue };
                 // HIST-08: the file is the one of the revision's own path. A
                 // missing one is unreadable input when `glyphNotes` names it
-                // (VAL-04); any other `glyphNotes` is not followed.
+                // (VAL-04), whatever the package is; any other `glyphNotes`
+                // is not followed.
                 let notes = format!("versions/{id}/glyphs.yaml");
-                let named = r["text"]["glyphNotes"] == notes.as_str();
+                let missing = history::missing(&repo.join(&notes));
+                if missing && r["text"]["glyphNotes"] == notes.as_str() {
+                    glyphs::unreadable(&notes, format!("{notes} does not exist"), &mut f);
+                    continue;
+                }
+                let Some(ast) = asts.get(id) else { continue };
                 glyphs::check(
                     repo,
                     id,
-                    (named || repo.join(&notes).is_file()).then_some(notes.as_str()),
+                    (!missing).then_some(notes.as_str()),
                     ast.as_ref(),
                     &sources,
                     h,
