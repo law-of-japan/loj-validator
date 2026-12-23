@@ -2706,3 +2706,41 @@ fn replaced_by_is_undetermined_while_a_record_id_cannot_be_read() {
         failed
     );
 }
+
+/// VAL-04: a missing `law.yaml` is unreadable input for a BASIC-01 reason of
+/// the newest version. A missing document is still MAN-02.
+#[test]
+fn a_missing_manifest_is_unprocessable_under_basic_01() {
+    let dir = fixture("conformance/v1alpha4/valid/pkg-001");
+    let check = || {
+        let report = law_semantic::v1alpha2::check(&dir.0, &[Check::L0, Check::L1]).report;
+        let found: Vec<_> = report
+            .diagnostics
+            .iter()
+            .map(|d| (d.rule.clone(), d.code.clone(), d.schema_version.clone()))
+            .collect();
+        (
+            report.result(Check::L0).unwrap(),
+            report.result(Check::L1).unwrap(),
+            found,
+        )
+    };
+    std::fs::remove_file(dir.0.join("main.md")).unwrap();
+    let (l0, _, found) = check();
+    assert_eq!(l0, ResultValue::Fail);
+    assert!(found.iter().all(|(rule, ..)| rule == "MAN-02"), "{found:?}");
+    let reason = (
+        ResultValue::Incomplete,
+        ResultValue::Incomplete,
+        vec![(
+            "BASIC-01".to_owned(),
+            "loj/v1alpha4/unprocessable".to_owned(),
+            "loj/v1alpha4".to_owned(),
+        )],
+    );
+    std::fs::remove_file(dir.0.join("law.yaml")).unwrap();
+    assert_eq!(check(), reason);
+    // A directory of that name is no manifest that can be read either.
+    std::fs::create_dir(dir.0.join("law.yaml")).unwrap();
+    assert_eq!(check(), reason);
+}

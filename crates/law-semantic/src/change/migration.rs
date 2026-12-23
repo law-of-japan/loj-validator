@@ -118,23 +118,10 @@ impl Change<'_> {
             // version of the other side is still judged. Each side is
             // reported on its own.
             let (from, to) = (known_version(before, old), known_version(after, new));
-            let mut unreadable = false;
             for (side, snapshot) in [(from, before), (to, after)] {
-                unreadable |= side.is_none() && !self.unprocessable_package(snapshot, id, f);
-            }
-            if unreadable {
-                // A manifest that could not be read at all: the package
-                // cannot be compared (CHG-04).
-                f.incomplete.insert(CH);
-                f.note(
-                    CH,
-                    Class::Undetermined,
-                    "CHG-04",
-                    self.common(),
-                    format!("{commit}: revision {id} not compared: no readable schemaVersion"),
-                    self.at,
-                    "",
-                );
+                if side.is_none() {
+                    let _ = self.unprocessable_package(snapshot, id, f);
+                }
             }
             sources.extend(from);
             targets.extend(to);

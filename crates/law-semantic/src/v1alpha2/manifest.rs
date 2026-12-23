@@ -43,10 +43,15 @@ fn read(path: &Path, name: &str, ctx: &mut Context, budget: &mut ReadBudget) -> 
         }
         Err(e) => {
             if name == "law.yaml" {
+                // VAL-04: a manifest that is missing or cannot be read is
+                // unprocessable, for a reason under BASIC-01. MAN-02 is
+                // about the documents the manifest lists.
                 ctx.incomplete = true;
-            } else {
-                ctx.missing = true;
+                let code = format!("{}/unprocessable", ctx.version.schema_version());
+                ctx.diag_with_code("BASIC-01", &code, &e.to_string(), name, 0..0);
+                return None;
             }
+            ctx.missing = true;
             ctx.diag("MAN-02", &e.to_string(), name, 0, 0);
             return None;
         }

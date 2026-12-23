@@ -142,6 +142,14 @@ fn sources(value: &Value, out: &mut BTreeSet<String>) {
     }
 }
 
+/// VAL-04: whether the package of revision `id` has no `law.yaml` that could
+/// be read (none at its path, or no regular file).
+fn manifest_missing(snapshot: &Snapshot, id: &str) -> bool {
+    snapshot.packages.get(id).is_some_and(|path| {
+        !snapshot.documents.contains_key(path) && !snapshot.invalid.contains_key(path)
+    })
+}
+
 /// Ambiguous IDs cannot be projected into maps for a change comparison. This
 /// is a missing comparison prerequisite, not a duplicate L3 conformance check.
 pub(super) fn processable(change: &Change<'_>, snapshot: &Snapshot, f: &mut Findings) -> bool {
@@ -1090,8 +1098,8 @@ impl Change<'_> {
         self.compare(before, after, f);
     }
 
-    /// CHG-04 / VAL-04: the package of revision `id` in `snapshot` has a
-    /// `law.yaml` of a version this checker does not process, so the
+    /// CHG-04 / VAL-04: the package of revision `id` in `snapshot` has no
+    /// `law.yaml`, or one of a version this checker does not process, so the
     /// judgments that compare its AST are unprocessable. The reason is
     /// reported once per commit and file under BASIC-01, with the newest
     /// version-package version of the combinations of common/v1alpha3, as
@@ -1104,7 +1112,9 @@ impl Change<'_> {
         id: &str,
         f: &mut Findings,
     ) -> bool {
-        if !matches!(snapshot.asts.get(id), Some(Ast::Unprocessable(_)))
+        let missing = manifest_missing(snapshot, id);
+        if !missing
+            && !matches!(snapshot.asts.get(id), Some(Ast::Unprocessable(_)))
             && !snapshot.packages.get(id).is_some_and(|path| {
                 if let Some(version) = snapshot.invalid.get(path) {
                     return version.is_none();
@@ -1122,10 +1132,15 @@ impl Change<'_> {
         let Some(path) = snapshot.packages.get(id) else {
             return false;
         };
-        let message = format!(
-            "{}: {path} has a schemaVersion this checker does not process",
-            self.commit
-        );
+        let (why, pointer) = if missing {
+            ("does not exist or cannot be read", "")
+        } else {
+            (
+                "has a schemaVersion this checker does not process",
+                "/schemaVersion",
+            )
+        };
+        let message = format!("{}: {path} {why}", self.commit);
         if f.items.iter().any(|(_, d)| d.message == message) {
             return true;
         }
@@ -1136,7 +1151,7 @@ impl Change<'_> {
                 crate::v1alpha2::SCHEMA_VERSION_V4,
                 message,
             )
-            .at_pointer(path, "/schemaVersion"),
+            .at_pointer(path, pointer),
         );
         true
     }
@@ -1249,6 +1264,12 @@ impl Change<'_> {
                     if kind == "format" && changed && !self.reviewed {
                         self.error(f, "CHG-04", format!("{commit}: format changes uncomparable revision {id} without a review record"));
                     }
+                    // The other side may have no law.yaml, for a reason of its own.
+                    for snapshot in [before, after] {
+                        if manifest_missing(snapshot, id) {
+                            let _ = self.unprocessable_package(snapshot, id, f);
+                        }
+                    }
                     f.incomplete.insert(CH);
                     f.note(
                         CH,
@@ -1262,8 +1283,17 @@ impl Change<'_> {
                 }
                 // The package check did not complete: whether the revision can
                 // build an AST is unknown, so a format commit is not judged by
-                // CHG-04, and the comparison of CHG-02 is undetermined.
+                // CHG-04. Without its law.yaml the comparison is unprocessable
+                // (VAL-04); otherwise that of CHG-02 is undetermined.
                 (Ast::Undetermined(e), _) | (_, Some(Ast::Undetermined(e))) => {
+                    let mut unprocessable = false;
+                    for snapshot in [before, after] {
+                        unprocessable |= manifest_missing(snapshot, id)
+                            && self.unprocessable_package(snapshot, id, f);
+                    }
+                    if unprocessable {
+                        continue;
+                    }
                     f.incomplete.insert(CH);
                     f.note(
                         CH,

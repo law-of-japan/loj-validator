@@ -261,7 +261,14 @@ impl Snapshot<'_> {
                     crate::v1alpha2::check(&self.directory.join(path), &[Check::L0, Check::L1]);
                 match pkg.ast {
                     Some(ast) => Ast::Built(ast),
-                    None if pkg.report.diagnostics.iter().any(|d| d.rule == "BASIC-01") => {
+                    // A law.yaml that is missing or cannot be read has another
+                    // BASIC-01 reason; it leaves the AST undetermined.
+                    None if pkg
+                        .report
+                        .diagnostics
+                        .iter()
+                        .any(|d| d.code.ends_with("/unsupported-version")) =>
+                    {
                         Ast::Unprocessable(format!(
                             "{path} has a schemaVersion this checker does not process"
                         ))
