@@ -17,7 +17,7 @@ v1alpha1: loj-validator check DIR|law.yaml --profile v1alpha1 [--level L0|L1]
 Legacy default profile may also be selected with --profile legacy.
 Without --profile, --structure-schema or a .md input, check uses the next
 specification (loj/v1alpha2, loj/v1alpha3).
-Select --level L2 to check references within one loj/v1alpha3 or loj/v1alpha4 package.
+Select --level L2 to check references within one loj/v1alpha3 or loj/v1alpha4 package, or in every package of a common/v1alpha3 law repository.
 Registry inputs accept --registration-space SPACE.
 Bundle change checks accept --repository-kind law|registry (default law).
 Select --check L3/sourceMatch for sourceMatch counts and differences (offline unless --artifact-base HTTPS_URL).

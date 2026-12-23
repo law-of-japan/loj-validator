@@ -2744,3 +2744,173 @@ fn a_missing_manifest_is_unprocessable_under_basic_01() {
     std::fs::create_dir(dir.0.join("law.yaml")).unwrap();
     assert_eq!(check(), reason);
 }
+
+const PACKAGE_LEVELS: [Check; 3] = [Check::L0, Check::L1, Check::L2];
+
+/// L0..L2 of a law repository, each selected on its own, and its BASIC-01
+/// reasons as (code, version, path). Every selection gives the same reasons.
+fn package_levels(dir: &Scratch) -> ([ResultValue; 3], Vec<(String, String, String)>) {
+    let runs = PACKAGE_LEVELS.map(|c| {
+        let r = run_with_space(&Input::Repository(dir.0.clone()), &[c], Some("loj"));
+        assert!(r.result(Check::HISTORY_STRUCTURE).is_none());
+        assert!(r.diagnostics.iter().all(|d| !d.rule.starts_with("HIST-")));
+        let reasons: Vec<_> = r
+            .diagnostics
+            .iter()
+            .filter(|d| d.rule == "BASIC-01")
+            .map(|d| {
+                assert_eq!(d.class, Class::Error);
+                (
+                    d.code.clone(),
+                    d.schema_version.clone(),
+                    d.location.as_ref().unwrap()["path"]
+                        .as_str()
+                        .unwrap()
+                        .to_owned(),
+                )
+            })
+            .collect();
+        (r.result(c).unwrap(), reasons)
+    });
+    assert!(runs.iter().all(|(_, reasons)| *reasons == runs[0].1));
+    (runs.clone().map(|(r, _)| r), runs[0].1.clone())
+}
+
+fn package_reason(id: &str) -> (String, String, String) {
+    (
+        "loj/v1alpha4/unprocessable".into(),
+        "loj/v1alpha4".into(),
+        format!("versions/{id}/law.yaml"),
+    )
+}
+
+fn edit(path: &std::path::Path, from: &str, to: &str) {
+    let text = std::fs::read_to_string(path).unwrap();
+    assert!(text.contains(from), "{from}");
+    std::fs::write(path, text.replacen(from, to, 1)).unwrap();
+}
+
+/// VAL-04 (common/v1alpha3): L0..L2 of a law repository cover every revision
+/// with text. One without its `law.yaml` is unprocessable, whatever the
+/// version of the history manifest, and the other packages are still judged.
+#[test]
+fn a_revision_without_its_manifest_is_unprocessable_at_every_package_level() {
+    use ResultValue::{Fail, Incomplete, NotApplicable, Pass};
+    const READ: &str = "d5g8j3m6";
+    const GONE: &str = "zwgmz1rt";
+    for history in ["v1alpha2", "v1alpha1"] {
+        let dir = fixture("conformance/common/v1alpha3/invalid/common-091/repo");
+        let manifest = dir.0.join("history.yaml");
+        edit(
+            &manifest,
+            "loj-history/v1alpha2",
+            &format!("loj-history/{history}"),
+        );
+        let main = dir.0.join(format!("versions/{READ}/main.md"));
+        // The package that is read has no mark: its L2 does not apply, but
+        // that of the missing one is not known.
+        let gone = vec![package_reason(GONE)];
+        assert_eq!(package_levels(&dir), ([Incomplete; 3], gone.clone()));
+
+        // A resolved mark does not pass the other version either.
+        edit(&main, "架空の雲", "[第一条](lojref:main/article/1)の雲");
+        assert_eq!(package_levels(&dir), ([Incomplete; 3], gone.clone()));
+        let l2 = run_with_space(&Input::Repository(dir.0.clone()), &[Check::L2], Some("loj"));
+        assert_eq!(l2.node_references.len(), 1);
+        assert_eq!(l2.node_references[0]["result"], "resolved");
+
+        // A violation of another version fails the level it belongs to.
+        edit(&main, "main/article/1", "main/article/9");
+        assert_eq!(
+            package_levels(&dir),
+            ([Incomplete, Incomplete, Fail], gone.clone())
+        );
+        edit(&main, "number=1", "number=2");
+        assert_eq!(package_levels(&dir).0, [Incomplete, Fail, Incomplete]);
+        std::fs::remove_file(&main).unwrap();
+        assert_eq!(package_levels(&dir).0[0], Fail);
+
+        // `partial` has a package too, and a directory is no manifest.
+        edit(&manifest, "status: complete", "status: partial");
+        std::fs::remove_file(dir.0.join(format!("versions/{READ}/law.yaml"))).unwrap();
+        std::fs::create_dir(dir.0.join(format!("versions/{GONE}/law.yaml"))).unwrap();
+        assert_eq!(
+            package_levels(&dir),
+            (
+                [Incomplete; 3],
+                vec![package_reason(READ), package_reason(GONE)]
+            )
+        );
+
+        // `absent` has none: nothing is left to examine.
+        let text = std::fs::read_to_string(&manifest).unwrap();
+        let text = text
+            .replace("status: partial", "status: absent")
+            .replace("status: complete", "status: absent");
+        std::fs::write(&manifest, text).unwrap();
+        assert_eq!(package_levels(&dir), ([NotApplicable; 3], vec![]));
+    }
+
+    // With every package there, L2 applies to the marks alone.
+    let dir = fixture("conformance/common/v1alpha3/invalid/common-091/repo");
+    std::fs::copy(
+        dir.0.join(format!("versions/{READ}/law.yaml")),
+        dir.0.join(format!("versions/{GONE}/law.yaml")),
+    )
+    .unwrap();
+    assert_eq!(package_levels(&dir), ([Pass, Pass, NotApplicable], vec![]));
+    edit(
+        &dir.0.join(format!("versions/{GONE}/main.md")),
+        "架空の雲",
+        "[第一条](lojref:main/article/1)の雲",
+    );
+    assert_eq!(package_levels(&dir), ([Pass; 3], vec![]));
+}
+
+/// The history structure keeps its own violation (HIST-08) and gives no
+/// BASIC-01 reason when no package level is selected.
+#[test]
+fn a_missing_manifest_stays_a_history_violation() {
+    let dir = fixture("conformance/common/v1alpha3/invalid/common-091/repo");
+    let check = |checks: &[Check]| {
+        let r = run_with_space(&Input::Repository(dir.0.clone()), checks, Some("loj"));
+        assert_eq!(r.result(Check::HISTORY_STRUCTURE), Some(ResultValue::Fail));
+        let mut rules: Vec<_> = r
+            .diagnostics
+            .iter()
+            .filter(|d| d.class == Class::Error)
+            .map(|d| d.rule.clone())
+            .collect();
+        rules.sort();
+        rules
+    };
+    assert_eq!(check(&[Check::HISTORY_STRUCTURE]), ["HIST-08"]);
+    assert_eq!(
+        check(&[Check::L0, Check::HISTORY_STRUCTURE]),
+        ["BASIC-01", "HIST-08"]
+    );
+}
+
+/// The published common versions do not say what L0..L2 of such a revision
+/// are, so the results of the combinations with them are as before.
+#[test]
+fn a_missing_manifest_changes_no_package_level_of_the_published_combinations() {
+    use ResultValue::{NotApplicable, Pass};
+    for version in ["loj/v1alpha2", "loj/v1alpha3"] {
+        let dir = fixture("conformance/loj-history/v1alpha1/valid/hist-001/repo");
+        std::fs::remove_file(dir.0.join("rebuild.yaml")).unwrap();
+        let mut manifests: Vec<_> = std::fs::read_dir(dir.0.join("versions"))
+            .unwrap()
+            .map(|e| e.unwrap().path().join("law.yaml"))
+            .collect();
+        manifests.sort();
+        assert!(manifests.len() > 1);
+        for m in &manifests {
+            edit(m, "loj/v1alpha2", version);
+        }
+        let before = package_levels(&dir);
+        assert_eq!(before, ([Pass, Pass, NotApplicable], vec![]));
+        std::fs::remove_file(&manifests[0]).unwrap();
+        assert_eq!(package_levels(&dir), before, "{version}");
+    }
+}

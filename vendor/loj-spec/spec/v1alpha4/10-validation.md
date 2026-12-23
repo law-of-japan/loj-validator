@@ -32,7 +32,7 @@
 - L1は、法令の構造の規則、番号、表示、ID、AST、未対応の構造の申告の有無を検査する（上の表。レベルと規則の対応は[VAL-07](../common/v1alpha3/03-validation.md)）。L1の実行時に、入力の読み込みやManifestの検査を共通の処理として行っても、L0全体への適合を保証しない。
 - L2は、本文に付けた参照の印を検査する。印の構文はASTを使わずに、印の位置・参照先・範囲はL1の意味ASTで検査する。L1が合格でないときは、後者を判定不能とし、L2は構文の違反がなければ未完了になる。印がなければ対象なしとする（[REF-07](08-references.md)）。
 - L0・L1の結果は、原典との一致、未申告の意味の欠落、法的な有効性を保証しない。L2の合格が示す範囲は[REF-07](08-references.md#ref-07-l2の判定と結果)による。
-- IOの失敗、未対応のschemaVersionは処理不能とし、L0を未完了とする（[VAL-04](../common/v1alpha3/03-validation.md)）。理由はBASIC-01の診断で示す。ファイルから版を決められないときの診断の`schemaVersion`は`loj/v1alpha4`とする（[VAL-04](../common/v1alpha3/03-validation.md#val-04-結果の値)）。
+- `law.yaml`のIOの失敗（ファイルがない場合を含む）、未対応のschemaVersionは処理不能とし、L0〜L2を未完了とする（[VAL-04](../common/v1alpha3/03-validation.md)）。理由はBASIC-01の診断で示す。ファイルから版を決められないときの診断の`schemaVersion`は`loj/v1alpha4`とする（[VAL-04](../common/v1alpha3/03-validation.md#val-04-結果の値)）。
 - 失敗のケースの診断の扱いは、[CONF-03](../common/v1alpha3/04-conformance.md#conf-03-期待結果の形)・[CONF-04](../common/v1alpha3/04-conformance.md#conf-04-期待結果と報告の比べ方)による（期待結果に挙げたすべての規則の診断を含める）。
 
 ## 文字の検査

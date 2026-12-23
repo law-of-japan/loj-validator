@@ -31,7 +31,7 @@ pub const USAGE: &str =
   --registration-space SPACE supplies the registry space ([a-z][a-z0-9-]*);
   no default is inferred from space.yaml. --record ID selects a repository/records report.
   --ast is package-only; --registration-space requires a registry input.
-  Checks: L0, L1, L2 (loj/v1alpha3 or loj/v1alpha4 package), L3[/category], L4[/category], registry, rebuild, change, reference.
+  Checks: L0, L1, L2 (loj/v1alpha3 or loj/v1alpha4 package, or law repository of common/v1alpha3), L3[/category], L4[/category], registry, rebuild, change, reference.
   rebuild reads loj-rebuild/v1alpha1 and loj-rebuild/v1alpha2. A migration commit is
   checked by common/v1alpha3 (loj/v1alpha2 or loj/v1alpha3 packages to loj/v1alpha4).
   Select --check L4/clauseReference explicitly for loj/v1alpha4 (clauseReferences).

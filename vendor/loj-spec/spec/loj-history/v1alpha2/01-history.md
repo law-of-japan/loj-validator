@@ -140,7 +140,7 @@
 | `correctionsSurveyed` | 任意 | 官報正誤を確かめたか。`state`（`surveyed`／`unsurveyed`）と、`surveyed`では`evidence`（確かめた資料）、`unsurveyed`では`reason`。`surveyed`は`reason`を、`unsurveyed`は`evidence`を持たない |
 
 - 版パッケージのディレクトリ`versions/<revision_id>/`は、履歴マニフェストの`complete`・`partial`のRevisionと一対一に対応しなければならない（MUST）。`absent`のRevisionは、ディレクトリを持たない。次は、どれも本要件の違反である。
-  - `complete`・`partial`のRevisionの版パッケージがない。版パッケージが存在するが読めない場合は、L3では判定せず、版パッケージのL0で扱う。
+  - `complete`・`partial`のRevisionの版パッケージがない。版パッケージが存在するが読めない場合は、L3では判定せず、版パッケージのL0で扱う。版パッケージの`law.yaml`がないとき、L0〜L2は、この違反とは別に処理不能となる（[VAL-04](../../common/v1alpha3/03-validation.md#val-04-結果の値)）。
   - `absent`のRevisionに、版パッケージのディレクトリがある。
   - 履歴マニフェストのどのRevisionのrevision_idでもない名前のディレクトリが、`versions/`の下にある。
 - `glyphCheck: verified`の意味は、字体注記の要件（loj-glyphs）による。
