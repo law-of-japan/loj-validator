@@ -2914,3 +2914,107 @@ fn a_missing_manifest_changes_no_package_level_of_the_published_combinations() {
         assert_eq!(package_levels(&dir), before, "{version}");
     }
 }
+
+/// VAL-04 (common/v1alpha3): a revision whose ID is malformed or missing is
+/// not left out of L0..L2 either. Its package is never opened, so an ID that
+/// leads out of the repository reads nothing there.
+#[test]
+fn a_revision_with_a_malformed_id_is_unprocessable_at_every_package_level() {
+    use ResultValue::{Fail, Incomplete, NotApplicable, Pass};
+    const GOOD: &str = "d5g8j3m6";
+    const BAD: &str = "zwgmz1rt";
+    // The repository is below the scratch directory, with a package beside it
+    // that fails L0 when it is read.
+    let set_up = || {
+        let dir = fixture("conformance/common/v1alpha3/invalid/common-091");
+        let repo = Scratch(dir.0.join("repo"));
+        std::fs::create_dir(dir.0.join("outside")).unwrap();
+        std::fs::write(
+            dir.0.join("outside/law.yaml"),
+            "schemaVersion: loj/v1alpha4\n",
+        )
+        .unwrap();
+        (dir, repo)
+    };
+    let absolute = |dir: &Scratch| dir.0.join("outside").to_string_lossy().replace('\\', "/");
+    let levels = |repo: &Scratch, revision: usize| {
+        PACKAGE_LEVELS.map(|c| {
+            let r = run_with_space(&Input::Repository(repo.0.clone()), &[c], Some("loj"));
+            let result = r.result(c).unwrap();
+            let basic: Vec<_> = r
+                .diagnostics
+                .iter()
+                .filter(|d| d.rule == "BASIC-01")
+                .collect();
+            assert_eq!(basic.len(), 1, "{:?}", r.diagnostics);
+            assert_eq!(basic[0].code, "loj/v1alpha4/unprocessable");
+            assert_eq!(
+                basic[0].location,
+                Some(json!({"file": "history.yaml", "pointer": format!("/revisions/{revision}")}))
+            );
+            // Nothing of the package outside is reported.
+            assert!(r.diagnostics.iter().all(|d| d.rule != "MAN-01"));
+            result
+        })
+    };
+    let (probe, _repo) = set_up();
+    let mut ids = vec![
+        "id: ZWGMZ1RT".into(),
+        "id: short".into(),
+        "id: ../../outside".into(),
+        "id: '..\\..\\outside'".into(),
+        "id: ..".into(),
+        "id: ''".into(),
+        "id: 12345678".into(),
+        "id: null".into(),
+        "note: no id".into(),
+    ];
+    ids.push(format!("id: '{}'", absolute(&probe)));
+    // The packages outside are there to be found by a check that follows IDs.
+    assert!(probe
+        .0
+        .join("repo/versions/../../outside/law.yaml")
+        .is_file());
+    for id in &ids {
+        let (_dir, repo) = set_up();
+        let manifest = repo.0.join("history.yaml");
+        edit(&manifest, &format!("id: {BAD}"), id);
+        let main = repo.0.join(format!("versions/{GOOD}/main.md"));
+        // With a package that passes, then with one that fails L1.
+        assert_eq!(levels(&repo, 1), [Incomplete; 3], "{id}");
+        edit(&main, "number=1", "number=2");
+        assert_eq!(levels(&repo, 1), [Incomplete, Fail, Incomplete], "{id}");
+        // On its own.
+        edit(&manifest, "status: complete", "status: absent");
+        assert_eq!(levels(&repo, 1), [Incomplete; 3], "{id}");
+        // Without text it has no package.
+        edit(&manifest, "status: complete", "status: absent");
+        assert_eq!(package_levels(&repo), ([NotApplicable; 3], vec![]), "{id}");
+    }
+
+    // A malformed ID whose directory exists is not opened either, and the ID
+    // itself stays a violation of the history structure.
+    let (_dir, repo) = set_up();
+    let manifest = repo.0.join("history.yaml");
+    edit(&manifest, &format!("id: {BAD}"), "id: short");
+    copy_tree(
+        &repo.0.join(format!("versions/{GOOD}")),
+        &repo.0.join("versions/short"),
+    );
+    assert_eq!(levels(&repo, 1), [Incomplete; 3]);
+    let l3 = run_with_space(
+        &Input::Repository(repo.0.clone()),
+        &[Check::HISTORY_STRUCTURE],
+        Some("loj"),
+    );
+    assert_eq!(l3.result(Check::HISTORY_STRUCTURE), Some(Fail));
+    assert!(l3.diagnostics.iter().all(|d| d.rule != "BASIC-01"));
+
+    // The combinations with a published common version are as before.
+    let dir = fixture("conformance/loj-history/v1alpha1/valid/hist-001/repo");
+    let manifest = dir.0.join("history.yaml");
+    let before = package_levels(&dir);
+    assert_eq!(before, ([Pass, Pass, NotApplicable], vec![]));
+    edit(&manifest, "id: 98mj5vgx", "id: short");
+    assert_eq!(package_levels(&dir), before);
+}

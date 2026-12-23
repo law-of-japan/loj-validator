@@ -201,13 +201,32 @@ pub(crate) fn check_with_fetch(
         if crate::cancellation::checkpoint() {
             break;
         }
-        let Some(id) = r["id"].as_str() else { continue };
         if !matches!(r["text"]["status"].as_str(), Some("complete" | "partial")) {
             continue;
         }
-        if !history::valid_revision_id(id) {
+        // VAL-04: L0..L2 of a revision with text read its package. One without
+        // a `law.yaml` that can be read is unprocessable, not left out.
+        let unread = |why: String| {
+            crate::common::Diagnostic::error(
+                "BASIC-01",
+                crate::v1alpha2::SCHEMA_VERSION_V4,
+                format!("the package of a revision cannot be read: {why}"),
+            )
+        };
+        // An ID that is missing or malformed names no path that may be opened:
+        // it could lead out of the repository. The history structure reports
+        // the ID itself.
+        let Some(id) = r["id"].as_str().filter(|id| history::valid_revision_id(id)) else {
+            if by_revision {
+                package_results.extend(selected.iter().map(|c| (*c, ResultValue::Incomplete)));
+                f.unprocessable(
+                    level,
+                    unread("it has no well-formed revision ID".into())
+                        .at_pointer("history.yaml", &format!("/revisions/{i}")),
+                );
+            }
             continue;
-        }
+        };
         let path = history::package_path(r);
         let first = seen.insert(id.to_owned());
         let resolved = match paths.as_mut() {
@@ -219,20 +238,10 @@ pub(crate) fn check_with_fetch(
             Err(why) => {
                 f.incomplete.insert(HS);
                 f.incomplete.insert(EVIDENCE);
-                // VAL-04: L0..L2 of a revision with text read its package. One
-                // without a `law.yaml` that can be read is unprocessable, not
-                // left out. (A repeated revision ID names the same package.)
+                // A repeated revision ID names the same package.
                 if by_revision && first {
                     package_results.extend(selected.iter().map(|c| (*c, ResultValue::Incomplete)));
-                    f.unprocessable(
-                        level,
-                        crate::common::Diagnostic::error(
-                            "BASIC-01",
-                            crate::v1alpha2::SCHEMA_VERSION_V4,
-                            format!("the package of revision {id} cannot be read: {why}"),
-                        )
-                        .at(&path, Some((0, 0))),
-                    );
+                    f.unprocessable(level, unread(why).at(&path, Some((0, 0))));
                 }
                 continue;
             }

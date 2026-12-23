@@ -382,10 +382,13 @@ Since loj-spec 50909a6 the following rules are also checked:
   `partial` revision. One whose `law.yaml` is missing, or is a path the checker does
   not read (a link, a directory), is unprocessable at each of these levels for a
   BASIC-01 reason of loj/v1alpha4, whatever the history version (rows 11 and 13), so
-  the level is `fail` if another package fails it and `incomplete` otherwise. HIST-08
+  the level is `fail` if another package fails it and `incomplete` otherwise. So is one
+  whose `id` is missing, not a string or not a well-formed revision ID: no path is made
+  from it, even if such a directory exists, and the reason points at the revision in
+  `history.yaml`. HIST-08
   stays a violation of the history structure. A Record that fits no row is treated the
   same way. The published common versions (rows 1, 3, 4 and 5) do not decide this
-  (DDR-016): there such a revision is still left out of L0/L1, and L2 of a repository
+  (DDR-016): there such a revision, or one with a malformed ID, is still left out of L0/L1, and L2 of a repository
   is still `notApplicable`. A Record whose only packages are missing has no `loj`
   version; it fits row 11 or 13 by its history manifest and is judged by them (CORE-05).
 - HIST-08: that missing `glyphs.yaml` is also a violation of the history manifest in
