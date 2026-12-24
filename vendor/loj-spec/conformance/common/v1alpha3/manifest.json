@@ -1729,6 +1729,108 @@
       },
       "expected": "conformance/common/v1alpha3/expected/common-087.json",
       "success": false
+    },
+    {
+      "id": "common-088",
+      "title": "completeのRevisionの版パッケージがない（L0）",
+      "requirements": [
+        "VAL-04",
+        "BASIC-01",
+        "HIST-08"
+      ],
+      "check": "L0",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-088/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-088.json",
+      "success": false
+    },
+    {
+      "id": "common-089",
+      "title": "completeのRevisionの版パッケージがない（L1）",
+      "requirements": [
+        "VAL-04",
+        "BASIC-01",
+        "HIST-08"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-089/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-089.json",
+      "success": false
+    },
+    {
+      "id": "common-090",
+      "title": "completeのRevisionの版パッケージがない（L2）",
+      "requirements": [
+        "VAL-04",
+        "BASIC-01",
+        "HIST-08"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-090/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-090.json",
+      "success": false
+    },
+    {
+      "id": "common-091",
+      "title": "二つの版の一方だけlaw.yamlがない（L0）",
+      "requirements": [
+        "VAL-04",
+        "BASIC-01",
+        "HIST-08"
+      ],
+      "check": "L0",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-091/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-091.json",
+      "success": false
+    },
+    {
+      "id": "common-092",
+      "title": "二つの版の一方だけlaw.yamlがない（L1）",
+      "requirements": [
+        "VAL-04",
+        "BASIC-01",
+        "HIST-08"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-092/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-092.json",
+      "success": false
+    },
+    {
+      "id": "common-093",
+      "title": "組11の法令リポジトリで、completeのRevisionの版パッケージがない（L0）",
+      "requirements": [
+        "VAL-04",
+        "BASIC-01",
+        "HIST-08"
+      ],
+      "check": "L0",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-093/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-093.json",
+      "success": false
     }
   ]
 }

@@ -1,4 +1,4 @@
-//! One law repository: L0/L1 of every version package, L3 historyStructure
+//! One law repository: L0..L2 of every version package, L3 historyStructure
 //! and evidence (VAL-05). Each result is judged independently (VAL-02).
 mod collation;
 pub(crate) mod glyphs;
@@ -104,6 +104,15 @@ fn unprocessable_combination(repo: &Path, h: &Value, checks: &[Check], f: &mut F
     true
 }
 
+/// Whether the Record's combination has a published common version
+/// (common/v1alpha1 or v1alpha2). Those say nothing of L0..L2 of a law
+/// repository beyond its packages one by one, so there a revision without a
+/// readable `law.yaml` stays out of the results, and L2 does not apply. A
+/// Record that fits no row is not one of theirs.
+fn published_common(repo: &Path, h: &Value) -> bool {
+    versions(repo, h).is_ok_and(|v| v.record_common().is_some_and(|c| c != collation::COMMON))
+}
+
 /// Read `history.yaml`. `None` with an incomplete/fail finding on error.
 pub(crate) fn load_history(repo: &Path, f: &mut Findings) -> Option<Value> {
     match load_yaml(&repo.join("history.yaml")) {
@@ -164,7 +173,7 @@ pub(crate) fn check_with_fetch(
     let wants = |c: Check| checks.contains(&c);
     let l3 = wants(HS) || wants(EVIDENCE);
     let h = load_history(repo, &mut f);
-    // L0/L1 of each version package with text, and the ASTs for evidence.
+    // L0..L2 of each version package with text, and the ASTs for evidence.
     let mut budget = crate::common::budget::ReadBudget::new(
         crate::v1alpha2::MAX_TOTAL_BYTES,
         crate::common::MAX_FILE_BYTES,
@@ -179,32 +188,64 @@ pub(crate) fn check_with_fetch(
         .clone();
     let mut paths = crate::common::documents::DocumentPaths::new(&repo.join("history.yaml")).ok();
     let record = h.as_ref().map(|h| h["record"]["id"].clone());
+    let selected: Vec<Check> = [Check::L0, Check::L1, Check::L2]
+        .into_iter()
+        .filter(|c| wants(*c))
+        .collect();
+    let by_revision =
+        !selected.is_empty() && h.as_ref().is_some_and(|h| !published_common(repo, h));
+    // The findings of a package belong to a level that is selected, if any.
+    let level = selected.first().copied().unwrap_or(Check::L1);
+    let mut seen = HashSet::new();
     for (i, r) in revisions.iter().enumerate() {
         if crate::cancellation::checkpoint() {
             break;
         }
-        let Some(id) = r["id"].as_str() else { continue };
         if !matches!(r["text"]["status"].as_str(), Some("complete" | "partial")) {
             continue;
         }
-        if !history::valid_revision_id(id) {
+        // VAL-04: L0..L2 of a revision with text read its package. One without
+        // a `law.yaml` that can be read is unprocessable, not left out.
+        let unread = |why: String| {
+            crate::common::Diagnostic::error(
+                "BASIC-01",
+                crate::v1alpha2::SCHEMA_VERSION_V4,
+                format!("the package of a revision cannot be read: {why}"),
+            )
+        };
+        // An ID that is missing or malformed names no path that may be opened:
+        // it could lead out of the repository. The history structure reports
+        // the ID itself.
+        let Some(id) = r["id"].as_str().filter(|id| history::valid_revision_id(id)) else {
+            if by_revision {
+                package_results.extend(selected.iter().map(|c| (*c, ResultValue::Incomplete)));
+                f.unprocessable(
+                    level,
+                    unread("it has no well-formed revision ID".into())
+                        .at_pointer("history.yaml", &format!("/revisions/{i}")),
+                );
+            }
             continue;
-        }
+        };
         let path = history::package_path(r);
-        let full = match paths
-            .as_mut()
-            .and_then(|paths| paths.resolve_yaml(&path).ok())
-        {
-            Some(full) => full,
-            None => {
+        let first = seen.insert(id.to_owned());
+        let resolved = match paths.as_mut() {
+            Some(paths) => paths.resolve_yaml(&path).map_err(|e| e.message),
+            None => Err("repository paths cannot be resolved".into()),
+        };
+        let full = match resolved {
+            Ok(full) => full,
+            Err(why) => {
                 f.incomplete.insert(HS);
                 f.incomplete.insert(EVIDENCE);
+                // A repeated revision ID names the same package.
+                if by_revision && first {
+                    package_results.extend(selected.iter().map(|c| (*c, ResultValue::Incomplete)));
+                    f.unprocessable(level, unread(why).at(&path, Some((0, 0))));
+                }
                 continue;
             }
         };
-        if !full.is_file() {
-            continue; // HIST-08
-        }
         // HIST-02: law.id is the Record ID (read without requiring L1).
         if let (Loaded::Ok(m, _), Some(rid)) = (load_yaml(&full), &record) {
             if m["law"]["id"].is_string() && m["law"]["id"] != *rid {
@@ -221,7 +262,11 @@ pub(crate) fn check_with_fetch(
                 );
             }
         }
-        let levels = [Check::L0, Check::L1];
+        // L0 and L1 are always run: L3 reads the ASTs.
+        let mut levels = vec![Check::L0, Check::L1];
+        if wants(Check::L2) && by_revision {
+            levels.push(Check::L2);
+        }
         let pkg = if wants(SM) {
             crate::v1alpha2::check_with_budget(
                 &full,
@@ -249,11 +294,13 @@ pub(crate) fn check_with_fetch(
                     }
                 }
             }
-            f.push(Check::L1, d);
+            f.push(level, d);
         }
+        // REF-07: every mark is reported.
+        report.node_references.extend(pkg.report.node_references);
         asts.insert(id.to_owned(), pkg.ast);
     }
-    for c in [Check::L0, Check::L1] {
+    for c in [Check::L0, Check::L1, Check::L2] {
         let r = package_results
             .iter()
             .filter(|(k, _)| *k == c)
