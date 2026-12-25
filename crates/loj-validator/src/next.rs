@@ -371,8 +371,11 @@ pub fn execute(args: &Args) -> (String, i32) {
                     f["node"], f["offset"], f["length"]
                 )
             });
+            let revision = entry["revision"]
+                .as_str()
+                .map_or(String::new(), |id| format!(" in revision {id}"));
             s.push_str(&format!(
-                "{} lojref:{}{from}\n",
+                "{} lojref:{}{from}{revision}\n",
                 entry["result"].as_str().unwrap_or_default(),
                 entry["target"].as_str().unwrap_or_default()
             ));

@@ -113,6 +113,59 @@ fn published_common(repo: &Path, h: &Value) -> bool {
     versions(repo, h).is_ok_and(|v| v.record_common().is_some_and(|c| c != collation::COMMON))
 }
 
+/// VAL-04: whether L0..L2 are unprocessable because `history.yaml` gives no
+/// list of revisions: it cannot be read, its version is unknown, it violates
+/// CORE-03, or `revisions` is missing or no array. The reason is HIST-01, no
+/// violation; the packages under `versions/` say nothing of what is missing.
+/// Call it right after [`load_history`], whose finding tells the version. The
+/// published combinations do not decide this and are left as they are.
+fn unlisted_revisions(
+    repo: &Path,
+    h: Option<&Value>,
+    checks: &[Check],
+    level: Check,
+    f: &mut Findings,
+) -> bool {
+    if h.is_some_and(|h| h["revisions"].is_array()) {
+        return false;
+    }
+    // The violation of CORE-03, if that is why there is no document.
+    let violation = match h {
+        None => f.items.iter().find(|(_, d)| Findings::violation(d)),
+        Some(_) => None,
+    }
+    .map(|(_, d)| (d.schema_version.clone(), d.message.clone()));
+    let version = match (h, &violation) {
+        (Some(h), _) => h["schemaVersion"].as_str().map(str::to_owned),
+        (None, v) => v.as_ref().map(|(version, _)| version.clone()),
+    };
+    if published_common(repo, &json!({ "schemaVersion": version })) {
+        return false;
+    }
+    // Otherwise the version is unknown and `load_history` gave the reason.
+    if let Some(version) = version {
+        // The history structure reports the violation; the package levels on
+        // their own give the reason alone.
+        if !checks
+            .iter()
+            .any(|c| !matches!(*c, Check::L0 | Check::L1 | Check::L2))
+        {
+            f.items.clear();
+        }
+        let why = violation.map_or("revisions is missing or not an array".into(), |(_, m)| m);
+        f.unprocessable(
+            level,
+            crate::common::Diagnostic::error(
+                "HIST-01",
+                &version,
+                format!("history.yaml gives no list of revisions: {why}"),
+            )
+            .at_pointer("history.yaml", ""),
+        );
+    }
+    true
+}
+
 /// Read `history.yaml`. `None` with an incomplete/fail finding on error.
 pub(crate) fn load_history(repo: &Path, f: &mut Findings) -> Option<Value> {
     match load_yaml(&repo.join("history.yaml")) {
@@ -196,6 +249,9 @@ pub(crate) fn check_with_fetch(
         !selected.is_empty() && h.as_ref().is_some_and(|h| !published_common(repo, h));
     // The findings of a package belong to a level that is selected, if any.
     let level = selected.first().copied().unwrap_or(Check::L1);
+    if !selected.is_empty() && unlisted_revisions(repo, h.as_ref(), checks, level, &mut f) {
+        package_results.extend(selected.iter().map(|c| (*c, ResultValue::Incomplete)));
+    }
     let mut seen = HashSet::new();
     for (i, r) in revisions.iter().enumerate() {
         if crate::cancellation::checkpoint() {
@@ -296,8 +352,11 @@ pub(crate) fn check_with_fetch(
             }
             f.push(level, d);
         }
-        // REF-07: every mark is reported.
-        report.node_references.extend(pkg.report.node_references);
+        // REF-07: every mark is reported, with its revision (VAL-04).
+        for mut entry in pkg.report.node_references {
+            entry["revision"] = json!(id);
+            report.node_references.push(entry);
+        }
         asts.insert(id.to_owned(), pkg.ast);
     }
     for c in [Check::L0, Check::L1, Check::L2] {
@@ -329,11 +388,18 @@ pub(crate) fn check_with_fetch(
                 // HIST-08: the file is the one of the revision's own path. A
                 // missing one is unreadable input when `glyphNotes` names it
                 // (VAL-04), whatever the package is; any other `glyphNotes`
-                // is not followed.
+                // is not followed. No path is made from a malformed ID: it
+                // could lead out of the repository.
                 let notes = format!("versions/{id}/glyphs.yaml");
-                let missing = history::missing(&repo.join(&notes));
+                let well_formed = history::valid_revision_id(id);
+                let missing = !well_formed || history::missing(&repo.join(&notes));
                 if missing && r["text"]["glyphNotes"] == notes.as_str() {
-                    glyphs::unreadable(&notes, format!("{notes} does not exist"), &mut f);
+                    let why = if well_formed {
+                        format!("{notes} does not exist")
+                    } else {
+                        format!("{notes} is not read: the revision ID is malformed")
+                    };
+                    glyphs::unreadable(&notes, why, &mut f);
                     continue;
                 }
                 let Some(ast) = asts.get(id) else { continue };

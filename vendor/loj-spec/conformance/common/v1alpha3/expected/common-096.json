@@ -1,0 +1,15 @@
+{
+  "results": [
+    {
+      "check": "L2",
+      "result": "incomplete"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "HIST-01",
+      "schemaVersion": "loj-history/v1alpha2",
+      "class": "error"
+    }
+  ]
+}

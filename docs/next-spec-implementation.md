@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `4e04f9897f741464baac5b4fcc627b63d918b80e`, vendored as
+Target: loj-spec commit `8e6b3d5617f31cd01e4cf8405be40582c9db7406`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -269,7 +269,7 @@ or nothing passed.
 - Negative cases require all listed diagnostics; expected result values govern aggregation.
 - `references` (CONF-04): every expected entry is reported with the same `target` and
   `result`, comparing split Record candidates as a set; extra references are allowed.
-- `nodeReferences`: match each listed target and result, and from when specified.
+- `nodeReferences`: match each listed target and result, and from and revision when specified.
 - `resolution`: exact.
 
 | Suite | Normative | Passed | Informative (not counted) |
@@ -277,7 +277,7 @@ or nothing passed.
 | loj/v1alpha2 | 232 | 232 | 1 (pkg-026, L2) |
 | loj/v1alpha3 | 284 | 284 | 0 |
 | loj/v1alpha4 | 53 | 53 | 0 |
-| common/v1alpha3 | 93 | 93 | 0 |
+| common/v1alpha3 | 102 | 102 | 0 |
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
 | loj-glyphs/v1alpha1 | 34 | 34 | 0 |
@@ -391,6 +391,18 @@ Since loj-spec 50909a6 the following rules are also checked:
   (DDR-016): there such a revision, or one with a malformed ID, is still left out of L0/L1, and L2 of a repository
   is still `notApplicable`. A Record whose only packages are missing has no `loj`
   version; it fits row 11 or 13 by its history manifest and is judged by them (CORE-05).
+- VAL-04 (common/v1alpha3): when `history.yaml` gives no list of revisions (it is
+  missing or unreadable, has an unknown `schemaVersion`, violates CORE-03, or its
+  `revisions` is missing or no array), L0..L2 are unprocessable for a HIST-01 reason,
+  never `notApplicable`. The reason carries the version read, else loj-history/v1alpha2;
+  the violation itself belongs to the history structure. `versions/` is not searched.
+  Without packages the combination comes from the history version and the rebuild
+  report: with loj-rebuild/v1alpha1 only rows 1 and 4 fit, whose published common
+  version keeps the earlier `notApplicable`. A directory with `versions/` and neither
+  `history.yaml`, `records/` nor `law.yaml` is taken for such a repository.
+- HIST-08 and the glyph notes: nothing is looked up at a path made from a malformed
+  revision ID, which could lead out of the repository. Notes that such a revision names
+  by its own path are unread (GLYPH-01, L3 evidence incomplete).
 - HIST-08: that missing `glyphs.yaml` is also a violation of the history manifest in
   loj-history/v1alpha2. The text of loj-history/v1alpha1 does not say whether it is one
   and no case fixes it (DDR-021), so there HIST-08 is `undetermined` and the history
@@ -459,9 +471,9 @@ To bound memory, a package may have at most 20,000 CommonMark links with
 either the lojref or lojxref scheme and 16 MiB of destinations after reference expansion.
 Exceeding either limit makes L1 and L2 incomplete (VAL-04).
 Packages default to L0 and L1. Selecting L2 on `loj/v1alpha2` is incomplete.
-L2 of a law repository of common/v1alpha3 combines the L2 of its packages. The report
-schema has no revision in `nodeReferences`, so marks of two versions at one node ID are
-not told apart there; the paths of the diagnostics are.
+L2 of a law repository of common/v1alpha3 combines the L2 of its packages. Each
+entry of `nodeReferences` then has the `revision` of its package (VAL-04); the report of
+one package has none.
 
 Each Record is checked under the registry version it declares, and its diagnostics
 carry that version; `loj-registry/v1alpha3` Records use the common/v1alpha3 types. `loj-registry/v1alpha2` adds the required `names` list (REG-06):
@@ -565,7 +577,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 981 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 990 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are
