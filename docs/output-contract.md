@@ -83,7 +83,7 @@ v1alpha1（`--profile v1alpha1`）とlegacy（`.md`と`--structure-schema`）の
 - `error.kind`に値を加える。加えた値の終了コードは2か3とする。
 - `message`の文言を変える。
 
-破壊的な変更をするときは、その変更のプルリクエストとリリースノートに書く。
+破壊的な変更をするときは、その変更のプルリクエストとリリースノートに書く。リリースノートに載せる内容は`docs/release-notes/v<版>.md`に書く（[開発の手順](development.md#リリースと配布)）。
 
 ## 検査
 

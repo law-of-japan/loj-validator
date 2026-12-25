@@ -49,6 +49,27 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             release.notes('v0.1.0', root)
 
+    def test_notes_put_the_changes_of_the_version_first(self):
+        root = self.workspace('[workspace.package]\nversion = "0.2.0"\n')
+        without = release.notes('v0.2.0', root)
+        self.assertTrue(without.startswith('loj-validator 0.2.0\n\n## 固定している仕様\n'))
+        folder = root / 'docs/release-notes'
+        folder.mkdir(parents=True)
+        # The file of another version changes nothing.
+        (folder / 'v0.1.0.md').write_text('## 破壊的な変更\n', encoding='utf-8')
+        self.assertEqual(release.notes('v0.2.0', root), without)
+        text = '## 破壊的な変更\n\n- 架空の変更'
+        (folder / 'v0.2.0.md').write_text(f'\n{text}\n\n', encoding='utf-8')
+        head, tail = without.split('## 固定している仕様', 1)
+        self.assertEqual(release.notes('v0.2.0', root), f'{head}{text}\n\n## 固定している仕様{tail}')
+
+    def test_an_empty_file_of_changes_is_refused(self):
+        root = self.workspace('[workspace.package]\nversion = "0.2.0"\n')
+        (root / 'docs/release-notes').mkdir(parents=True)
+        (root / 'docs/release-notes/v0.2.0.md').write_text('\n', encoding='utf-8')
+        with self.assertRaises(ValueError):
+            release.notes('v0.2.0', root)
+
     def test_a_malformed_commit_is_refused(self):
         root = self.workspace('[workspace.package]\nversion = "0.2.0"\n')
         (root / 'vendor/loj-spec/COMMIT').write_text('main\n', encoding='utf-8')
@@ -69,6 +90,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertTrue(suites)
         for suite in suites:
             self.assertIn(f'- `{suite}`', text)
+        # Every file of changes is named by a release tag, or no release has it.
+        for path in (release.ROOT / 'docs/release-notes').iterdir():
+            self.assertRegex(path.name, rf'^v{release.VERSION.pattern}\.md$')
 
 
 if __name__ == '__main__':
