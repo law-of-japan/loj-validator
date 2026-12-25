@@ -341,8 +341,12 @@ pub fn execute(args: &Args) -> (String, i32) {
                 _ => format!(" {}", l["file"].as_str().unwrap_or("")),
             }
         });
+        let revision = d
+            .revision
+            .as_ref()
+            .map_or(String::new(), |id| format!(" revision {id}"));
         s.push_str(&format!(
-            "{} {} ({}){at}: {}\n",
+            "{} {} ({}){revision}{at}: {}\n",
             d.class, d.rule, d.schema_version, d.message
         ));
     }

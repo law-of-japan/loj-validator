@@ -1,0 +1,16 @@
+{
+  "results": [
+    {
+      "check": "L0",
+      "result": "fail"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "MAN-01",
+      "schemaVersion": "loj/v1alpha4",
+      "class": "error",
+      "revision": "zwgmz1rt"
+    }
+  ]
+}

@@ -115,7 +115,7 @@ fn published_common(repo: &Path, h: &Value) -> bool {
 
 /// VAL-04: whether L0..L2 are unprocessable because `history.yaml` gives no
 /// list of revisions: it cannot be read, its version is unknown, it violates
-/// CORE-03, or `revisions` is missing or no array. The reason is HIST-01, no
+/// CORE-03, or `revisions` is missing, no array or empty. The reason is HIST-01, no
 /// violation; the packages under `versions/` say nothing of what is missing.
 /// Call it right after [`load_history`], whose finding tells the version. The
 /// published combinations do not decide this and are left as they are.
@@ -126,7 +126,7 @@ fn unlisted_revisions(
     level: Check,
     f: &mut Findings,
 ) -> bool {
-    if h.is_some_and(|h| h["revisions"].is_array()) {
+    if h.is_some_and(|h| !history::list(&h["revisions"]).is_empty()) {
         return false;
     }
     // The violation of CORE-03, if that is why there is no document.
@@ -152,7 +152,10 @@ fn unlisted_revisions(
         {
             f.items.clear();
         }
-        let why = violation.map_or("revisions is missing or not an array".into(), |(_, m)| m);
+        let why = violation.map_or(
+            "revisions is missing, not an array or empty".into(),
+            |(_, m)| m,
+        );
         f.unprocessable(
             level,
             crate::common::Diagnostic::error(
@@ -164,6 +167,23 @@ fn unlisted_revisions(
         );
     }
     true
+}
+
+/// VAL-04: the package of one element of `revisions` as L0..L2 see it: its
+/// revision ID, `None` when it has no text, or why it cannot be told whether
+/// there is a package or where it is. Its `status` does not matter. An ID that
+/// is missing or malformed names no path that may be opened: it could lead out
+/// of the repository.
+fn package_id(r: &Value) -> Result<Option<&str>, &'static str> {
+    match r["text"]["status"].as_str() {
+        Some("complete" | "partial") => r["id"]
+            .as_str()
+            .filter(|id| history::valid_revision_id(id))
+            .map(Some)
+            .ok_or("it has no well-formed revision ID"),
+        Some("absent") => Ok(None),
+        _ => Err("its text.status is missing or unknown"),
+    }
 }
 
 /// Read `history.yaml`. `None` with an incomplete/fail finding on error.
@@ -245,8 +265,8 @@ pub(crate) fn check_with_fetch(
         .into_iter()
         .filter(|c| wants(*c))
         .collect();
-    let by_revision =
-        !selected.is_empty() && h.as_ref().is_some_and(|h| !published_common(repo, h));
+    let common_v3 = h.as_ref().filter(|h| !published_common(repo, h));
+    let by_revision = !selected.is_empty() && common_v3.is_some();
     // The findings of a package belong to a level that is selected, if any.
     let level = selected.first().copied().unwrap_or(Check::L1);
     if !selected.is_empty() && unlisted_revisions(repo, h.as_ref(), checks, level, &mut f) {
@@ -257,31 +277,26 @@ pub(crate) fn check_with_fetch(
         if crate::cancellation::checkpoint() {
             break;
         }
-        if !matches!(r["text"]["status"].as_str(), Some("complete" | "partial")) {
-            continue;
-        }
-        // VAL-04: L0..L2 of a revision with text read its package. One without
-        // a `law.yaml` that can be read is unprocessable, not left out.
-        let unread = |why: String| {
-            crate::common::Diagnostic::error(
-                "BASIC-01",
-                crate::v1alpha2::SCHEMA_VERSION_V4,
-                format!("the package of a revision cannot be read: {why}"),
-            )
-        };
-        // An ID that is missing or malformed names no path that may be opened:
-        // it could lead out of the repository. The history structure reports
-        // the ID itself.
-        let Some(id) = r["id"].as_str().filter(|id| history::valid_revision_id(id)) else {
-            if by_revision {
-                package_results.extend(selected.iter().map(|c| (*c, ResultValue::Incomplete)));
-                f.unprocessable(
-                    level,
-                    unread("it has no well-formed revision ID".into())
+        let id = match package_id(r) {
+            Ok(Some(id)) => id,
+            Ok(None) => continue,
+            // Unprocessable, not left out; the other packages are still
+            // judged. The history structure reports the element itself.
+            Err(why) => {
+                if let Some(h) = common_v3.filter(|_| by_revision) {
+                    package_results.extend(selected.iter().map(|c| (*c, ResultValue::Incomplete)));
+                    f.unprocessable(
+                        level,
+                        crate::common::Diagnostic::error(
+                            "HIST-01",
+                            h["schemaVersion"].as_str().unwrap_or(HISTORY_V2),
+                            format!("the package of a revision cannot be told: {why}"),
+                        )
                         .at_pointer("history.yaml", &format!("/revisions/{i}")),
-                );
+                    );
+                }
+                continue;
             }
-            continue;
         };
         let path = history::package_path(r);
         let first = seen.insert(id.to_owned());
@@ -294,10 +309,19 @@ pub(crate) fn check_with_fetch(
             Err(why) => {
                 f.incomplete.insert(HS);
                 f.incomplete.insert(EVIDENCE);
-                // A repeated revision ID names the same package.
+                // VAL-04: a revision without a `law.yaml` that can be read is
+                // unprocessable, not left out. (A repeated revision ID names
+                // the same package.)
                 if by_revision && first {
                     package_results.extend(selected.iter().map(|c| (*c, ResultValue::Incomplete)));
-                    f.unprocessable(level, unread(why).at(&path, Some((0, 0))));
+                    let mut d = crate::common::Diagnostic::error(
+                        "BASIC-01",
+                        crate::v1alpha2::SCHEMA_VERSION_V4,
+                        format!("the package of a revision cannot be read: {why}"),
+                    )
+                    .at("law.yaml", Some((0, 0)));
+                    d.revision = Some(id.to_owned());
+                    f.unprocessable(level, d);
                 }
                 continue;
             }
@@ -343,7 +367,13 @@ pub(crate) fn check_with_fetch(
             .map(|p| p.to_string_lossy().replace('\\', "/"))
             .unwrap_or_default();
         for mut d in pkg.report.diagnostics {
-            if let Some(l) = d.location.as_mut() {
+            // VAL-04 (common/v1alpha3): the revision tells the packages apart
+            // and the path stays relative to `law.yaml` (SRC-01). The reports
+            // of the published common versions have no `revision`, so there
+            // the path is that in the repository.
+            if common_v3.is_some() {
+                d.revision = Some(id.to_owned());
+            } else if let Some(l) = d.location.as_mut() {
                 for key in ["path", "file"] {
                     if let Some(p) = l[key].as_str() {
                         l[key] = json!(format!("{prefix}/{p}"));

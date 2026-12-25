@@ -181,6 +181,9 @@ fn diagnostic_matches(expected: &Value, actual: &Value) -> bool {
                 .get(*key)
                 .is_some_and(|value| value.is_string() && actual.get(*key) == Some(value))
         })
+        && expected
+            .get("revision")
+            .is_none_or(|r| actual.get("revision") == Some(r))
         && expected.get("location").is_none_or(|location| {
             ["path", "start", "end"].iter().all(|key| {
                 location.get(*key).is_some_and(|value| {

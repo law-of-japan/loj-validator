@@ -495,3 +495,14 @@ fn text_output_names_the_revision_of_a_reference() {
     assert_eq!(code, 1);
     assert!(out.contains("in revision zwgmz1rt"), "{out}");
 }
+
+#[test]
+fn text_output_names_the_revision_of_a_package_diagnostic() {
+    let repo = "vendor/loj-spec/conformance/common/v1alpha3/invalid/common-111/repo";
+    let (code, out) = run(&["check", repo, "--level=L0"]);
+    assert_eq!(code, 1);
+    assert!(
+        out.contains("error MAN-01 (loj/v1alpha4) revision zwgmz1rt law.yaml ["),
+        "{out}"
+    );
+}

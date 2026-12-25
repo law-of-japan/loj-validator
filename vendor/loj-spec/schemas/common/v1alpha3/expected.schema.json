@@ -102,6 +102,10 @@
               "pending"
             ]
           },
+          "revision": {
+            "$comment": "VAL-04: the revision_id of the version package the diagnostic is about. Given for L0 to L2 when the input is a law repository, except for the reasons under HIST-01; omitted when the input is one version package. L3 may use it for its breakdown by version (VAL-05). VAL-04 requires this of the checker; this schema cannot tell the kind of input, so the property is optional here.",
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/revisionId"
+          },
           "location": {
             "description": "UTF-8 byte offsets in the file named by path, half-open [start, end), 0-based (SRC-01). A line includes its line break (CRLF is 2 bytes).",
             "$comment": "CONF-03: listed only where a requirement fixes the diagnostic location (SRC-01 of loj/v1alpha4). UTF-8 byte offsets, half-open [start, end).",
