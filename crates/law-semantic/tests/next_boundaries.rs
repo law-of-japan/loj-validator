@@ -2763,10 +2763,11 @@ fn package_levels(dir: &Scratch) -> ([ResultValue; 3], Vec<(String, String, Stri
                 (
                     d.code.clone(),
                     d.schema_version.clone(),
-                    d.location.as_ref().unwrap()["path"]
-                        .as_str()
-                        .unwrap()
-                        .to_owned(),
+                    format!(
+                        "{} {}",
+                        d.revision.as_deref().unwrap(),
+                        d.location.as_ref().unwrap()["path"].as_str().unwrap()
+                    ),
                 )
             })
             .collect();
@@ -2780,7 +2781,7 @@ fn package_reason(id: &str) -> (String, String, String) {
     (
         "loj/v1alpha4/unprocessable".into(),
         "loj/v1alpha4".into(),
-        format!("versions/{id}/law.yaml"),
+        format!("{id} law.yaml"),
     )
 }
 
@@ -2944,10 +2945,11 @@ fn a_revision_with_a_malformed_id_is_unprocessable_at_every_package_level() {
             let basic: Vec<_> = r
                 .diagnostics
                 .iter()
-                .filter(|d| d.rule == "BASIC-01")
+                .filter(|d| d.rule == "HIST-01")
                 .collect();
+            assert!(basic.iter().all(|d| d.revision.is_none()));
             assert_eq!(basic.len(), 1, "{:?}", r.diagnostics);
-            assert_eq!(basic[0].code, "loj/v1alpha4/unprocessable");
+            assert_eq!(basic[0].code, "loj-history/v1alpha2/unprocessable");
             assert_eq!(
                 basic[0].location,
                 Some(json!({"file": "history.yaml", "pointer": format!("/revisions/{revision}")}))
@@ -3008,7 +3010,10 @@ fn a_revision_with_a_malformed_id_is_unprocessable_at_every_package_level() {
         Some("loj"),
     );
     assert_eq!(l3.result(Check::HISTORY_STRUCTURE), Some(Fail));
-    assert!(l3.diagnostics.iter().all(|d| d.rule != "BASIC-01"));
+    assert!(l3
+        .diagnostics
+        .iter()
+        .all(|d| d.code != "loj-history/v1alpha2/unprocessable"));
 
     // The combinations with a published common version are as before.
     let dir = fixture("conformance/loj-history/v1alpha1/valid/hist-001/repo");
@@ -3064,6 +3069,17 @@ fn a_history_without_a_list_of_revisions_is_unprocessable_at_every_package_level
             V2,
             true,
         ),
+        // A repository of a history alone has a revision too.
+        (
+            Some(format!("schemaVersion: {V2}\nrevisions: []\n")),
+            V2,
+            true,
+        ),
+        (
+            Some(format!("schemaVersion: {V1}\nrevisions: []\n")),
+            V1,
+            true,
+        ),
     ];
     for (history, version, violation) in cases {
         let dir = fixture("conformance/common/v1alpha3/invalid/common-094/repo");
@@ -3116,24 +3132,15 @@ fn a_history_without_a_list_of_revisions_is_unprocessable_at_every_package_level
         assert_eq!(both.len(), alone.diagnostics.len() + usize::from(violation));
     }
 
-    // A list that is there but empty has nothing to examine.
-    let dir = fixture("conformance/common/v1alpha3/invalid/common-094/repo");
-    dir.write(
-        "history.yaml",
-        format!("schemaVersion: {V2}\nrevisions: []\n"),
-    );
-    for c in PACKAGE_LEVELS {
-        let r = run_with_space(&Input::Repository(dir.0.clone()), &[c], Some("loj"));
-        assert_eq!(r.result(c), Some(ResultValue::NotApplicable));
-    }
-
     // A rebuild report of loj-rebuild/v1alpha1 leaves the combinations with a
     // published common version only: their results are as before.
     let dir = fixture("conformance/loj-history/v1alpha1/valid/hist-001/repo");
-    dir.write("history.yaml", format!("schemaVersion: {V1}\n{bad_yaml}"));
-    for c in PACKAGE_LEVELS {
-        let r = run_with_space(&Input::Repository(dir.0.clone()), &[c], Some("loj"));
-        assert_eq!(r.result(c), Some(ResultValue::NotApplicable));
+    for rest in [bad_yaml, "revisions: []\n"] {
+        dir.write("history.yaml", format!("schemaVersion: {V1}\n{rest}"));
+        for c in PACKAGE_LEVELS {
+            let r = run_with_space(&Input::Repository(dir.0.clone()), &[c], Some("loj"));
+            assert_eq!(r.result(c), Some(ResultValue::NotApplicable));
+        }
     }
 }
 
@@ -3197,5 +3204,167 @@ fn a_malformed_revision_id_makes_no_path_in_l3() {
             );
             assert_eq!(check(), without, "{status} {notes:?}");
         }
+    }
+}
+
+/// VAL-04 (common/v1alpha3): an element of `revisions` that does not tell
+/// whether it has a package, or where, is unprocessable for a HIST-01 reason
+/// in the version of the manifest. The other packages are still judged.
+#[test]
+fn an_undecidable_revision_is_unprocessable_at_every_package_level() {
+    use ResultValue::{Fail, Incomplete, Pass};
+    const GOOD: &str = "d5g8j3m6";
+    let elements = [
+        "- a string",
+        "- null",
+        "- [id, zwgmz1rt]",
+        "- {id: zwgmz1rt}",
+        "- {id: zwgmz1rt, text: complete}",
+        "- {id: zwgmz1rt, text: null}",
+        "- {id: zwgmz1rt, text: [complete]}",
+        "- {id: zwgmz1rt, text: {}}",
+        "- {id: zwgmz1rt, text: {status: full}}",
+        "- {id: zwgmz1rt, text: {status: Complete}}",
+        "- {id: zwgmz1rt, text: {status: null}}",
+        "- {id: zwgmz1rt, text: {status: [complete]}}",
+        "- {text: {status: partial}}",
+        "- {id: ZWGMZ1RT, text: {status: complete}}",
+    ];
+    for version in ["v1alpha1", "v1alpha2"] {
+        for element in elements {
+            let dir = fixture("conformance/common/v1alpha3/valid/common-107/repo");
+            let manifest = dir.0.join("history.yaml");
+            edit(
+                &manifest,
+                "loj-history/v1alpha2",
+                &format!("loj-history/{version}"),
+            );
+            let text = std::fs::read_to_string(&manifest).unwrap();
+            let at = text.find("  - id: zwgmz1rt").unwrap();
+            let text = format!(
+                "{}  {element}\ncoverage: {{state: unconfirmed}}\n",
+                &text[..at]
+            );
+            std::fs::write(&manifest, text).unwrap();
+            let check = |expected: [ResultValue; 3]| {
+                for (c, expected) in PACKAGE_LEVELS.into_iter().zip(expected) {
+                    let r = run_with_space(&Input::Repository(dir.0.clone()), &[c], Some("loj"));
+                    assert_eq!(r.result(c), Some(expected), "{element} {c:?}");
+                    let reasons: Vec<_> = r
+                        .diagnostics
+                        .iter()
+                        .filter(|d| d.rule.starts_with("HIST-"))
+                        .map(|d| (d.code.clone(), d.class, d.revision.clone()))
+                        .collect();
+                    let code = format!("loj-history/{version}/unprocessable");
+                    assert_eq!(reasons, [(code, Class::Error, None)], "{element}");
+                }
+            };
+            check([Incomplete; 3]);
+            // A violation of the other package is not hidden.
+            let main = dir.0.join(format!("versions/{GOOD}/main.md"));
+            edit(&main, "lojref:main/article/2", "lojref:main/article/9");
+            check([Incomplete, Incomplete, Fail]);
+        }
+    }
+
+    // `absent` has no package, whatever its ID.
+    let dir = fixture("conformance/common/v1alpha3/valid/common-107/repo");
+    let manifest = dir.0.join("history.yaml");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    let at = text.find("  - id: zwgmz1rt").unwrap();
+    let text = format!(
+        "{}  - {{id: ZWGMZ1RT, text: {{status: absent}}}}\ncoverage: {{state: unconfirmed}}\n",
+        &text[..at]
+    );
+    std::fs::write(&manifest, text).unwrap();
+    assert_eq!(package_levels(&dir), ([Pass; 3], vec![]));
+}
+
+/// VAL-04: `text.status` alone decides whether a revision has a package: one
+/// that was retracted, merged or split is judged like an active one.
+#[test]
+fn the_status_of_a_revision_does_not_take_its_package_out() {
+    use ResultValue::{Fail, Incomplete};
+    const SECOND: &str = "zwgmz1rt";
+    for status in ["active", "retracted", "merged", "split"] {
+        let dir = fixture("conformance/common/v1alpha3/invalid/common-110/repo");
+        let manifest = dir.0.join("history.yaml");
+        let text = std::fs::read_to_string(&manifest).unwrap();
+        let at = text.rfind("status: active").unwrap();
+        std::fs::write(
+            &manifest,
+            format!(
+                "{}status: {status}{}",
+                &text[..at],
+                &text[at + "status: active".len()..]
+            ),
+        )
+        .unwrap();
+        // The mark of the second package has no target.
+        assert_eq!(package_levels(&dir).0[2], Fail, "{status}");
+        edit(
+            &dir.0.join(format!("versions/{SECOND}/main.md")),
+            "number=1",
+            "number=2",
+        );
+        assert_eq!(package_levels(&dir).0[1], Fail, "{status}");
+        std::fs::remove_file(dir.0.join(format!("versions/{SECOND}/law.yaml"))).unwrap();
+        assert_eq!(
+            package_levels(&dir),
+            ([Incomplete; 3], vec![package_reason(SECOND)]),
+            "{status}"
+        );
+    }
+}
+
+/// VAL-04: a diagnostic of a package in a law repository is that of the
+/// package on its own, with the revision and the same path (SRC-01).
+#[test]
+fn package_diagnostics_name_their_revision_only_in_a_law_repository() {
+    let dir = fixture("conformance/common/v1alpha3/invalid/common-110/repo");
+    let ids = ["d5g8j3m6", "zwgmz1rt"];
+    for id in ids {
+        edit(
+            &dir.0.join(format!("versions/{id}/main.md")),
+            "number=1",
+            "number=2",
+        );
+    }
+    let found = |input: Input, checks: &[Check]| {
+        run_with_space(&input, checks, Some("loj"))
+            .diagnostics
+            .into_iter()
+            .filter(|d| !d.rule.starts_with("HIST-"))
+            .collect::<Vec<_>>()
+    };
+    for checks in [&PACKAGE_LEVELS[..], &[Check::L0, Check::L1]] {
+        let mut expected = Vec::new();
+        for id in ids {
+            let package = found(Input::Package(dir.0.join(format!("versions/{id}"))), checks);
+            assert!(!package.is_empty());
+            for mut d in package {
+                assert!(d.revision.is_none() && d.to_json().get("revision").is_none());
+                d.revision = Some(id.into());
+                expected.push(d);
+            }
+        }
+        let repository = found(Input::Repository(dir.0.clone()), checks);
+        assert_eq!(repository, expected);
+        assert!(repository
+            .iter()
+            .any(|d| d.location.as_ref().unwrap()["path"] == "main.md"));
+    }
+
+    // The reports of the published common versions have no such item: the path
+    // is that in the repository, as before.
+    let dir = fixture("conformance/loj-history/v1alpha1/valid/hist-001/repo");
+    std::fs::remove_file(dir.0.join("versions/98mj5vgx/main.md")).unwrap();
+    let repository = found(Input::Repository(dir.0.clone()), &[Check::L0]);
+    assert!(!repository.is_empty());
+    for d in repository {
+        assert!(d.revision.is_none());
+        let path = d.location.as_ref().unwrap()["path"].as_str().unwrap();
+        assert!(path.starts_with("versions/98mj5vgx/"), "{path}");
     }
 }

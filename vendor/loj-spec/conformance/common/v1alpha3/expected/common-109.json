@@ -1,0 +1,28 @@
+{
+  "results": [
+    {
+      "check": "L2",
+      "result": "incomplete"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "BASIC-01",
+      "schemaVersion": "loj/v1alpha4",
+      "class": "error",
+      "revision": "zwgmz1rt"
+    }
+  ],
+  "nodeReferences": [
+    {
+      "revision": "d5g8j3m6",
+      "from": {
+        "node": "5jr8n3y2qe/main/article/1/paragraph/1",
+        "offset": 0,
+        "length": 3
+      },
+      "target": "main/article/2",
+      "result": "resolved"
+    }
+  ]
+}

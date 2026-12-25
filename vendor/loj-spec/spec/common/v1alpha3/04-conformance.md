@@ -28,6 +28,7 @@
 - 成功するケースの期待結果は、違反がないことを表す。挙げる結果に不合格（`fail`）を含めず、`error`の診断を含めてはならない（MUST NOT）。ケースの検査の結果は合格・対象なし・未完了のいずれかであり、合格とは限らない（例: 参照先を取得できず未完了になるケース）。
 - 失敗するケースの期待結果は、期待する規則の診断の集合を持つ。その入力で必ず出るべき規則だけを挙げ、連鎖する違反（[VAL-07](03-validation.md)）の規則は挙げない。部分的なASTを正解のデータとして使わない。
 - 期待結果の診断は、位置（`location`）を持ってよい（MAY）。位置は`{path, start, end}`で、要件が診断の位置を一つに定めている診断（版パッケージの[SRC-01](../../v1alpha4/06-semantic-model.md)の一覧の違反）にだけ挙げる。位置を定めない診断（Manifestの意味の違反、一覧にない違反）と、回復の方法で位置が変わりうる診断（[VAL-07](03-validation.md)）には挙げない。比べるのは期待結果に挙げた位置だけであり、実装がそれ以外の診断に報告した位置（例: `law.yaml`の文書全体）は比べない。
+- 法令リポジトリを入力とするケースの期待結果の診断は、対象の版を`revision`で示してよい（MAY）。書く診断は[VAL-04](03-validation.md#val-04-結果の値)による。
 - 参照の解決の`target`は、文字列表記（[FIXREF-02](08-references.md)）で書く。候補のRecordは、Recordの文字列表記（`loj:<space>/<record>`）で書く。候補のRecordは、分割したRecordへの参照の結果に付く（[XREF-01](10-cross-record.md)）。
 - 版パッケージのL2のケースの期待結果は、L2の参照の結果（`nodeReferences`）を挙げてよい（MAY）。参照の結果と`from`の数え方は、版パッケージの要件（`loj/v1alpha4`では[REF-07](../../v1alpha4/08-references.md)）による。法令リポジトリを入力とするL2のケースも同じく挙げてよく、その各項目には、報告と同じく`revision`を書く（[VAL-04](03-validation.md#val-04-結果の値)）。
 - L4の条項参照のケースは、期待結果に`clauseReferences`を挙げる。固定入力のディレクトリにはGitの記録版がないため、その期待結果は`snapshots`を省き、比較から除く。
@@ -40,7 +41,7 @@
 
   | 項目 | 比べ方 | 一致させる値 |
   |---|---|---|
-  | 診断（`diagnostics`） | 含む | 規則・schemaVersion・class。位置を挙げた診断は、`location`の`path`・`start`・`end`も。原典照合のケースでは、`difference`も |
+  | 診断（`diagnostics`） | 含む | 規則・schemaVersion・class。位置を挙げた診断は、`location`の`path`・`start`・`end`も。`revision`を挙げた診断は、`revision`も。原典照合のケースでは、`difference`も |
   | 参照の解決（`references`） | 含む | `target`、`result`、`resolution`と、候補のRecord（`candidates`）の集合 |
   | L2の参照の結果（`nodeReferences`） | 含む | `target`と`result`。`from`を挙げたものは、`from`（ノードID、位置、長さ）も。`revision`を挙げたものは、`revision`も |
   | 条項参照（`clauseReferences`） | 一対一 | `from`、`target`、`result`。`records`、`revisions`、`snapshots`は集合として比べる |

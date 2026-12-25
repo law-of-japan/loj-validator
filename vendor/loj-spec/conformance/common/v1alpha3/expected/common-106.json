@@ -1,0 +1,21 @@
+{
+  "results": [
+    {
+      "check": "L0",
+      "result": "fail"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "HIST-01",
+      "schemaVersion": "loj-history/v1alpha2",
+      "class": "error"
+    },
+    {
+      "rule": "MAN-01",
+      "schemaVersion": "loj/v1alpha4",
+      "class": "error",
+      "revision": "d5g8j3m6"
+    }
+  ]
+}

@@ -173,6 +173,9 @@ pub struct Diagnostic {
     pub class: Class,
     pub code: String,
     pub message: String,
+    /// The revision ID of the version package the diagnostic is about, when
+    /// the input is a law repository (VAL-04 of common/v1alpha3).
+    pub revision: Option<String>,
     pub location: Option<Value>,
     pub difference: Option<Value>,
 }
@@ -185,6 +188,7 @@ impl Diagnostic {
             class: Class::Error,
             code: format!("{schema_version}/{}", rule.to_ascii_lowercase()),
             message: message.into(),
+            revision: None,
             location: None,
             difference: None,
         }
@@ -231,6 +235,9 @@ impl Diagnostic {
             "code": self.code,
             "message": self.message,
         });
+        if let Some(r) = &self.revision {
+            v["revision"] = json!(r);
+        }
         if let Some(d) = &self.difference {
             v["difference"] = d.clone();
         }

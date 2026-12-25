@@ -1985,6 +1985,164 @@
       },
       "expected": "conformance/common/v1alpha3/expected/common-102.json",
       "success": false
+    },
+    {
+      "id": "common-103",
+      "title": "revisionsが空のhistory.yamlのある法令リポジトリに版パッケージがある（L0）",
+      "requirements": [
+        "VAL-04",
+        "HIST-01"
+      ],
+      "check": "L0",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-103/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-103.json",
+      "success": false,
+      "rejectedBy": "schema"
+    },
+    {
+      "id": "common-104",
+      "title": "二つの版の一方のidがrevision_idの書式に合わない（L0）",
+      "requirements": [
+        "VAL-04",
+        "HIST-01",
+        "REV-01"
+      ],
+      "check": "L0",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-104/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-104.json",
+      "success": false,
+      "rejectedBy": "schema"
+    },
+    {
+      "id": "common-105",
+      "title": "二つの版の一方のtext.statusが定めのない値である（L0）",
+      "requirements": [
+        "VAL-04",
+        "HIST-01",
+        "HIST-08"
+      ],
+      "check": "L0",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-105/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-105.json",
+      "success": false,
+      "rejectedBy": "schema"
+    },
+    {
+      "id": "common-106",
+      "title": "一方の版のidが書式に合わず、もう一方の版のlaw.yamlに違反がある（L0）",
+      "requirements": [
+        "VAL-04",
+        "HIST-01",
+        "REV-01",
+        "MAN-01"
+      ],
+      "check": "L0",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-106/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-106.json",
+      "success": false,
+      "rejectedBy": "schema"
+    },
+    {
+      "id": "common-107",
+      "title": "二つの版の一方にだけ印があり、参照先がある（L2）",
+      "requirements": [
+        "VAL-04",
+        "REF-07"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-107/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-107.json",
+      "success": true
+    },
+    {
+      "id": "common-108",
+      "title": "二つの版のどちらにも印がない（L2）",
+      "requirements": [
+        "VAL-04",
+        "REF-07"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-108/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-108.json",
+      "success": true
+    },
+    {
+      "id": "common-109",
+      "title": "印のある版の参照先はあり、もう一方の版のlaw.yamlがない（L2）",
+      "requirements": [
+        "VAL-04",
+        "REF-07",
+        "BASIC-01",
+        "CONF-04"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-109/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-109.json",
+      "success": false
+    },
+    {
+      "id": "common-110",
+      "title": "二つの版の同じ印のうち、参照先がない版を診断のrevisionで示す（L2）",
+      "requirements": [
+        "VAL-04",
+        "REF-07",
+        "REF-04",
+        "CONF-04"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-110/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-110.json",
+      "success": false
+    },
+    {
+      "id": "common-111",
+      "title": "撤回した版のlaw.yamlに違反がある（L0）",
+      "requirements": [
+        "VAL-04",
+        "HIST-10",
+        "MAN-01"
+      ],
+      "check": "L0",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-111/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-111.json",
+      "success": false,
+      "rejectedBy": "schema"
     }
   ]
 }
