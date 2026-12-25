@@ -470,3 +470,28 @@ fn explicit_source_match_offline_and_invalid_origins() {
         );
     }
 }
+
+/// VAL-04: a law repository without its history.yaml is still one, so the
+/// reason is HIST-01 and not a missing law.yaml.
+#[test]
+fn a_directory_of_versions_is_a_law_repository_without_its_history() {
+    let repo = "vendor/loj-spec/conformance/common/v1alpha3/invalid/common-094/repo";
+    let (code, r) = json(&["check", repo, "--level=L0"]);
+    assert_eq!(code, 3);
+    assert_eq!(r["results"][0]["result"], "incomplete");
+    let rules: Vec<_> = r["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| &d["rule"])
+        .collect();
+    assert_eq!(rules, ["HIST-01"]);
+}
+
+#[test]
+fn text_output_names_the_revision_of_a_reference() {
+    let repo = "vendor/loj-spec/conformance/common/v1alpha3/invalid/common-102/repo";
+    let (code, out) = run(&["check", repo, "--level=L2"]);
+    assert_eq!(code, 1);
+    assert!(out.contains("in revision zwgmz1rt"), "{out}");
+}

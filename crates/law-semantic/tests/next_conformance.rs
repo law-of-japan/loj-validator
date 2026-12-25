@@ -478,7 +478,9 @@ fn problems(case: &Value, expected: &Value, actual: &Actual) -> Vec<String> {
             if !report.node_references.iter().any(|g| {
                 g["target"] == w["target"]
                     && g["result"] == w["result"]
-                    && w.get("from").is_none_or(|from| g.get("from") == Some(from))
+                    && ["from", "revision"]
+                        .iter()
+                        .all(|k| w.get(k).is_none_or(|v| g.get(k) == Some(v)))
             }) {
                 problems.push(format!(
                     "missing node reference {w}, got {:?}",

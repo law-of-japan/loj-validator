@@ -3018,3 +3018,184 @@ fn a_revision_with_a_malformed_id_is_unprocessable_at_every_package_level() {
     edit(&manifest, "id: 98mj5vgx", "id: short");
     assert_eq!(package_levels(&dir), before);
 }
+
+/// VAL-04 (common/v1alpha3): without a list of revisions L0..L2 of a law
+/// repository are unprocessable for a HIST-01 reason. The packages under
+/// `versions/` are not judged, and the history structure is as before.
+#[test]
+fn a_history_without_a_list_of_revisions_is_unprocessable_at_every_package_level() {
+    const V1: &str = "loj-history/v1alpha1";
+    const V2: &str = "loj-history/v1alpha2";
+    let bad_yaml = "coverage: [\n";
+    // (history.yaml, version of the reason, whether L3 reports a violation)
+    let cases: Vec<(Option<String>, &str, bool)> = vec![
+        (None, V2, false),
+        (Some(String::new()), V2, false),
+        (
+            Some("schemaVersion: loj-history/v9\nrevisions: []\n".into()),
+            V2,
+            false,
+        ),
+        (Some("revisions: []\n".into()), V2, false),
+        // CORE-03: by the schemaVersion line, or by none.
+        (Some(format!("schemaVersion: {V1}\n{bad_yaml}")), V1, true),
+        (Some(format!("schemaVersion: {V2}\n{bad_yaml}")), V2, true),
+        (
+            Some(format!("schemaVersion: {V1} # note\n{bad_yaml}")),
+            V2,
+            false,
+        ),
+        (
+            Some(format!(
+                "schemaVersion: {V1}\nrevisions: []\nrevisions: []\n"
+            )),
+            V1,
+            true,
+        ),
+        // No list in a document that can be read.
+        (Some(format!("schemaVersion: {V1}\n")), V1, true),
+        (
+            Some(format!("schemaVersion: {V2}\nrevisions: {{}}\n")),
+            V2,
+            true,
+        ),
+        (
+            Some(format!("schemaVersion: {V2}\nrevisions: null\n")),
+            V2,
+            true,
+        ),
+    ];
+    for (history, version, violation) in cases {
+        let dir = fixture("conformance/common/v1alpha3/invalid/common-094/repo");
+        // A package that fails would show if it were judged.
+        std::fs::remove_file(dir.0.join("versions/d5g8j3m6/main.md")).unwrap();
+        if let Some(history) = &history {
+            std::fs::write(dir.0.join("history.yaml"), history).unwrap();
+        }
+        let check = |checks: &[Check]| {
+            run_with_space(&Input::Repository(dir.0.clone()), checks, Some("loj"))
+        };
+        for c in PACKAGE_LEVELS {
+            let r = check(&[c]);
+            assert_eq!(r.result(c), Some(ResultValue::Incomplete), "{history:?}");
+            let found: Vec<_> = r
+                .diagnostics
+                .iter()
+                .map(|d| (d.rule.as_str(), d.schema_version.as_str(), d.class))
+                .collect();
+            assert_eq!(found, [("HIST-01", version, Class::Error)], "{history:?}");
+            let code = &r.diagnostics[0].code;
+            assert!(
+                code.ends_with("/unprocessable") || code.ends_with("/unsupported-version"),
+                "{code}"
+            );
+            assert!(r.node_references.is_empty());
+        }
+        // L3 gives the same result and findings with or without the levels.
+        let hs = Check::HISTORY_STRUCTURE;
+        let alone = check(&[hs]);
+        let both = check(&[Check::L0, Check::L1, hs]);
+        let expected = if violation {
+            ResultValue::Fail
+        } else {
+            ResultValue::Incomplete
+        };
+        assert_eq!(alone.result(hs), Some(expected), "{history:?}");
+        assert_eq!(both.result(hs), Some(expected), "{history:?}");
+        assert_eq!(both.result(Check::L0), Some(ResultValue::Incomplete));
+        let texts = |r: &law_semantic::common::Report| -> Vec<String> {
+            r.diagnostics
+                .iter()
+                .map(|d| d.to_json().to_string())
+                .collect()
+        };
+        let both = texts(&both);
+        for d in texts(&alone) {
+            assert!(both.contains(&d), "{d} {both:?}");
+        }
+        assert_eq!(both.len(), alone.diagnostics.len() + usize::from(violation));
+    }
+
+    // A list that is there but empty has nothing to examine.
+    let dir = fixture("conformance/common/v1alpha3/invalid/common-094/repo");
+    dir.write(
+        "history.yaml",
+        format!("schemaVersion: {V2}\nrevisions: []\n"),
+    );
+    for c in PACKAGE_LEVELS {
+        let r = run_with_space(&Input::Repository(dir.0.clone()), &[c], Some("loj"));
+        assert_eq!(r.result(c), Some(ResultValue::NotApplicable));
+    }
+
+    // A rebuild report of loj-rebuild/v1alpha1 leaves the combinations with a
+    // published common version only: their results are as before.
+    let dir = fixture("conformance/loj-history/v1alpha1/valid/hist-001/repo");
+    dir.write("history.yaml", format!("schemaVersion: {V1}\n{bad_yaml}"));
+    for c in PACKAGE_LEVELS {
+        let r = run_with_space(&Input::Repository(dir.0.clone()), &[c], Some("loj"));
+        assert_eq!(r.result(c), Some(ResultValue::NotApplicable));
+    }
+}
+
+/// VAL-04: `revision` tells the versions apart in L2 of a law repository, and
+/// is not given for one version package.
+#[test]
+fn node_references_name_their_revision_only_in_a_law_repository() {
+    let dir = fixture("conformance/common/v1alpha3/valid/common-101/repo");
+    let run = |input: Input| run_with_space(&input, &[Check::L2], Some("loj")).node_references;
+    let repository = run(Input::Repository(dir.0.clone()));
+    let revisions: Vec<_> = repository.iter().map(|r| &r["revision"]).collect();
+    assert_eq!(revisions, ["d5g8j3m6", "zwgmz1rt"]);
+    let package = run(Input::Package(dir.0.join("versions/d5g8j3m6")));
+    assert_eq!(package.len(), 1);
+    assert!(package[0].get("revision").is_none());
+}
+
+/// HIST-08 looks nothing up at a path made from a malformed revision ID: what
+/// is outside the repository changes no result.
+#[test]
+fn a_malformed_revision_id_makes_no_path_in_l3() {
+    let l3 = [Check::HISTORY_STRUCTURE, Check::EVIDENCE];
+    for status in ["complete", "partial", "absent"] {
+        for notes in ["", "      glyphNotes: versions/../../outside/glyphs.yaml\n"] {
+            let dir = fixture("conformance/common/v1alpha3/invalid/common-091");
+            let repo = dir.0.join("repo");
+            let manifest = repo.join("history.yaml");
+            edit(&manifest, "id: zwgmz1rt", "id: ../../outside");
+            // The second revision only.
+            let text = std::fs::read_to_string(&manifest).unwrap();
+            let at = text.rfind("      status: complete\n").unwrap();
+            let text = format!(
+                "{}      status: {status}\n{notes}{}",
+                &text[..at],
+                &text[at + "      status: complete\n".len()..]
+            );
+            std::fs::write(&manifest, text).unwrap();
+            let check = || {
+                let r = run_with_space(&Input::Repository(repo.clone()), &l3, Some("loj"));
+                (
+                    l3.map(|c| r.result(c).unwrap()),
+                    r.diagnostics
+                        .iter()
+                        .map(|d| d.to_json().to_string())
+                        .collect::<Vec<_>>(),
+                )
+            };
+            let without = check();
+            assert_eq!(without.0[0], ResultValue::Fail);
+            assert!(
+                without.1.iter().any(|d| d.contains("/revisions/1/id")),
+                "{without:?}"
+            );
+            if !notes.is_empty() && status != "absent" {
+                assert_eq!(without.0[1], ResultValue::Incomplete);
+            }
+            dir.write("outside/law.yaml", "schemaVersion: loj/v1alpha4\n");
+            dir.write(
+                "outside/glyphs.yaml",
+                "schemaVersion: loj-glyphs/v1alpha3\n",
+            );
+            assert_eq!(check(), without, "{status} {notes:?}");
+        }
+    }
+}

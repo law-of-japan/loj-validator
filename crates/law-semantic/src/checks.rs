@@ -65,6 +65,10 @@ impl Input {
             if path.join("records").is_dir() {
                 return Input::Registry(path.into());
             }
+            // A law repository that lost its history.yaml (VAL-04).
+            if path.join("versions").is_dir() && !path.join("law.yaml").exists() {
+                return Input::Repository(path.into());
+            }
         }
         Input::Package(path.into())
     }

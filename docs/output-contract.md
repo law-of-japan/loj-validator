@@ -33,6 +33,7 @@ v1alpha1（`--profile v1alpha1`）とlegacy（`.md`と`--structure-schema`）の
   ただし、CLIは対応表のすべての組を処理するので、二つ以上の組に当たる入力は共通の版が最も新しい組で読む（[適合レベル](conformance-levels.md)）。例えば、履歴マニフェストだけを持つ法令リポジトリの変更検査は`common/v1alpha3`の報告になり、`target`に`base`・`legacyBoundary`を記録する。その報告は`common/v1alpha3`のスキーマだけに合う。
 
 - 変更検査の報告の`target`の`commit`は`--head`のcommitである。報告の共通の版が`common/v1alpha3`のとき（変更検査の診断を`common/v1alpha3`で出すとき。条件は[適合レベル](conformance-levels.md)にある）は、与えた`--base`と`--legacy-boundary`を、与えた文字列のまま`target`の`base`と`legacyBoundary`に記録する（VAL-03）。与えていない値の項目は出さない。`common/v1alpha1`・`common/v1alpha2`の報告には出さない（それらのスキーマの`target`は、この項目を認めない）。
+- `nodeReferences`の各項目の`revision`は、法令リポジトリを入力とするL2でだけ出し、印のある版のrevision_idを示す（VAL-04）。一つの版パッケージを入力とするL2では出さない。
 - `results`は空でない。各項目の`result`は`pass`・`fail`・`notApplicable`・`incomplete`のいずれかで、意味は仕様のVAL-04による。
 - 終了コードは`results`から次の順に決まる。`fail`が1つでもあれば1。`incomplete`が1つでもあるか、`pass`が1つもなければ3。ほかは0。
 

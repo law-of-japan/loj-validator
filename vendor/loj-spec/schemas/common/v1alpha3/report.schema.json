@@ -320,6 +320,10 @@
       "items": {
         "type": "object",
         "properties": {
+          "revision": {
+            "$comment": "VAL-04: the revision_id of the version package holding the mark. Given when the input is a law repository, omitted when it is one version package. VAL-04 requires both of the checker; this schema cannot tell the kind of input, so the property is optional here.",
+            "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/revisionId"
+          },
           "from": {
             "description": "Where the mark is: the node ID and the code point offset and length of its display text in the node's own text with the marks removed (REF-07 of loj/v1alpha4; counted as in GLYPH-04).",
             "type": "object",

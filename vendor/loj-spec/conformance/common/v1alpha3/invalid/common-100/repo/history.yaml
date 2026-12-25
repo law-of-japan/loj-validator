@@ -1,0 +1,6 @@
+schemaVersion: loj-history/v1alpha2
+record: {id: 5jr8n3y2qe}
+sources:
+  - {id: sample, kind: other, title: 架空資料, glyphPreservation: preserved}
+relations: []
+coverage: {state: unconfirmed}

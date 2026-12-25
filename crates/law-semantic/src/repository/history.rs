@@ -704,6 +704,8 @@ fn one_revision_per_time(revisions: &[Value], f: &mut Findings) {
 }
 
 /// HIST-08 / REV-03: packages and version directories correspond one-to-one.
+/// Nothing is looked up at a path made from a malformed revision ID, which
+/// could lead out of the repository; the ID itself is a violation.
 fn packages(revisions: &[Value], by_id: &ById, version: &Value, repo: &Path, f: &mut Findings) {
     let v2 = version == super::HISTORY_V2;
     let mut expected_dirs = HashSet::new();
@@ -718,7 +720,10 @@ fn packages(revisions: &[Value], by_id: &ById, version: &Value, repo: &Path, f: 
             }
             package_files(r, id, &package, &p, repo, f);
             glyph_notes(r, id, &p, repo, v2, f);
-        } else if status == "absent" && repo.join("versions").join(id).exists() {
+        } else if status == "absent"
+            && valid_revision_id(id)
+            && repo.join("versions").join(id).exists()
+        {
             f.error(
                 HS,
                 "HIST-08",
@@ -823,7 +828,7 @@ fn package_files(r: &Value, id: &str, package: &str, p: &str, repo: &Path, f: &m
             &format!("{p}/package"),
         );
     }
-    if !repo.join(package).is_file() {
+    if valid_revision_id(id) && !repo.join(package).is_file() {
         f.error(
             HS,
             "HIST-08",
@@ -841,7 +846,8 @@ fn package_files(r: &Value, id: &str, package: &str, p: &str, repo: &Path, f: &m
 /// is one, so there it is undetermined: neither failed nor passed.
 fn glyph_notes(r: &Value, id: &str, p: &str, repo: &Path, v2: bool, f: &mut Findings) {
     let default_notes = format!("versions/{id}/glyphs.yaml");
-    let missing = missing(&repo.join(&default_notes));
+    let own = valid_revision_id(id).then(|| repo.join(&default_notes));
+    let missing = own.as_deref().is_some_and(missing);
     let pointer = format!("{p}/glyphNotes");
     match r["text"]["glyphNotes"].as_str() {
         Some(n) if n != default_notes => f.error(
@@ -869,7 +875,7 @@ fn glyph_notes(r: &Value, id: &str, p: &str, repo: &Path, v2: bool, f: &mut Find
             FILE,
             &pointer,
         ),
-        None if repo.join(&default_notes).is_file() => f.error(
+        None if own.is_some_and(|path| path.is_file()) => f.error(
             HS,
             "HIST-08",
             HISTORY,

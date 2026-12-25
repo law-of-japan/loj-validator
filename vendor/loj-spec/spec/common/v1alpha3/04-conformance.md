@@ -29,7 +29,7 @@
 - 失敗するケースの期待結果は、期待する規則の診断の集合を持つ。その入力で必ず出るべき規則だけを挙げ、連鎖する違反（[VAL-07](03-validation.md)）の規則は挙げない。部分的なASTを正解のデータとして使わない。
 - 期待結果の診断は、位置（`location`）を持ってよい（MAY）。位置は`{path, start, end}`で、要件が診断の位置を一つに定めている診断（版パッケージの[SRC-01](../../v1alpha4/06-semantic-model.md)の一覧の違反）にだけ挙げる。位置を定めない診断（Manifestの意味の違反、一覧にない違反）と、回復の方法で位置が変わりうる診断（[VAL-07](03-validation.md)）には挙げない。比べるのは期待結果に挙げた位置だけであり、実装がそれ以外の診断に報告した位置（例: `law.yaml`の文書全体）は比べない。
 - 参照の解決の`target`は、文字列表記（[FIXREF-02](08-references.md)）で書く。候補のRecordは、Recordの文字列表記（`loj:<space>/<record>`）で書く。候補のRecordは、分割したRecordへの参照の結果に付く（[XREF-01](10-cross-record.md)）。
-- 版パッケージのL2のケースの期待結果は、L2の参照の結果（`nodeReferences`）を挙げてよい（MAY）。参照の結果と`from`の数え方は、版パッケージの要件（`loj/v1alpha4`では[REF-07](../../v1alpha4/08-references.md)）による。
+- 版パッケージのL2のケースの期待結果は、L2の参照の結果（`nodeReferences`）を挙げてよい（MAY）。参照の結果と`from`の数え方は、版パッケージの要件（`loj/v1alpha4`では[REF-07](../../v1alpha4/08-references.md)）による。法令リポジトリを入力とするL2のケースも同じく挙げてよく、その各項目には、報告と同じく`revision`を書く（[VAL-04](03-validation.md#val-04-結果の値)）。
 - L4の条項参照のケースは、期待結果に`clauseReferences`を挙げる。固定入力のディレクトリにはGitの記録版がないため、その期待結果は`snapshots`を省き、比較から除く。
 - 原典照合のケースは、ケースのリポジトリの`artifacts/<digestの16進部分>.bin`を手元の実体として使い、外部から取得しない。これは適合ケース専用の入力方法であり、正本の保存先を定めない。
 - L3・L4、変更、登録台帳、再構築報告のケースの期待結果は、ケースの検査の結果（`check`、L3・L4は`check`と`category`の組）を一つだけ挙げなければならない（MUST）。版パッケージのL1のケースは意味ASTと診断で、L2のケースは意味ASTと診断とL2の参照の結果（`nodeReferences`）で、参照の解決のケースは`references`で比べるので、結果を挙げなくてもよい。版パッケージのL0のケースは、成功するケースを除き、結果を挙げなくてもよい。対象のレベルは、索引の`check`で決める（L3・L4は`L3`・`L4`、変更は`change`、登録台帳は`registry`、再構築報告は`rebuild`）。
@@ -42,7 +42,7 @@
   |---|---|---|
   | 診断（`diagnostics`） | 含む | 規則・schemaVersion・class。位置を挙げた診断は、`location`の`path`・`start`・`end`も。原典照合のケースでは、`difference`も |
   | 参照の解決（`references`） | 含む | `target`、`result`、`resolution`と、候補のRecord（`candidates`）の集合 |
-  | L2の参照の結果（`nodeReferences`） | 含む | `target`と`result`。`from`を挙げたものは、`from`（ノードID、位置、長さ）も |
+  | L2の参照の結果（`nodeReferences`） | 含む | `target`と`result`。`from`を挙げたものは、`from`（ノードID、位置、長さ）も。`revision`を挙げたものは、`revision`も |
   | 条項参照（`clauseReferences`） | 一対一 | `from`、`target`、`result`。`records`、`revisions`、`snapshots`は集合として比べる |
   | 原典照合（`sourceMatch`） | 全体 | 各値。`nodes`の列は、順序を問わず版とIDで対応させる。不一致の診断の`difference`は、診断の行で比べる |
   | 結果（`results`） | 含む | `check`と`category`の組と、`result` |
