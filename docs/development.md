@@ -62,7 +62,7 @@ GitHub Actionsはpush・pull request・手動実行で起動する。
 
 - 配布物：Linux x86_64（`x86_64-unknown-linux-musl`、静的リンク）、macOS arm64（`aarch64-apple-darwin`）、Windows x86_64（`x86_64-pc-windows-msvc`）の実行ファイルと、それらのSHA-256を並べた`SHA256SUMS`。ファイル名は`loj-validator-<版>-<target>`（Windowsは`.exe`付き）。
 - 利用者は、版とSHA-256を固定して取得し、`SHA256SUMS`と照合してから実行する。再利用ワークフローでは、`validator-version`と`validator-sha256`で固定する（[再利用ワークフロー](reusable-workflow.md#リリースのバイナリを使う)）。
-- リリースノートには、固定しているloj-specのコミット（`SPEC_COMMIT`）と、適合ケースを通している仕様の版を書く（`scripts/release.py`が生成する）。
+- リリースノートには、固定しているloj-specのコミット（`SPEC_COMMIT`）と、適合ケースを通している仕様の版を書く（`scripts/release.py`が生成する）。破壊的な変更など、利用者に知らせる変更は`docs/release-notes/v<版>.md`に書く。このファイルがあれば、`scripts/release.py`がノートの初めに載せる。なければ、生成した内容だけのノートになる。ノートはリポジトリの外で読まれるので、相対リンクを書かない。
 
 版は`MAJOR.MINOR.PATCH`で、ワークスペースの`Cargo.toml`の`version`に書く。1.0.0までは次のとおり上げる。
 
@@ -71,7 +71,7 @@ GitHub Actionsはpush・pull request・手動実行で起動する。
 
 手順：
 
-1. `version`を上げるPRを`main`にマージする。
+1. `version`を上げるPRを`main`にマージする。破壊的な変更がある版では、同じPRに`docs/release-notes/v<版>.md`を加える。`python scripts/release.py notes v<版>`でノートを確かめられる。
 2. そのコミットに`v<版>`のタグを打ってpushする（例：`git tag v0.2.0 <commit>`、`git push origin v0.2.0`）。
 3. `release`ワークフローが、タグと`version`の一致と、コミットが`main`にあることを確かめる。各対象でRust 1.88.0により全テストを実行してから`--release --locked`でビルドし、リリースを作る。同じ版のリリースがあれば失敗し、置き換えない。
 

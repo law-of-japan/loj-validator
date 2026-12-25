@@ -2,7 +2,8 @@
 """Release helpers for .github/workflows/release.yml (Python 3.9+, standard library only).
 
   release.py check-tag TAG   exit 0 when TAG is v<workspace version>, else print why and exit 2
-  release.py notes TAG       print the release notes of TAG (after the same check)
+  release.py notes TAG       print the release notes of TAG (after the same check),
+                             with docs/release-notes/TAG.md when there is one
 """
 
 from pathlib import Path
@@ -71,6 +72,18 @@ def asset_name(version, target, suffix):
     return f'loj-validator-{version}-{target}{suffix}'
 
 
+def changes(tag, root=ROOT):
+    """The lines of docs/release-notes/TAG.md, the changes a reader must know, or none."""
+    path = root / 'docs/release-notes' / f'{tag}.md'
+    try:
+        text = path.read_text(encoding='utf-8').strip()
+    except FileNotFoundError:
+        return []
+    if not text:
+        raise ValueError(f'docs/release-notes/{tag}.md is empty')
+    return [*text.splitlines(), '']
+
+
 def notes(tag, root=ROOT):
     version = check_tag(tag, root)
     spec = spec_commit(root, 'loj-spec')
@@ -79,6 +92,7 @@ def notes(tag, root=ROOT):
     lines = [
         f'loj-validator {version}',
         '',
+        *changes(tag, root),
         '## 固定している仕様',
         '',
         f'- 次期仕様（既定）: [{SPEC_REPOSITORY}@{spec[:7]}](https://github.com/{SPEC_REPOSITORY}/tree/{spec})（`SPEC_COMMIT` = `{spec}`）',
