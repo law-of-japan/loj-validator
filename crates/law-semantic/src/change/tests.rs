@@ -285,6 +285,110 @@ fn non_utf8_message_is_a_chg03_error() {
     );
 }
 
+/// A tree of `(mode, path, object ID)` blobs; a path has at most one directory.
+fn tree(s: &Scratch, files: &[(&str, &str, &str)]) -> String {
+    let mut root = String::new();
+    let mut directories: BTreeMap<&str, String> = BTreeMap::new();
+    for (mode, path, blob) in files {
+        let (spec, name) = match path.split_once('/') {
+            Some((directory, name)) => (directories.entry(directory).or_default(), name),
+            None => (&mut root, *path),
+        };
+        spec.push_str(&format!("{mode} blob {blob}\t{name}\n"));
+    }
+    for (directory, spec) in directories {
+        let id = s.run(&["mktree"], Some(spec.as_bytes()));
+        root.push_str(&format!("040000 tree {id}\t{directory}\n"));
+    }
+    s.run(&["mktree"], Some(root.as_bytes()))
+}
+
+/// The change check of a commit declared `kind` that adds `added` to a tree
+/// holding only `manifest`.
+fn check_added(
+    repository: RepositoryKind,
+    kind: &str,
+    manifest: &str,
+    added: impl Fn(&Scratch) -> Vec<(String, String)>,
+) -> Report {
+    let s = Scratch::new();
+    let small = s.run(&["hash-object", "-w", "--stdin"], Some(b"x\n"));
+    let added = added(&s);
+    let mut files = vec![("100644", manifest, small.as_str())];
+    let before = tree(&s, &files);
+    files.extend(
+        added
+            .iter()
+            .map(|(path, blob)| ("100644", path.as_str(), blob.as_str())),
+    );
+    let after = tree(&s, &files);
+    let base = s.run(&["commit-tree", &before, "-m", "base"], None);
+    let message = format!("Add\n\nLoJ-Change: {kind}");
+    let head = s.run(&["commit-tree", &after, "-p", &base, "-m", &message], None);
+    check_repository(&s.bundle_head(&head), Some(&base), &head, None, repository)
+}
+
+/// Nine 16 MiB files, over the 128 MiB total, below `directory`.
+fn nine_full_files(s: &Scratch, directory: &str) -> Vec<(String, String)> {
+    let full = s.run(
+        &["hash-object", "-w", "--stdin"],
+        Some(&vec![b'x'; 16 * 1024 * 1024]),
+    );
+    (0..9)
+        .map(|i| (format!("{directory}/{i}.jpg"), full.clone()))
+        .collect()
+}
+
+/// One file over 16 MiB below `directory`.
+fn one_oversized_file(s: &Scratch, directory: &str) -> Vec<(String, String)> {
+    let big = s.run(
+        &["hash-object", "-w", "--stdin"],
+        Some(&vec![b'x'; 16 * 1024 * 1024 + 1]),
+    );
+    vec![(format!("{directory}/big.jpg"), big)]
+}
+
+/// CHG-01: files outside the canonical data are not subject to any change
+/// kind's check, so their size does not stop it.
+#[test]
+fn files_outside_the_canonical_data_do_not_use_the_input_budget() {
+    for (repository, manifest) in [
+        (RepositoryKind::Law, "history.yaml"),
+        (RepositoryKind::Registry, "space.yaml"),
+    ] {
+        for files in [nine_full_files, one_oversized_file] {
+            let r = check_added(repository, "auxiliary", manifest, |s| files(s, "docs"));
+            assert_eq!(
+                result(&r),
+                ResultValue::Pass,
+                "{repository:?}: {:?}",
+                r.diagnostics
+            );
+        }
+    }
+}
+
+/// The canonical data keeps its limits: over them the check is incomplete.
+#[test]
+fn canonical_data_over_the_input_budget_leaves_the_check_incomplete() {
+    for (repository, manifest, directory) in [
+        (RepositoryKind::Law, "history.yaml", "versions"),
+        (RepositoryKind::Registry, "space.yaml", "records"),
+    ] {
+        for files in [nine_full_files, one_oversized_file] {
+            let r = check_added(repository, "metadata", manifest, |s| files(s, directory));
+            assert_eq!(result(&r), ResultValue::Incomplete, "{repository:?}");
+            assert!(
+                r.diagnostics
+                    .iter()
+                    .any(|d| d.message.contains("input budget")),
+                "{:?}",
+                r.diagnostics
+            );
+        }
+    }
+}
+
 /// Cancellation observed while walking the exported files is reported as a
 /// cancellation, not as a git or file-system failure.
 #[test]

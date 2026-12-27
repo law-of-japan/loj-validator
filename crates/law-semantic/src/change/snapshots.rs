@@ -82,9 +82,9 @@ pub(super) fn read_snapshot<'b>(
     commit: &str,
     repository: Option<RepositoryKind>,
 ) -> Result<Snapshot<'b>, ExportError> {
-    let (dir, mut executable, mut links) = match repository {
-        Some(_) => {
-            let tree = b.export_tree_listing_links(commit)?;
+    let (dir, executable, links) = match repository {
+        Some(layout) => {
+            let tree = b.export_canonical(commit, layout)?;
             (tree.directory, tree.executable, tree.links)
         }
         None => {
@@ -92,10 +92,6 @@ pub(super) fn read_snapshot<'b>(
             (dir, executable, BTreeMap::new())
         }
     };
-    if let Some(layout) = repository {
-        executable.retain(|path| layout.canonical(path));
-        links.retain(|path, _| layout.canonical(path));
-    }
     let mut files = BTreeMap::new();
     let mut documents = BTreeMap::new();
     let mut invalid = BTreeMap::new();
@@ -121,9 +117,6 @@ pub(super) fn read_snapshot<'b>(
                     })?
                     .to_string_lossy()
                     .replace('\\', "/");
-                if repository.is_some_and(|r| !r.canonical(&relative)) {
-                    continue;
-                }
                 if relative.ends_with(".yaml") {
                     let kind = crate::common::kind_prefix(&path);
                     let violation = match crate::common::parse_yaml_bytes(bytes.clone(), kind) {
