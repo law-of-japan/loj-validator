@@ -186,11 +186,12 @@ so this migration introduces no further shared layer.
   non-regular entries stop the check as incomplete. The exported tree is
   checked before anything is written: safe, portable, case-distinct names, regular
   files only, 16 MiB per file, 128 MiB and 100,000 files in all. The change
-  check exports only the canonical data files of the selected layout (CHG-01).
-  The size limits bound what is read, so there they count only those files;
-  the name, entry-mode, case-collision and 100,000-file checks still cover the
-  whole tree. Fixed-reference resolution exports the whole tree, so every file
-  counts toward its size limits.
+  check and fixed-reference resolution export only the canonical data files of
+  the repository layout (CHG-01). The size limits bound what is read, so they
+  count only those files; the name, entry-mode, case-collision and 100,000-file
+  checks still cover the whole tree. A symbolic link or a submodule anywhere
+  leaves a fixed reference not fetched; the change check lists those in the
+  canonical data and judges them by their mode (CHG-02).
   Export reads the checked object IDs with one `git cat-file --batch` process,
   keeps at most 128 MiB of blob data plus batch headers in memory, verifies its
   response sizes, and shares a 120 s deadline across tree listing,

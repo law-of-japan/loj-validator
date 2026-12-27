@@ -184,7 +184,7 @@ pub(super) fn split_rule(common: &str, v3: &'static str, earlier: &'static str) 
 /// (`policy::common_of`), or common/v1alpha1 when the tree cannot be read.
 /// Its tree is not checked, so a refused tree is not noted here.
 fn own_common(b: &Bundle, commit: &str, repository: RepositoryKind) -> &'static str {
-    match snapshots::read_snapshot(b, commit, Some(repository)) {
+    match snapshots::read_snapshot(b, commit, repository, crate::git::Links::List) {
         Ok(after) => policy::common_of(&Snapshot::default(), &after),
         Err(_) => COMMON,
     }

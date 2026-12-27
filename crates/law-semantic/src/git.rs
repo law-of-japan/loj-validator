@@ -720,30 +720,28 @@ impl Bundle {
     /// Returns the directory and the paths whose Git file mode is executable
     /// (`100755`): the written files do not carry the mode on every file system,
     /// so it is taken from the tree listing (CHG-02 compares it for `auxiliary`).
+    #[cfg(test)]
     pub fn export_tree(&self, commit: &str) -> Result<(PathBuf, BTreeSet<String>), ExportError> {
-        self.export_with_limit(commit, GIT_TIMEOUT, None)
+        self.export_with_limit(commit, GIT_TIMEOUT, None, Links::Refuse)
             .map(|t| (t.directory, t.executable))
     }
 
-    /// [`Bundle::export_tree`] of the canonical data files of `layout` (CHG-01)
-    /// for the change check, with two differences.
+    /// Write the canonical data files of `layout` (CHG-01) in the tree of
+    /// `commit` to a fresh directory, byte for byte. Files outside the
+    /// canonical data are left out of the result. They are never read or
+    /// written, so the size limits, which bound what is read, do not count
+    /// them. `links` says what a symbolic link or a submodule does.
     ///
-    /// - Files outside the canonical data are left out of the result. They are
-    ///   never read or written, so the size limits, which bound what is read,
-    ///   do not count them.
-    /// - Symbolic links (`120000`) and submodules (`160000`) are listed in
-    ///   [`ExportedTree::links`] instead of refusing the tree. They are still
-    ///   never followed, read or written: the change check judges them by their
-    ///   mode alone (CHG-02).
-    ///
-    /// Every other refusal and limit covers the whole tree, as before: unsafe or
-    /// non-UTF-8 names, unsupported entries, case collisions, the entry count.
+    /// Every other refusal and limit covers the whole tree and is checked
+    /// before anything is written: unsafe or non-UTF-8 names, unsupported
+    /// entries, case collisions, the entry count.
     pub(crate) fn export_canonical(
         &self,
         commit: &str,
         layout: RepositoryKind,
+        links: Links,
     ) -> Result<ExportedTree, ExportError> {
-        self.export_with_limit(commit, GIT_TIMEOUT, Some(layout))
+        self.export_with_limit(commit, GIT_TIMEOUT, Some(layout), links)
     }
 
     fn export_with_limit(
@@ -751,6 +749,7 @@ impl Bundle {
         commit: &str,
         limit: std::time::Duration,
         layout: Option<RepositoryKind>,
+        link_policy: Links,
     ) -> Result<ExportedTree, ExportError> {
         use ExportError::{Environment, Io, Tree};
         let environment = |error| match error {
@@ -806,7 +805,7 @@ impl Bundle {
             }
             names.push(name.to_owned());
             let selected = layout.is_none_or(|l| l.canonical(name));
-            if layout.is_some() && matches!(mode, "120000" | "160000") {
+            if link_policy == Links::List && matches!(mode, "120000" | "160000") {
                 // Listed by mode and object ID only; never read or written.
                 let oid = meta
                     .split_whitespace()
@@ -911,6 +910,17 @@ impl Bundle {
             links,
         })
     }
+}
+
+/// What a symbolic link (`120000`) or a submodule (`160000`) in a tree does to
+/// its export. Neither is ever followed, read or written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Links {
+    /// The tree is refused, wherever the entry is.
+    Refuse,
+    /// The entry is listed in [`ExportedTree::links`] if it is in the canonical
+    /// data: the change check judges it by its mode alone (CHG-02).
+    List,
 }
 
 /// An exported tree.
@@ -1605,7 +1615,7 @@ pub(crate) mod tests {
         }
         assert_eq!(std::fs::read(out.join("empty")).unwrap(), b"");
         assert_eq!(
-            b.export_with_limit(&head, std::time::Duration::ZERO, None)
+            b.export_with_limit(&head, std::time::Duration::ZERO, None, Links::Refuse)
                 .map(|t| t.directory),
             Err(ExportError::Environment(GitError::Timeout(
                 std::time::Duration::ZERO
@@ -1639,7 +1649,9 @@ pub(crate) mod tests {
         ]);
         let b = Bundle::open(&path).unwrap();
         let head = b.branch("main").unwrap().unwrap();
-        let tree = b.export_canonical(&head, RepositoryKind::Law).unwrap();
+        let tree = b
+            .export_canonical(&head, RepositoryKind::Law, Links::List)
+            .unwrap();
         assert_eq!(
             tree.links.keys().map(String::as_str).collect::<Vec<_>>(),
             ["rebuild.yaml"]
@@ -1659,8 +1671,10 @@ pub(crate) mod tests {
                 .collect::<Vec<_>>(),
             ["history.yaml"]
         );
-        // The public export still refuses the tree.
-        assert!(b.export_tree(&head).is_err());
+        // Without listing them, the tree is refused.
+        assert!(b
+            .export_canonical(&head, RepositoryKind::Law, Links::Refuse)
+            .is_err());
         for entries in [
             &[("120000", "blob", "..")][..],
             &[("120000", "blob", "a:b")][..],
@@ -1679,7 +1693,8 @@ pub(crate) mod tests {
             };
             let head = b.branch("main").unwrap().unwrap();
             assert!(
-                b.export_canonical(&head, RepositoryKind::Law).is_err(),
+                b.export_canonical(&head, RepositoryKind::Law, Links::List)
+                    .is_err(),
                 "{entries:?}"
             );
             assert!(b.exports.borrow().is_empty(), "nothing was written");
