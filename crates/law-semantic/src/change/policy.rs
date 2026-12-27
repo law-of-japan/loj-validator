@@ -66,9 +66,9 @@ fn version_file(path: &str) -> Option<(&str, &str)> {
 /// repository) and REG-01 (a registry repository). Every other file of the
 /// canonical branch (CI configuration, generators, documents) is outside the
 /// canonical data and is not subject to any change kind's check.
-/// The change-check loader filters snapshots to the selected layout before
-/// applying this policy. Fixed-reference resolution uses an unfiltered snapshot
-/// and never applies change policy.
+/// The change-check loader exports only the files of the selected layout, so
+/// its snapshots hold no other file. Fixed-reference resolution uses an
+/// unfiltered snapshot and never applies change policy.
 pub(super) fn canonical(path: &str) -> bool {
     use crate::checks::RepositoryKind;
     RepositoryKind::Law.canonical(path) || RepositoryKind::Registry.canonical(path)
@@ -94,8 +94,9 @@ fn entry<'a>(s: &'a Snapshot, path: &str) -> Option<(&'a str, &'a [u8])> {
 /// CHG-02 `auxiliary`: the canonical data files are identical before and
 /// after: none is added, removed or renamed, and each keeps its bytes and its
 /// Git file mode. No AST is compared.
-/// `files` always lists the whole tree: an export over the input budget is
-/// refused as a whole (the check is then incomplete), never truncated.
+/// `files` always lists all canonical data files: a tree whose canonical data
+/// is over the input budget is refused as a whole (the check is then
+/// incomplete), never truncated.
 pub(super) fn auxiliary(
     change: &Change<'_>,
     before: &Snapshot,
