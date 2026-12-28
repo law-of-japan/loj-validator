@@ -3,7 +3,7 @@ use super::snapshots::read_snapshot;
 use super::*;
 use crate::common::ResultValue;
 use crate::git::tests::Scratch;
-use crate::git::ExportError;
+use crate::git::{ExportError, Links};
 
 fn result(r: &Report) -> ResultValue {
     r.results.iter().find(|(c, _)| *c == CH).unwrap().1
@@ -221,14 +221,14 @@ fn asts_tell_unbuildable_revisions_from_unchecked_packages() {
     }
     // An unsupported schemaVersion is unprocessable (VAL-04): the revision
     // is not known to be unable to build an AST (CHG-04).
-    let mut s = read_snapshot(&b, &commit, Some(RepositoryKind::Law)).unwrap();
+    let mut s = read_snapshot(&b, &commit, RepositoryKind::Law, Links::List).unwrap();
     let law = s.directory.join(&s.packages[id]);
     std::fs::write(&law, "schemaVersion: loj/v9\n").unwrap();
     s.build_asts(|_| true);
     assert!(matches!(s.asts.get(id), Some(Ast::Unprocessable(_))));
     // A package check that does not complete for another reason (a file
     // that cannot be read) leaves it undetermined.
-    let mut s = read_snapshot(&b, &commit, Some(RepositoryKind::Law)).unwrap();
+    let mut s = read_snapshot(&b, &commit, RepositoryKind::Law, Links::List).unwrap();
     let law = s.directory.join(&s.packages[id]);
     std::fs::remove_file(&law).unwrap();
     std::fs::create_dir(&law).unwrap();
@@ -394,15 +394,14 @@ fn canonical_data_over_the_input_budget_leaves_the_check_incomplete() {
 #[test]
 fn snapshot_cancellation_is_its_own_kind() {
     let s = Scratch::new();
-    let b = Bundle::open(&s.bundle(&[("100644", "blob", "law.yaml")])).unwrap();
+    let b = Bundle::open(&s.bundle(&[("100644", "blob", "history.yaml")])).unwrap();
     let head = b.branch("main").unwrap().unwrap();
-    let (whole, checkpoints) =
-        crate::cancellation::test_hook::run(None, || read_snapshot(&b, &head, None).is_ok());
+    let read = || read_snapshot(&b, &head, RepositoryKind::Law, Links::Refuse);
+    let (whole, checkpoints) = crate::cancellation::test_hook::run(None, || read().is_ok());
     assert!(whole);
     assert!(checkpoints > 0, "the walk has checkpoints");
     for at in 1..=checkpoints {
-        let (result, _) =
-            crate::cancellation::test_hook::run(Some(at), || read_snapshot(&b, &head, None));
+        let (result, _) = crate::cancellation::test_hook::run(Some(at), read);
         assert!(
             matches!(result, Err(ExportError::Cancelled)),
             "checkpoint {at}: {:?}",

@@ -604,4 +604,87 @@ mod tests {
             f.items
         );
     }
+
+    /// The findings and the result of resolving a revision of a commit whose
+    /// tree holds `history.yaml`, `outside` at the root, and `inside` below
+    /// `versions/`, each as `(mode, name, contents)`.
+    fn resolve_with(
+        outside: &[(&str, &str, &[u8])],
+        inside: &[(&str, &str, &[u8])],
+    ) -> (Findings, Value) {
+        let s = crate::git::tests::Scratch::new();
+        let entries = |files: &[(&str, &str, &[u8])]| -> String {
+            files
+                .iter()
+                .map(|(mode, name, contents)| {
+                    let blob = s.run(&["hash-object", "-w", "--stdin"], Some(contents));
+                    format!("{mode} blob {blob}\t{name}\n")
+                })
+                .collect()
+        };
+        let history = format!(
+            "schemaVersion: {}\nrevisions:\n- id: b7k2m9qd\n  status: active\n",
+            crate::repository::HISTORY
+        );
+        let mut root = entries(&[("100644", "history.yaml", history.as_bytes())]);
+        root.push_str(&entries(outside));
+        if !inside.is_empty() {
+            let versions = s.run(&["mktree"], Some(entries(inside).as_bytes()));
+            root.push_str(&format!("040000 tree {versions}\tversions\n"));
+        }
+        let tree = s.run(&["mktree"], Some(root.as_bytes()));
+        let b = Bundle::open(&s.bundle_tree(&tree)).unwrap();
+        let reference = "loj:loj/a/b7k2m9qd";
+        let mut f = Findings::default();
+        let mut out = json!({"result": "error"});
+        let p = parse(reference).unwrap();
+        resolve_in(&b, &p, "a", "main", reference, &mut f, &mut out);
+        (f, out)
+    }
+
+    fn assert_not_fetched((f, out): &(Findings, Value), why: &str) {
+        assert_eq!(out["result"], "notFetched", "{out}");
+        assert!(
+            f.items
+                .iter()
+                .any(|(_, d)| d.class == Class::Undetermined && d.message.contains(why)),
+            "{why}: {:?}",
+            f.items
+        );
+    }
+
+    /// FIXREF-03: a fixed reference resolves to `history.yaml` and the version
+    /// package at the commit, so the size of other files does not stop it. The
+    /// canonical data keeps its limits.
+    #[test]
+    fn only_canonical_data_uses_the_input_budget() {
+        let full = vec![b'x'; 16 * 1024 * 1024];
+        let big = vec![b'x'; 16 * 1024 * 1024 + 1];
+        let names: Vec<String> = (0..9).map(|i| format!("{i}.jpg")).collect();
+        let nine: Vec<_> = names
+            .iter()
+            .map(|name| ("100644", name.as_str(), full.as_slice()))
+            .collect();
+        for files in [&nine[..], &[("100644", "big.jpg", big.as_slice())]] {
+            let (f, out) = resolve_with(files, &[]);
+            assert_eq!(out["result"], "resolved", "{out} {:?}", f.items);
+            assert_not_fetched(&resolve_with(&[], files), "input budget");
+        }
+    }
+
+    /// A link is refused wherever it is in the tree, also outside the
+    /// canonical data, and so are unsafe names there.
+    #[test]
+    fn links_and_unsafe_names_refuse_the_whole_tree() {
+        let link: &[_] = &[("120000", "link", b"x".as_slice())];
+        assert_not_fetched(&resolve_with(link, &[]), "unsupported tree entry");
+        assert_not_fetched(&resolve_with(&[], link), "unsupported tree entry");
+        let unsafe_name: &[_] = &[("100644", "a:b", b"x".as_slice())];
+        assert_not_fetched(&resolve_with(unsafe_name, &[]), "tree refused");
+        let case: &[_] = &[
+            ("100644", "A.jpg", b"x".as_slice()),
+            ("100644", "a.jpg", b"x".as_slice()),
+        ];
+        assert_not_fetched(&resolve_with(case, &[]), "differing only by case");
+    }
 }

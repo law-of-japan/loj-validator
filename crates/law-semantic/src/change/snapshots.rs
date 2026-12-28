@@ -2,7 +2,7 @@
 use super::{Change, RepositoryKind, CH};
 use crate::common::findings::Findings;
 use crate::common::{load_yaml, Check, Class, Loaded, ResultValue};
-use crate::git::{Bundle, ExportError};
+use crate::git::{Bundle, ExportError, ExportedTree, Links};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -46,8 +46,8 @@ pub(crate) struct Snapshot<'b> {
     /// Symbolic links (`120000`) and submodules (`160000`) of the canonical
     /// data: path -> (mode, object ID). They are not in `files`: the export
     /// never follows, reads or writes them (CHG-02 judges them by mode).
-    /// Entries outside the canonical data are not kept. Only the snapshots of
-    /// a selected layout list them; an unfiltered snapshot refuses the tree.
+    /// Entries outside the canonical data are not kept. Only the change check
+    /// lists them; for a fixed reference they refuse the tree.
     pub links: BTreeMap<String, (String, String)>,
     pub documents: BTreeMap<String, Value>,
     /// The YAML files that violate CORE-03, with the version read from their
@@ -66,10 +66,11 @@ pub(crate) struct Snapshot<'b> {
     pub(super) bundle: PhantomData<&'b Bundle>,
 }
 
-/// A snapshot whose history manifest is usable; an unusable one is a refused
-/// tree (`ExportError::Tree`).
+/// The snapshot of a law repository for resolving a fixed reference. Its
+/// history manifest is usable; an unusable one is a refused tree
+/// (`ExportError::Tree`), and so is a tree with a link anywhere.
 pub(crate) fn snapshot<'b>(b: &'b Bundle, commit: &str) -> Result<Snapshot<'b>, ExportError> {
-    let mut snapshot = read_snapshot(b, commit, None)?;
+    let mut snapshot = read_snapshot(b, commit, RepositoryKind::Law, Links::Refuse)?;
     if let Some(e) = snapshot.manifest_error.take() {
         return Err(ExportError::Tree(e));
     }
@@ -80,18 +81,14 @@ pub(crate) fn snapshot<'b>(b: &'b Bundle, commit: &str) -> Result<Snapshot<'b>, 
 pub(super) fn read_snapshot<'b>(
     b: &'b Bundle,
     commit: &str,
-    repository: Option<RepositoryKind>,
+    repository: RepositoryKind,
+    links: Links,
 ) -> Result<Snapshot<'b>, ExportError> {
-    let (dir, executable, links) = match repository {
-        Some(layout) => {
-            let tree = b.export_canonical(commit, layout)?;
-            (tree.directory, tree.executable, tree.links)
-        }
-        None => {
-            let (dir, executable) = b.export_tree(commit)?;
-            (dir, executable, BTreeMap::new())
-        }
-    };
+    let ExportedTree {
+        directory: dir,
+        executable,
+        links,
+    } = b.export_canonical(commit, repository, links)?;
     let mut files = BTreeMap::new();
     let mut documents = BTreeMap::new();
     let mut invalid = BTreeMap::new();
@@ -150,7 +147,7 @@ pub(super) fn read_snapshot<'b>(
     let manifest = dir.join("history.yaml");
     let unreadable =
         |e: std::io::Error| ExportError::Io(format!("cannot read history.yaml at {commit}: {e}"));
-    let history_bytes = if repository == Some(RepositoryKind::Registry) {
+    let history_bytes = if repository == RepositoryKind::Registry {
         None
     } else {
         match std::fs::metadata(&manifest) {
@@ -175,7 +172,7 @@ pub(super) fn read_snapshot<'b>(
         directory: dir,
         bundle: PhantomData,
     };
-    if repository == Some(RepositoryKind::Registry) {
+    if repository == RepositoryKind::Registry {
         return Ok(snapshot);
     }
     match read_manifest(&snapshot.directory, snapshot.history_bytes.is_some()) {
@@ -297,7 +294,7 @@ pub(super) fn load_snapshot<'b>(
         }
         return Ok(());
     }
-    match read_snapshot(b, commit, Some(repository)) {
+    match read_snapshot(b, commit, repository, Links::List) {
         Ok(mut s) => {
             let needed = change.needs_ast(&s);
             s.build_asts(needed);

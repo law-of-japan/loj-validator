@@ -66,9 +66,9 @@ fn version_file(path: &str) -> Option<(&str, &str)> {
 /// repository) and REG-01 (a registry repository). Every other file of the
 /// canonical branch (CI configuration, generators, documents) is outside the
 /// canonical data and is not subject to any change kind's check.
-/// The change-check loader exports only the files of the selected layout, so
-/// its snapshots hold no other file. Fixed-reference resolution uses an
-/// unfiltered snapshot and never applies change policy.
+/// The snapshot loader exports only the files of the selected layout, so a
+/// snapshot holds no other file. Fixed-reference resolution reads one too, but
+/// never applies change policy.
 pub(super) fn canonical(path: &str) -> bool {
     use crate::checks::RepositoryKind;
     RepositoryKind::Law.canonical(path) || RepositoryKind::Registry.canonical(path)
