@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `0f8c4ec63250ff04d0c4b785f4b5c11601a114f2`, vendored as
+Target: loj-spec commit `4594163d9dc8af1a5240d82e78a092fc1cc2ad61`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -339,7 +339,12 @@ its node must still be below 第二条), a division with an article, ranges of
 other units, captions, appendices (別表), the supplements of amending laws and
 content descriptions are undetermined; a part named by content may name any
 node. Each supplied ID is checked for existence first, and the label is
-aligned only when all exist. Scope node diagnostics use
+aligned only when all exist. The Scopes are those of the items in a revision's
+`basis` and, in loj-history/v1alpha2, the `scope` and each `provisions` of its
+conditions of application (HIST-07), compared with the package of the revision
+that has the condition (TYPE-08). An empty or mistyped `provisions` is HIST-07.
+Whether a provision is a condition of application, and whether the survey was
+complete, is not checked, as the specification says. Scope node diagnostics use
 the common version of the combination: common/v1alpha3 for a v1alpha4 AST,
 common/v1alpha2 for a v1alpha3 AST and common/v1alpha1 for a v1alpha2 AST.
 Under common/v1alpha3 the label is read by its own rules (`ScopeRules::V3`):
@@ -611,7 +616,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 1,027 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 1,032 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are

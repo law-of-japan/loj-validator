@@ -279,6 +279,13 @@
                     "scope": {
                       "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Scope"
                     },
+                    "provisions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "https://law-of-japan.github.io/loj-spec/schemas/common/v1alpha3/types.schema.json#/$defs/Scope"
+                      },
+                      "minItems": 1
+                    },
                     "text": {
                       "type": "string",
                       "minLength": 1

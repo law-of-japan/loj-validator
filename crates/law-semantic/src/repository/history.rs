@@ -33,6 +33,14 @@ pub(crate) fn classify(schema_path: &str, _instance: &str) -> (Check, &'static s
             "/properties/revisions/items/properties/applicability/allOf",
             "HIST-07",
         ),
+        (
+            "/properties/revisions/items/properties/applicability/properties/conditions/items/properties/provisions/minItems",
+            "HIST-07",
+        ),
+        (
+            "/properties/revisions/items/properties/applicability/properties/conditions/items/properties/provisions/type",
+            "HIST-07",
+        ),
         ("/properties/termination/items/allOf/0", "HIST-12"),
     ] {
         if schema_path.starts_with(path) {
