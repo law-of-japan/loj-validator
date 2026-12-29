@@ -23,7 +23,7 @@
   | Item | level=1のSubitem 0以上、List 0以上、Table 0以上、Amendment 0以上、Figure 0以上、text 1以上。SubitemとListの両方は持たない（LIST-02） | [DIR-02](05-directives.md#dir-02-対応入れ子空の禁止)、[LIST-02](09-structures.md#list-02-列記の範囲) |
   | Subitem | 次のlevelのSubitem 0以上、List 0以上、Table 0以上、Amendment 0以上、Figure 0以上、text 1以上（level 10は子のSubitemを持たない）。SubitemとListの両方は持たない（LIST-02） | [DIR-02](05-directives.md#dir-02-対応入れ子空の禁止)、[LIST-02](09-structures.md#list-02-列記の範囲) |
   | Amendment | text 1以上、その後にAmendmentContent ちょうど1。この順。`instruction`が`implicit`のものは、AmendmentContent ちょうど1だけ（[AMEND-01](09-structures.md)） | [AMEND-01](09-structures.md#amend-01-改正規定と改正内容) |
-  | AmendmentContent | rank 1〜5の分類・Articleの群、Paragraphの群、Itemの群、同じlevelのSubitemの群、Listの群、Tableの群のどれか一つ（計1以上）、またはtext ちょうど1（[AMEND-02](09-structures.md)）。改正内容の中のParagraph・Item・SubitemはAmendmentを子に持たない | [AMEND-02](09-structures.md#amend-02-改正内容の中身) |
+  | AmendmentContent | rank 1〜5の分類・Articleの群、Paragraphの群、Itemの群、同じlevelのSubitemの群、Listの群、Tableの群のどれか一つ（計1以上）、またはtext ちょうど1（[AMEND-02](09-structures.md)）。改正内容の中のParagraph・Item・Subitemは、AmendmentとFigureを子に持たない | [AMEND-02](09-structures.md#amend-02-改正内容の中身)、[DIR-02](05-directives.md#dir-02-対応入れ子空の禁止)（Figure） |
   | Table | Row 1以上 | [DIR-02](05-directives.md#dir-02-対応入れ子空の禁止) |
   | Row | Cell 1以上 | [DIR-02](05-directives.md#dir-02-対応入れ子空の禁止) |
   | Figure | 子なし、本文なし | [FIG-02](12-figures.md#fig-02-図の意味astと内容) |

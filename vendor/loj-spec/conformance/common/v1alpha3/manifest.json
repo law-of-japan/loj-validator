@@ -2349,6 +2349,79 @@
       },
       "expected": "conformance/common/v1alpha3/expected/common-120.json",
       "success": true
+    },
+    {
+      "id": "common-121",
+      "title": "本文を補わずに、本文の状態と欠落範囲の宣言だけを直す",
+      "requirements": [
+        "CHG-01",
+        "CHG-02",
+        "HIST-08"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/valid/common-121/repo.bundle",
+        "base": "211d4879840e7f966324c7c09994f00d8c9495a3",
+        "head": "b3c09c6069f547e790d16e4670a8b8dd1b892913"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-121.json",
+      "success": true
+    },
+    {
+      "id": "common-122",
+      "title": "本文の一部が欠けた版を含む属性の更新",
+      "requirements": [
+        "CHG-04",
+        "CHG-02"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/valid/common-122/repo.bundle",
+        "base": "b3c09c6069f547e790d16e4670a8b8dd1b892913",
+        "head": "096f323e911e99a6683b07ca1f0f4591925b33dc"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-122.json",
+      "success": true
+    },
+    {
+      "id": "common-123",
+      "title": "本文の一部が欠けた版のファイルの名前を書式変更で変える",
+      "requirements": [
+        "CHG-04",
+        "CHG-02"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/valid/common-123/repo.bundle",
+        "base": "096f323e911e99a6683b07ca1f0f4591925b33dc",
+        "head": "14d03c91da215591164a2ff961baf82b2b8864e0"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-123.json",
+      "success": true
+    },
+    {
+      "id": "common-124",
+      "title": "本文の一部が欠けた版の本文を、書式変更と宣言して変える",
+      "requirements": [
+        "CHG-04",
+        "CHG-02"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/invalid/common-124/repo.bundle",
+        "base": "14d03c91da215591164a2ff961baf82b2b8864e0",
+        "head": "65cc7223fb5bf5912dd1b82e93295df57639da1c"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-124.json",
+      "success": false
     }
   ]
 }

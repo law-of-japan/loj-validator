@@ -478,7 +478,7 @@ fn resolve_in(
     o.insert("commit".into(), json!(commit));
     if let Some(node) = &p.node {
         let path = crate::repository::history::package_path(rev);
-        let ast = match snap.asts.get(&p.revision) {
+        let ast = match snap.ast(&p.revision, COMMON) {
             Some(Ast::Built(a)) => a,
             // The package could not be checked: the node is not fetched, and
             // the package is not reported as invalid (VAL-04).

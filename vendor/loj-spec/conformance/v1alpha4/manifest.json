@@ -1393,6 +1393,70 @@
       },
       "expected": "conformance/v1alpha4/expected/pkg-085.json",
       "success": false
+    },
+    {
+      "id": "pkg-086",
+      "title": "改正内容の中の項の図",
+      "requirements": [
+        "FIG-01",
+        "DIR-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-086/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-086.json",
+      "success": false
+    },
+    {
+      "id": "pkg-087",
+      "title": "改正内容の中の条の項の図",
+      "requirements": [
+        "FIG-01",
+        "DIR-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-087/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-087.json",
+      "success": false
+    },
+    {
+      "id": "pkg-088",
+      "title": "改正内容の中の号の図",
+      "requirements": [
+        "FIG-01",
+        "DIR-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-088/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-088.json",
+      "success": false
+    },
+    {
+      "id": "pkg-089",
+      "title": "改正内容の中の細分の図",
+      "requirements": [
+        "FIG-01",
+        "DIR-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-089/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-089.json",
+      "success": false
     }
   ]
 }

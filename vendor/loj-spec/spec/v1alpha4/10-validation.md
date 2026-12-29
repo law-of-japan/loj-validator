@@ -12,7 +12,7 @@
 | MAN-01、MAN-02 | L0 | Manifestの形（未知のフィールドを含む）、パス |
 | MAN-03 | L0（読み込みの順序）、L1（ファイルの分割、項の形式の本則と直接の項の形式の附則のファイルの数、附属資料のブロックの閉鎖） | 所属の順序、分割 |
 | MD-01〜MD-04 | L1 | 構造領域、本文の保持、構造の外の本文、字間 |
-| HEAD-01〜HEAD-04、NUM-01 | L1 | 見出し、分類、scope、削除、番号 |
+| HEAD-01〜HEAD-05、NUM-01 | L1 | 見出し、分類、scope、削除、底本の誤りのある見出し、番号 |
 | DIR-01、DIR-02、DISP-01 | L1 | マーカーの字句、対応・入れ子・空の禁止、表示番号 |
 | AST-01、AST-02 | L1 | ASTの形と整合 |
 | AST-03 | 変更検査 | 旧版からのASTの対応表（`migration`の検査は[CHG-09](../common/v1alpha3/07-changes.md#chg-09-migrationの検査)） |
@@ -29,7 +29,7 @@
 | FIG-01、FIG-02 | L1 | 図の位置、図の意味ASTと内容 |
 
 - SRC-02（元の入力の保持）は、ファイルを書き出す機能を提供する実装への要件であり、どのレベルの規則でもない。
-- 一つの要件のうち、L1で検査するものと、原典と比べないと判定できず原典照合（L3）で確かめるものの分担は、各要件の本文による（[PARA-02](09-structures.md#para-02-項の見出し)、[PARA-03](09-structures.md#para-03-項の形式の本則)、[LIST-01](09-structures.md#list-01-列記)、[TABLE-01](09-structures.md#table-01-表の構造)、[TABLE-02](09-structures.md#table-02-行のkey)、[TABLE-03](09-structures.md#table-03-セル)、[AMEND-01](09-structures.md#amend-01-改正規定と改正内容)、[FIG-01](12-figures.md#fig-01-図の位置)）。
+- 一つの要件のうち、L1で検査するものと、原典と比べないと判定できず原典照合（L3）で確かめるものの分担は、各要件の本文による（[HEAD-05](04-headings.md#head-05-底本の誤りのある見出し)、[PARA-02](09-structures.md#para-02-項の見出し)、[PARA-03](09-structures.md#para-03-項の形式の本則)、[LIST-01](09-structures.md#list-01-列記)、[TABLE-01](09-structures.md#table-01-表の構造)、[TABLE-02](09-structures.md#table-02-行のkey)、[TABLE-03](09-structures.md#table-03-セル)、[AMEND-01](09-structures.md#amend-01-改正規定と改正内容)、[FIG-01](12-figures.md#fig-01-図の位置)）。
 - L0は、Manifestの構造と意味の制約、ファイルとencodingを検査する。CommonMarkの構文解析は失敗しない（どの文字列も文書として解析できる）ので、L0の規則を置かない。厳密なUTF-8でないバイト（デコードできないバイトの列を含む）は、読めない入力ではなくBASIC-02の違反とする。ただし、バイトの違反またはYAMLのデータモデルの違反（MAN-01）のある`law.yaml`の版を、`schemaVersion`の行からVAL-04の読み方で読めないときは処理不能とする（[VAL-04](../common/v1alpha3/03-validation.md#val-04-結果の値)）。CommonMarkの構文と法令の構造の区別はMD-03による。
 - L1は、法令の構造の規則、番号、表示、ID、AST、未対応の構造の申告の有無を検査する（上の表。レベルと規則の対応は[VAL-07](../common/v1alpha3/03-validation.md)）。L1の実行時に、入力の読み込みやManifestの検査を共通の処理として行っても、L0全体への適合を保証しない。
 - L2は、本文に付けた参照の印を検査する。印の構文はASTを使わずに、印の位置・参照先・範囲はL1の意味ASTで検査する。L1が合格でないときは、後者を判定不能とし、L2は構文の違反がなければ未完了になる。印がなければ対象なしとする（[REF-07](08-references.md)）。

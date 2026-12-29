@@ -184,8 +184,8 @@ fn cached_snapshots_build_asts_only_when_a_comparison_needs_them() {
     }
 }
 
-/// A revision whose package fails L1, or whose text is partial, cannot build
-/// an AST (CHG-04); a package whose check does not complete is undetermined.
+/// A revision whose package fails L1 cannot build an AST (CHG-04), nor, before
+/// common/v1alpha3, one whose text is partial; a package whose check does not complete is undetermined.
 #[test]
 fn asts_tell_unbuildable_revisions_from_unchecked_packages() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/loj-spec");
@@ -207,17 +207,22 @@ fn asts_tell_unbuildable_revisions_from_unchecked_packages() {
     let (b, commit) = open("common-041");
     let complete = snapshot(&b, &commit).unwrap();
     assert!(matches!(complete.asts.get(id), Some(Ast::Built(_))));
-    for (case_id, why) in [
-        ("common-048", "the package does not pass L1"),
-        ("common-049", "partial text"),
+    for (case_id, why, partial) in [
+        ("common-048", "the package does not pass L1", false),
+        ("common-049", "partial text", true),
     ] {
         let (b, commit) = open(case_id);
         let s = snapshot(&b, &commit).unwrap();
-        assert_eq!(
-            s.asts.get(id),
-            Some(&Ast::Unbuildable(why.into())),
-            "{case_id}"
-        );
+        // The commits that share a snapshot may differ in the common version:
+        // neither order of asking changes the answers.
+        for common in [COMMON, migration::COMMON, COMMON, "common/v1alpha2"] {
+            let ast = s.ast(id, common);
+            if partial && common == migration::COMMON {
+                assert!(matches!(ast, Some(Ast::Built(_))), "{case_id}");
+            } else {
+                assert_eq!(ast, Some(&Ast::Unbuildable(why.into())), "{case_id}");
+            }
+        }
     }
     // An unsupported schemaVersion is unprocessable (VAL-04): the revision
     // is not known to be unable to build an AST (CHG-04).

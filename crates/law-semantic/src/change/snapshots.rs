@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 pub(crate) enum Ast {
     /// The package passes L1.
     Built(Value),
-    /// The revision cannot build an AST (CHG-04): its text is partial, or its
-    /// package fails L0 or L1.
+    /// The revision cannot build an AST (CHG-04): its package fails L0 or L1,
+    /// or its text is partial under the earlier rules (see `Snapshot::ast`).
     Unbuildable(String),
     /// The package check did not complete (a file could not be read, a limit
     /// was reached, a version is not supported): whether the revision can
@@ -35,8 +35,10 @@ pub(crate) enum Ast {
 pub(crate) struct Snapshot<'b> {
     pub history: Option<Value>,
     pub history_bytes: Option<Vec<u8>>,
-    /// revision_id -> AST, or why there is none.
-    pub asts: BTreeMap<String, Ast>,
+    /// revision_id -> AST of the package, or why there is none, whatever the
+    /// status of the text. Read it with `ast`: whether a partial text is
+    /// compared depends on the commit, and commits share a snapshot.
+    pub(super) asts: BTreeMap<String, Ast>,
     /// revision_id -> package path.
     pub packages: BTreeMap<String, String>,
     pub files: BTreeMap<String, [u8; 32]>,
@@ -220,6 +222,29 @@ fn read_manifest(dir: &Path, present: bool) -> Result<(Option<Value>, Packages),
 }
 
 impl Snapshot<'_> {
+    /// CHG-04: the AST of revision `id` for a judgment under the common
+    /// version `common`. common/v1alpha3 compares the AST of a partial text
+    /// like any other; the earlier versions take a partial text as one that
+    /// cannot build an AST.
+    pub(crate) fn ast(&self, id: &str, common: &str) -> Option<&Ast> {
+        static PARTIAL: std::sync::LazyLock<Ast> =
+            std::sync::LazyLock::new(|| Ast::Unbuildable("partial text".into()));
+        let ast = self.asts.get(id)?;
+        let partial = || {
+            self.history
+                .as_ref()
+                .and_then(|h| h["revisions"].as_array())
+                .into_iter()
+                .flatten()
+                .any(|r| r["id"] == id && r["text"]["status"] == "partial")
+        };
+        Some(if common != super::migration::COMMON && partial() {
+            &PARTIAL
+        } else {
+            ast
+        })
+    }
+
     /// CHG-02: declared corrections/restorations do not build an AST. A cached
     /// commit may need that AST later, as the parent of a different change.
     pub(super) fn build_asts(&mut self, needed: impl Fn(&str) -> bool) {
@@ -244,32 +269,27 @@ impl Snapshot<'_> {
             if !needed(id) || self.asts.contains_key(id) {
                 continue;
             }
-            let ast = if revision["text"]["status"] == "partial" {
-                Ast::Unbuildable("partial text".into())
-            } else {
-                let pkg =
-                    crate::v1alpha2::check(&self.directory.join(path), &[Check::L0, Check::L1]);
-                match pkg.ast {
-                    Some(ast) => Ast::Built(ast),
-                    // A law.yaml that is missing or cannot be read has another
-                    // BASIC-01 reason; it leaves the AST undetermined.
-                    None if pkg
-                        .report
-                        .diagnostics
-                        .iter()
-                        .any(|d| d.code.ends_with("/unsupported-version")) =>
-                    {
-                        Ast::Unprocessable(format!(
-                            "{path} has a schemaVersion this checker does not process"
-                        ))
-                    }
-                    // L1 is incomplete whenever there is no AST; L0 tells a
-                    // package that fails from one that could not be checked.
-                    None if pkg.report.result(Check::L0) == Some(ResultValue::Incomplete) => {
-                        Ast::Undetermined("the package check did not complete".into())
-                    }
-                    None => Ast::Unbuildable("the package does not pass L1".into()),
+            let pkg = crate::v1alpha2::check(&self.directory.join(path), &[Check::L0, Check::L1]);
+            let ast = match pkg.ast {
+                Some(ast) => Ast::Built(ast),
+                // A law.yaml that is missing or cannot be read has another
+                // BASIC-01 reason; it leaves the AST undetermined.
+                None if pkg
+                    .report
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.code.ends_with("/unsupported-version")) =>
+                {
+                    Ast::Unprocessable(format!(
+                        "{path} has a schemaVersion this checker does not process"
+                    ))
                 }
+                // L1 is incomplete whenever there is no AST; L0 tells a
+                // package that fails from one that could not be checked.
+                None if pkg.report.result(Check::L0) == Some(ResultValue::Incomplete) => {
+                    Ast::Undetermined("the package check did not complete".into())
+                }
+                None => Ast::Unbuildable("the package does not pass L1".into()),
             };
             self.asts.insert(id.to_owned(), ast);
         }

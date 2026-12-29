@@ -529,8 +529,10 @@ fn glyph_positions(
     {
         return;
     }
-    let (Some(Ast::Built(a)), Some(Ast::Built(b))) = (before.asts.get(id), after.asts.get(id))
-    else {
+    let (Some(Ast::Built(a)), Some(Ast::Built(b))) = (
+        before.ast(id, change.common()),
+        after.ast(id, change.common()),
+    ) else {
         return;
     };
     let (ta, tb) = (Texts::from_ast(a), Texts::from_ast(b));
@@ -1116,7 +1118,7 @@ impl Change<'_> {
     ) -> bool {
         let missing = manifest_missing(snapshot, id);
         if !missing
-            && !matches!(snapshot.asts.get(id), Some(Ast::Unprocessable(_)))
+            && !matches!(snapshot.ast(id, self.common()), Some(Ast::Unprocessable(_)))
             && !snapshot.packages.get(id).is_some_and(|path| {
                 if let Some(version) = snapshot.invalid.get(path) {
                     return version.is_none();
@@ -1224,11 +1226,11 @@ impl Change<'_> {
     /// that cannot be built is never compared as equal.
     fn kept_asts(&self, before: &Snapshot, after: &Snapshot, f: &mut Findings) {
         let (commit, kind) = (self.commit, self.kind);
-        for (id, old) in &before.asts {
-            if !self.must_keep(id) {
+        for id in before.asts.keys() {
+            let Some(old) = before.ast(id, self.common()).filter(|_| self.must_keep(id)) else {
                 continue;
-            }
-            match (old, after.asts.get(id)) {
+            };
+            match (old, after.ast(id, self.common())) {
                 (Ast::Built(a), Some(Ast::Built(b))) => {
                     if a != b {
                         self.error(

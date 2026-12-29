@@ -729,6 +729,55 @@ fn format_on_an_uncomparable_version_fails_chg04_only_for_its_package_files() {
     }
 }
 
+/// CHG-04: a partial text is compared like any other under common/v1alpha3,
+/// unless its package fails L1, and never under the earlier versions.
+#[test]
+fn a_partial_text_is_compared_under_common_v1alpha3_only() {
+    let id = "b7k2m9qd";
+    let side = |ast: Ast| {
+        let mut s = with_packages(snapshot(json!({
+            "revisions": [{"id": id, "text": {"status": "partial"}}]
+        })));
+        for path in s.packages.values() {
+            s.files.insert(path.clone(), [9; 32]);
+        }
+        s.asts.insert(id.into(), ast);
+        s
+    };
+    let built = |n: u64| side(Ast::Built(json!({"root": n})));
+    let invalid = || side(Ast::Unbuildable("the package does not pass L1".into()));
+    let found = |common, before: &Snapshot, after: &Snapshot| {
+        let change = Change {
+            initial: false,
+            commit: "c",
+            at: "c",
+            kind: "metadata",
+            declared: &[],
+            reviewed: false,
+            common,
+        };
+        let mut f = Findings::default();
+        change.kept_asts(before, after, &mut f);
+        f.items
+            .iter()
+            .map(|(_, d)| (d.rule.clone(), d.class))
+            .collect::<Vec<_>>()
+    };
+    let note = [("CHG-04".to_owned(), Class::Undetermined)];
+    let v3 = "common/v1alpha3";
+    assert_eq!(found(v3, &built(1), &built(1)), []);
+    assert_eq!(
+        found(v3, &built(1), &built(2)),
+        [("CHG-02".to_owned(), Class::Error)]
+    );
+    assert_eq!(found(v3, &invalid(), &built(1)), note);
+    assert_eq!(found(v3, &built(1), &invalid()), note);
+    for common in [COMMON, "common/v1alpha2"] {
+        assert_eq!(found(common, &built(1), &built(1)), note);
+        assert_eq!(found(common, &built(1), &built(2)), note);
+    }
+}
+
 /// A package whose check did not complete (an unreadable file, a limit) is
 /// not a revision that cannot build an AST: a format commit changing it is
 /// not a CHG-04 violation, and the comparison is undetermined (CHG-02).

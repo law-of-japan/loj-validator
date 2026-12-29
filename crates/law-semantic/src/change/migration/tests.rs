@@ -496,6 +496,43 @@ fn a_manifest_missing_on_both_sides_is_unprocessable() {
     }
 }
 
+/// CHG-04 (common/v1alpha3): a partial text that passes L1 is compared by the
+/// move, although the commit before it, read by common/v1alpha1, shares the
+/// snapshot between them and cannot compare it.
+#[test]
+fn a_partial_text_is_compared_by_the_move() {
+    let repo = Repo::new("common-014");
+    let mut history: serde_json::Value =
+        crate::common::yaml::parse(&repo.show(C014_BASE, "history.yaml")).unwrap();
+    for r in history["revisions"].as_array_mut().unwrap() {
+        r["text"]["status"] = "partial".into();
+        r["text"]["gaps"] = serde_json::json!([{"text": "第二項"}]);
+    }
+    let edit = [("history.yaml", Some(format!("{history}\n")))];
+    let base = repo.commit(C014_BASE, &edit, "metadata");
+    let head = repo.commit(&base, &repo.moved(&base, Vec::new()), "migration");
+    assert_eq!(
+        errors(&repo.check(&base, &head)),
+        (ResultValue::Pass, Vec::new())
+    );
+    let range = repo.check(C014_BASE, &head);
+    assert_eq!(result(&range), ResultValue::Incomplete);
+    assert_eq!(range.diagnostics.len(), PACKAGES.len());
+    for d in &range.diagnostics {
+        assert_eq!(d.rule, "CHG-04", "{d:?}");
+        assert_eq!(d.schema_version, "common/v1alpha1", "{d:?}");
+        assert!(d.message.contains("partial text"), "{d:?}");
+    }
+    // A change of the recorded text is found.
+    let main = "versions/98mj5vgx/main.md";
+    let changed = repo.show(&base, main).replacen("。\n", "あ。\n", 1);
+    let r = repo.migrate(&base, &repo.moved(&base, vec![(main, Some(changed))]));
+    assert_eq!(
+        errors(&r).1,
+        ["the AST of revision 98mj5vgx after the migration is not the mapped AST"]
+    );
+}
+
 #[test]
 fn the_text_and_the_ast_are_kept() {
     let repo = Repo::new("common-014");
