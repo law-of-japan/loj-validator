@@ -36,9 +36,10 @@ pub(crate) struct Snapshot<'b> {
     pub history: Option<Value>,
     pub history_bytes: Option<Vec<u8>>,
     /// revision_id -> AST of the package, or why there is none, whatever the
-    /// status of the text. Read it with `ast`: whether a partial text is
-    /// compared depends on the commit, and commits share a snapshot.
-    pub(super) asts: BTreeMap<String, Ast>,
+    /// status of the text. The change check reads it with `ast`: whether a
+    /// partial text is compared depends on the commit, and commits share a
+    /// snapshot. A fixed reference reads it as it is (FIXREF-07).
+    pub(crate) asts: BTreeMap<String, Ast>,
     /// revision_id -> package path.
     pub packages: BTreeMap<String, String>,
     pub files: BTreeMap<String, [u8; 32]>,
@@ -222,11 +223,11 @@ fn read_manifest(dir: &Path, present: bool) -> Result<(Option<Value>, Packages),
 }
 
 impl Snapshot<'_> {
-    /// CHG-04: the AST of revision `id` for a judgment under the common
+    /// CHG-04: the AST of revision `id` for a comparison under the common
     /// version `common`. common/v1alpha3 compares the AST of a partial text
     /// like any other; the earlier versions take a partial text as one that
     /// cannot build an AST.
-    pub(crate) fn ast(&self, id: &str, common: &str) -> Option<&Ast> {
+    pub(super) fn ast(&self, id: &str, common: &str) -> Option<&Ast> {
         static PARTIAL: std::sync::LazyLock<Ast> =
             std::sync::LazyLock::new(|| Ast::Unbuildable("partial text".into()));
         let ast = self.asts.get(id)?;
