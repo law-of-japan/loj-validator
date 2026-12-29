@@ -1,0 +1,152 @@
+{
+  "ast": {
+    "schemaVersion": "loj/v1alpha4",
+    "law": {
+      "id": "20990101-act-1",
+      "title": "架空雲旗法",
+      "type": "act",
+      "number": "架空法律第一号",
+      "promulgatedAt": "2099-01-01",
+      "language": "ja"
+    },
+    "root": {
+      "kind": "Law",
+      "id": "20990101-act-1",
+      "number": null,
+      "display": "架空雲旗法",
+      "content": [
+        {
+          "kind": "MainProvision",
+          "id": "20990101-act-1/main",
+          "number": null,
+          "display": "",
+          "content": [
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/1",
+              "number": "1",
+              "display": "第一条",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/1/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "次の表のとおりとする。\n"
+                    },
+                    {
+                      "kind": "Table",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/table/1",
+                      "number": "1",
+                      "display": "",
+                      "content": [
+                        {
+                          "kind": "Row",
+                          "id": "20990101-act-1/main/article/1/paragraph/1/table/1/row/a001",
+                          "number": null,
+                          "display": "",
+                          "content": [
+                            {
+                              "kind": "Cell",
+                              "id": "20990101-act-1/main/article/1/paragraph/1/table/1/row/a001/cell/1",
+                              "number": "1",
+                              "display": "",
+                              "content": [
+                                {
+                                  "text": "旗竿\n"
+                                }
+                              ],
+                              "rubies": [
+                                {
+                                  "offset": 1,
+                                  "base": "竿",
+                                  "text": "ざお"
+                                }
+                              ]
+                            }
+                          ],
+                          "key": "a001"
+                        }
+                      ]
+                    }
+                  ],
+                  "numbering": "explicit"
+                },
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/1/paragraph/2",
+                  "number": "2",
+                  "display": "２",
+                  "content": [
+                    {
+                      "text": "２　架空雲法の一部を次のように改正する。\n"
+                    },
+                    {
+                      "kind": "Amendment",
+                      "id": "20990101-act-1/main/article/1/paragraph/2/amendment/1",
+                      "number": "1",
+                      "display": "",
+                      "content": [
+                        {
+                          "text": "「竿」を次のように改める。\n"
+                        },
+                        {
+                          "kind": "AmendmentContent",
+                          "id": "20990101-act-1/main/article/1/paragraph/2/amendment/1/content",
+                          "number": null,
+                          "display": "",
+                          "content": [
+                            {
+                              "text": "旗竿\n"
+                            }
+                          ],
+                          "rubies": [
+                            {
+                              "offset": 1,
+                              "base": "竿",
+                              "text": "ざお"
+                            }
+                          ]
+                        }
+                      ],
+                      "instruction": "explicit",
+                      "rubies": [
+                        {
+                          "offset": 1,
+                          "base": "竿",
+                          "text": "さお"
+                        }
+                      ]
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            }
+          ]
+        },
+        {
+          "kind": "AppendedMaterial",
+          "id": "20990101-act-1/appendix/flag",
+          "number": null,
+          "display": "別記",
+          "content": [
+            {
+              "text": "旗の寸法\n\n- 竿の長さ\n"
+            }
+          ],
+          "rubies": [
+            {
+              "offset": 8,
+              "base": "竿",
+              "text": "さお"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

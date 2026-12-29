@@ -158,6 +158,79 @@
       },
       "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-009.json",
       "success": false
+    },
+    {
+      "id": "glyph-010",
+      "title": "ルビの判読不能の字の注記",
+      "requirements": [
+        "GLYPH-02",
+        "GLYPH-04",
+        "RUBY-02"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha3/valid/glyph-010/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-010.json",
+      "success": true
+    },
+    {
+      "id": "glyph-011",
+      "title": "ないルビを指す注記",
+      "requirements": [
+        "GLYPH-02",
+        "GLYPH-04",
+        "RUBY-02"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha3/invalid/glyph-011/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-011.json",
+      "success": false
+    },
+    {
+      "id": "glyph-012",
+      "title": "ルビの順序のないルビの注記",
+      "requirements": [
+        "GLYPH-02",
+        "GLYPH-04",
+        "RUBY-02"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha3/invalid/glyph-012/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-012.json",
+      "success": false,
+      "rejectedBy": "schema"
+    },
+    {
+      "id": "glyph-013",
+      "title": "ルビの〓に注記がない",
+      "requirements": [
+        "GLYPH-02",
+        "GLYPH-04",
+        "RUBY-02"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-glyphs/v1alpha3/invalid/glyph-013/repo"
+      },
+      "expected": "conformance/loj-glyphs/v1alpha3/expected/glyph-013.json",
+      "success": false
     }
   ]
 }

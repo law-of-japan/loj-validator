@@ -482,6 +482,75 @@
       "expected": "conformance/loj-collation/v1alpha1/expected/coll-023.json",
       "success": false,
       "rejectedBy": "schema"
+    },
+    {
+      "id": "coll-024",
+      "title": "ルビを持つノードの翻字",
+      "requirements": [
+        "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03",
+        "RUBY-02"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-024/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-024.json",
+      "success": true
+    },
+    {
+      "id": "coll-025",
+      "title": "ルビの字だけが違う翻字",
+      "requirements": [
+        "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03",
+        "RUBY-02"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/invalid/coll-025/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-025.json",
+      "success": false
+    },
+    {
+      "id": "coll-026",
+      "title": "本文にあるルビのない翻字",
+      "requirements": [
+        "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03",
+        "RUBY-02"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/invalid/coll-026/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-026.json",
+      "success": false
     }
   ]
 }

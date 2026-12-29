@@ -35,6 +35,40 @@
               },
               "text": {
                 "type": "string"
+              },
+              "rubies": {
+                "$comment": "COLL-01: the same form as rubies of the semantic AST (RUBY-02). Omitted when the original has no ruby.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "base": {
+                      "type": "string",
+                      "minLength": 1,
+                      "not": {
+                        "pattern": "[\\r\\n]"
+                      }
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "not": {
+                        "pattern": "[\\r\\n]"
+                      }
+                    }
+                  },
+                  "required": [
+                    "offset",
+                    "base",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [

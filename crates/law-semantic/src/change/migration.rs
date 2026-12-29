@@ -15,8 +15,9 @@ const REBUILD_V1: &str = "loj-rebuild/v1alpha1";
 const REBUILD_V2: &str = "loj-rebuild/v1alpha2";
 
 /// The rows of the mapping table: (from, to, whether the source must hold
-/// no `lojref:`/`lojxref:` link). Every other pair, the reverse ones and
-/// those that keep the version included, has no mapping.
+/// no `lojref:`/`lojxref:` link). Under every row the source must hold no
+/// ruby tag. Every other pair, the reverse ones and those that keep the
+/// version included, has no mapping.
 const TABLE: [(&str, &str, bool); 2] = [
     ("loj/v1alpha2", "loj/v1alpha4", true),
     ("loj/v1alpha3", "loj/v1alpha4", false),
@@ -193,14 +194,14 @@ impl Change<'_> {
         };
         // The precondition reads the package before the move only, so it is
         // checked whenever that package passes L1, whatever the other side.
-        if no_links && matches!(before.asts.get(id), Some(Ast::Built(_))) {
-            match before.reference_links(id) {
-                Ok(false) => {}
-                Ok(true) => {
+        if matches!(before.asts.get(id), Some(Ast::Built(_))) {
+            match before.unmapped_notation(id, no_links) {
+                Ok(None) => {}
+                Ok(Some(what)) => {
                     self.error(
                         f,
                         "CHG-09",
-                        format!("{commit}: revision {id} has a lojref: or lojxref: link, which the {from} mapping does not allow"),
+                        format!("{commit}: revision {id} has a {what}, which the {from} mapping does not allow"),
                     );
                     return;
                 }
@@ -211,7 +212,7 @@ impl Change<'_> {
                         Class::Undetermined,
                         "CHG-09",
                         self.common(),
-                        format!("{commit}: links of revision {id} not checked: {e}"),
+                        format!("{commit}: links and ruby tags of revision {id} not checked: {e}"),
                         self.at,
                         "",
                     );
@@ -403,11 +404,12 @@ fn join(versions: &BTreeSet<&str>) -> String {
 }
 
 impl Snapshot<'_> {
-    /// Whether a Markdown document of the package of revision `id` holds a
-    /// `lojref:` or `lojxref:` link. The documents are those of its
+    /// What a Markdown document of the package of revision `id` holds that
+    /// the mapping table does not allow: a ruby tag, headings included, or
+    /// with `no_links` a `lojref:` or `lojxref:` link. The documents are those of its
     /// `law.yaml`, resolved as the package check resolves them; it is asked
     /// only of a package whose AST was built, so each can be read.
-    fn reference_links(&self, id: &str) -> Result<bool, String> {
+    fn unmapped_notation(&self, id: &str, no_links: bool) -> Result<Option<&'static str>, String> {
         let manifest = self.directory.join(format!("versions/{id}/law.yaml"));
         let law = self
             .documents
@@ -420,11 +422,14 @@ impl Snapshot<'_> {
             let path = paths.resolve(name).map_err(|e| e.message)?;
             let bytes = crate::common::read_limited(&path).map_err(|e| format!("{name}: {e}"))?;
             let text = crate::common::strict_text(bytes).map_err(|e| format!("{name}: {e}"))?;
-            if crate::v1alpha2::marks::has_reference_link(&text) {
-                return Ok(true);
+            if no_links && crate::v1alpha2::marks::has_reference_link(&text) {
+                return Ok(Some("lojref: or lojxref: link"));
+            }
+            if crate::v1alpha2::ruby::has_ruby_tag(&text) {
+                return Ok(Some("ruby tag"));
             }
         }
-        Ok(false)
+        Ok(None)
     }
 }
 

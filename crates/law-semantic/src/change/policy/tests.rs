@@ -863,3 +863,55 @@ fn collation_records_are_dependent_files() {
         Member::Dependent
     );
 }
+
+/// CHG-02: the shift warning is about notes on `text` and `display` only.
+/// After a ruby is added, the same index names another ruby.
+#[test]
+fn ruby_notes_are_not_checked_for_a_shift() {
+    let id = "b7k2m9qd";
+    let side = |text: &str, rubies: Value, note: Value| {
+        let mut s = snapshot(json!({}));
+        let ast = json!({"root": {"kind": "Paragraph", "id": "p", "display": "",
+            "content": [{"text": text}], "rubies": rubies}});
+        s.asts.insert(id.into(), Ast::Built(ast));
+        s.documents.insert(
+            format!("versions/{id}/glyphs.yaml"),
+            json!({"schemaVersion": crate::repository::GLYPHS_V3, "notes": [note]}),
+        );
+        s
+    };
+    let warnings = |field: Value| {
+        let note = |offset: u64| {
+            let mut n = json!({"id": "g1", "node": "p", "offset": offset, "recorded": "〓"});
+            for (k, v) in field.as_object().unwrap() {
+                n[k] = v.clone();
+            }
+            n
+        };
+        let before = side(
+            "旗〓",
+            json!([{"offset": 0, "base": "旗", "text": "は〓"}]),
+            note(1),
+        );
+        let after = side(
+            "白旗〓",
+            json!([{"offset": 0, "base": "白", "text": "し〓"},
+                   {"offset": 1, "base": "旗", "text": "は〓"}]),
+            note(1),
+        );
+        let change = Change {
+            initial: false,
+            commit: "c",
+            at: "c",
+            kind: "correction",
+            declared: &[id.into()],
+            reviewed: false,
+            common: COMMON,
+        };
+        let mut f = Findings::default();
+        glyph_positions(&change, &before, &after, id, &mut f);
+        f.items.len()
+    };
+    assert_eq!(warnings(json!({})), 1);
+    assert_eq!(warnings(json!({"field": "ruby", "ruby": 0})), 0);
+}

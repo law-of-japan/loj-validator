@@ -25,6 +25,7 @@
 | PARA-01〜PARA-03、TABLE-01〜TABLE-04、PRE-01、PRE-02、TOC-01 | L1 | 無番号の項、項の見出し、項の形式の本則、表、前文、制定文、目次 |
 | AMEND-01〜AMEND-03 | L1 | 改正規定と改正内容、改正内容の中身、改正規定の範囲 |
 | LIST-01、LIST-02 | L1 | 列記、列記の範囲 |
+| RUBY-01、RUBY-02 | L1 | ルビの記法、ルビの意味AST |
 
 - SRC-02（元の入力の保持）は、ファイルを書き出す機能を提供する実装への要件であり、どのレベルの規則でもない。
 - 一つの要件のうち、L1で検査するものと、原典と比べないと判定できず原典照合（L3）で確かめるものの分担は、各要件の本文による（[PARA-02](09-structures.md#para-02-項の見出し)、[PARA-03](09-structures.md#para-03-項の形式の本則)、[LIST-01](09-structures.md#list-01-列記)、[TABLE-01](09-structures.md#table-01-表の構造)、[TABLE-02](09-structures.md#table-02-行のkey)、[TABLE-03](09-structures.md#table-03-セル)、[AMEND-01](09-structures.md#amend-01-改正規定と改正内容)）。

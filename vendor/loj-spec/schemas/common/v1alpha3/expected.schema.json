@@ -144,7 +144,8 @@
               "field": {
                 "enum": [
                   "display",
-                  "text"
+                  "text",
+                  "ruby"
                 ]
               },
               "offset": {

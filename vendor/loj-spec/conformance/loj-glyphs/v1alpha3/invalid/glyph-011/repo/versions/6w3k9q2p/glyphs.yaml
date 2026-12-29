@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "loj-glyphs/v1alpha3",
+  "revision": "6w3k9q2p",
+  "notes": [
+    {
+      "id": "g1",
+      "node": "8ab2m4d9cd/main/article/1/paragraph/1",
+      "field": "ruby",
+      "ruby": 0,
+      "offset": 0,
+      "recorded": "〓",
+      "kind": "illegible",
+      "basis": "undetermined",
+      "evidence": [
+        {
+          "source": "primary",
+          "locator": "一頁"
+        }
+      ],
+      "verification": {
+        "state": "confirmed"
+      }
+    },
+    {
+      "id": "g2",
+      "node": "8ab2m4d9cd/main/article/1/paragraph/1",
+      "field": "ruby",
+      "ruby": 1,
+      "offset": 0,
+      "recorded": "〓",
+      "kind": "illegible",
+      "basis": "undetermined",
+      "evidence": [
+        {
+          "source": "primary",
+          "locator": "一頁"
+        }
+      ],
+      "verification": {
+        "state": "confirmed"
+      }
+    }
+  ]
+}

@@ -14,6 +14,7 @@ mod kind;
 pub(crate) mod l2;
 mod manifest;
 pub(crate) mod marks;
+pub(crate) mod ruby;
 mod syntax;
 pub(crate) use syntax::{align_scope, ScopeRules};
 
@@ -126,6 +127,8 @@ pub(super) struct Context {
     source_map: Map<String, Value>,
     links: Vec<marks::Link>,
     marks: Vec<marks::Mark>,
+    /// Rubies of the file being read; none before loj/v1alpha4.
+    rubies: ruby::Rubies,
     level: Check,
     /// The declared version; loj/v1alpha2 until the manifest has been read.
     version: Version,
@@ -144,6 +147,7 @@ impl Default for Context {
             source_map: Map::new(),
             links: Vec::new(),
             marks: Vec::new(),
+            rubies: ruby::Rubies::default(),
             level: Check::L0,
             version: Version::V1alpha2,
             incomplete: false,

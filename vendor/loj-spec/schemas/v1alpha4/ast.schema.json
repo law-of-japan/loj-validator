@@ -134,7 +134,7 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "$comment": "AST-01: the original Markdown, with each inline-link L2 reference mark (REF-02) replaced by its link text.",
+                    "$comment": "AST-01: the original Markdown, with each inline-link L2 reference mark (REF-02) replaced by its link text, and each ruby (RUBY-01) by its base characters.",
                     "type": "string",
                     "minLength": 1
                   }
@@ -196,6 +196,40 @@
             "pattern": "[\\r\\n]"
           },
           "description": "PARA-02: the caption line of a paragraph marked caption=present, as written (with the fullwidth parentheses, without the line ending). Present only on such paragraphs. The separate 'not' rejects a line ending even where '$' matches before a final newline (as in Python); JSON Schema has no end-of-string anchor, so do not remove it. The pattern does not check that the parentheses balance; that is the semantic check of PARA-02."
+        },
+        "rubies": {
+          "$comment": "RUBY-02: the rubies on the node's own text, in order. That base is the text at offset is a semantic check.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "base": {
+                "type": "string",
+                "minLength": 1,
+                "not": {
+                  "pattern": "[\\r\\n]"
+                }
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "not": {
+                  "pattern": "[\\r\\n]"
+                }
+              }
+            },
+            "required": [
+              "offset",
+              "base",
+              "text"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
@@ -453,6 +487,33 @@
               },
               "status": {
                 "const": "deleted"
+              }
+            }
+          }
+        },
+        {
+          "$comment": "RUBY-02: only a kind that may hold text (AST-01) has rubies.",
+          "if": {
+            "required": [
+              "rubies"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "Paragraph",
+                  "Item",
+                  "Subitem",
+                  "List",
+                  "Cell",
+                  "Amendment",
+                  "AmendmentContent",
+                  "EnactStatement",
+                  "Toc",
+                  "Preamble",
+                  "AppendedMaterial"
+                ]
               }
             }
           }

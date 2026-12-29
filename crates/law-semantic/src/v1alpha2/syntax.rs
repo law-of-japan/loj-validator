@@ -4,6 +4,7 @@
 use super::directives::marker;
 use super::directives::{parse_marker, Container, Marker};
 use super::kind::Kind;
+use super::ruby::Rubies;
 use super::Context;
 use crate::common::{
     markdown::{bare, incomplete_split_blocks, line_end, plain_heading},
@@ -29,7 +30,7 @@ use validation::{check_article_overlaps, structure};
 const MAX_DEPTH: usize = 64;
 
 /// Unicode 15.1 White_Space, fixed for MD-04 (25 code points).
-fn white_space(c: char) -> bool {
+pub(super) fn white_space(c: char) -> bool {
     matches!(c, '\u{0009}'..='\u{000d}' | '\u{0020}' | '\u{0085}' | '\u{00a0}' |
         '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' |
         '\u{202f}' | '\u{205f}' | '\u{3000}')
@@ -110,6 +111,9 @@ struct Node {
     rank: usize,
     implicit: bool,
     caption_present: bool,
+    /// PARA-02 (loj/v1alpha4): the caption line, read before rubies are
+    /// replaced, holds a ruby tag.
+    caption_ruby: bool,
     /// DISP-01 (loj/v1alpha4): the code points of a display number written
     /// without a separator.
     display_length: Option<usize>,
@@ -120,6 +124,8 @@ struct Node {
     colspan: Option<u64>,
     own_length: usize,
     content: Vec<Content>,
+    /// RUBY-02: `{offset, base, text}` of each ruby of the own text.
+    rubies: Vec<Value>,
     path: String,
     span: Range<usize>,
 }
@@ -142,6 +148,7 @@ impl Node {
             rank: 0,
             implicit: false,
             caption_present: false,
+            caption_ruby: false,
             display_length: None,
             caption: None,
             key: None,
@@ -150,6 +157,7 @@ impl Node {
             colspan: None,
             own_length: 0,
             content: Vec::new(),
+            rubies: Vec::new(),
             path: path.into(),
             span,
         }
@@ -200,6 +208,9 @@ fn export(nodes: &[Node], index: usize) -> Value {
             }
         }
         _ => {}
+    }
+    if !n.rubies.is_empty() {
+        v["rubies"] = json!(n.rubies);
     }
     v
 }
@@ -282,6 +293,7 @@ fn text(
         return;
     }
     let node = &mut nodes[index];
+    stray_tags(node, source, path, &span, ctx);
     let mut cursor = span.start;
     let first = ctx.links.partition_point(|link| link.span.end <= cursor);
     for link in ctx.links[first..]
@@ -291,22 +303,93 @@ fn text(
         if crate::cancellation::checkpoint() {
             return;
         }
-        append(node, source, path, cursor..link.span.start);
+        append(node, source, path, cursor..link.span.start, &ctx.rubies);
         let kept = link.project(
             source,
             span.clone(),
             node.own_length,
             &node.id,
             path,
+            &ctx.rubies,
             &mut ctx.marks,
         );
-        append(node, source, path, kept);
+        append(node, source, path, kept, &ctx.rubies);
         cursor = link.span.end;
     }
-    append(node, source, path, cursor..span.end);
+    append(node, source, path, cursor..span.end, &ctx.rubies);
 }
 
-fn append(node: &mut Node, source: &str, path: &str, span: Range<usize>) {
+/// RUBY-01: each ruby tag of a body is a part of a ruby. Tags in the caption
+/// line of a paragraph are PARA-02 instead. Tags with no ruby between them
+/// on one line are one finding.
+fn stray_tags(node: &mut Node, source: &str, path: &str, span: &Range<usize>, ctx: &mut Context) {
+    let tags = ctx.rubies.tags_in(span);
+    if tags.is_empty() {
+        return;
+    }
+    let mut caption = 0..0;
+    if node.caption_present
+        && node
+            .content
+            .iter()
+            .all(|c| matches!(c, Content::Text(t, _) if t.trim_matches(white_space).is_empty()))
+    {
+        let mut start = span.start;
+        for line in source[span.clone()].split_inclusive('\n') {
+            if !line.trim_matches(white_space).is_empty() {
+                caption = start..start + line.len();
+                break;
+            }
+            start += line.len();
+        }
+    }
+    let mut stray: Vec<Range<usize>> = Vec::new();
+    let mut joined = false;
+    for (tag, valid) in tags {
+        if caption.contains(&tag.start) {
+            node.caption_ruby = true;
+            continue;
+        }
+        if *valid {
+            joined = false;
+            continue;
+        }
+        match stray.last_mut() {
+            Some(last) if joined && !source[last.end..tag.start].contains('\n') => {
+                last.end = tag.end;
+            }
+            _ => stray.push(tag.clone()),
+        }
+        joined = true;
+    }
+    for tag in stray {
+        ctx.diag(
+            "RUBY-01",
+            "Ruby tag that is not part of <ruby>base<rt>reading</rt></ruby>",
+            path,
+            tag.start,
+            tag.end,
+        );
+    }
+}
+
+/// RUBY-02: append own text with each ruby replaced by its base.
+fn append(node: &mut Node, source: &str, path: &str, span: Range<usize>, rubies: &Rubies) {
+    let mut cursor = span.start;
+    for ruby in rubies.forms_in(&span) {
+        append_source(node, source, path, cursor..ruby.span.start);
+        node.rubies.push(json!({
+            "offset": node.own_length,
+            "base": source[ruby.base.clone()],
+            "text": source[ruby.text.clone()],
+        }));
+        append_source(node, source, path, ruby.base.clone());
+        cursor = ruby.span.end;
+    }
+    append_source(node, source, path, cursor..span.end);
+}
+
+fn append_source(node: &mut Node, source: &str, path: &str, span: Range<usize>) {
     if span.is_empty() {
         return;
     }
@@ -394,7 +477,7 @@ fn close(nodes: &mut [Node], index: usize, ctx: &mut Context) {
                 let caption = bare(line);
                 n.caption = Some(caption.into());
                 caption_span = Some((offset, line.len()));
-                if !caption_ok(caption) {
+                if n.caption_ruby || !caption_ok(caption) {
                     let p = positions.locate(offset, line.len());
                     ctx.diag(
                         "PARA-02",
@@ -950,19 +1033,42 @@ impl<'a> Builder<'a> {
             }
         }
         let raw = bare(&source[span.clone()]);
+        let ruby = !ctx.rubies.tags_in(span).is_empty();
+        // RUBY-01: the title of an appendix is compared as it is, and the
+        // label of a marked heading is not checked, so a ruby tag in them
+        // is reported here and the heading is still read.
+        let unchecked = ruby && (doc.appendix || marker.is_some());
+        if unchecked {
+            ctx.diag(
+                "RUBY-01",
+                "Ruby tag in an appendix title or a marked heading",
+                path,
+                span.start,
+                span.end,
+            );
+        }
         let label = ATX
             .captures(raw)
             .and_then(|c| c.get(1))
             .map(|m| m.as_str())
-            .filter(|l| token.plain && !l.ends_with(char::is_whitespace) && plain_heading(raw, l));
+            .filter(|l| {
+                unchecked
+                    || (token.plain && !l.ends_with(char::is_whitespace) && plain_heading(raw, l))
+            });
         let Some(label) = label else {
             unattached(
                 marker,
                 "heading marker on a line that is not a structural heading",
                 ctx,
             );
+            // RUBY-01: a ruby in a supplement heading is HEAD-03.
+            let supplement = ruby && {
+                let line = ctx.rubies.strip(source, span);
+                let label = bare(&line).trim_start_matches('#').trim();
+                !matches!(supplement_label(label), Supplement::No)
+            };
             ctx.diag(
-                "HEAD-01",
+                if supplement { "HEAD-03" } else { "HEAD-01" },
                 "Expected strict plain ATX heading",
                 path,
                 span.start,
@@ -1656,6 +1762,9 @@ pub(super) fn build(
                     return None;
                 }
             }
+        }
+        if ctx.version == super::Version::V1alpha4 {
+            ctx.rubies = super::ruby::scan(&documents[index].1);
         }
         builder.read(documents, index, ctx);
     }

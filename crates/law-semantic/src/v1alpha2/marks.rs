@@ -133,6 +133,7 @@ pub(crate) fn has_reference_link(source: &str) -> bool {
 impl Link {
     /// Slice a text fragment around the link delimiters. Record a mark
     /// once, even if its raw bytes intersect more than one fragment.
+    #[allow(clippy::too_many_arguments)]
     pub fn project(
         &self,
         source: &str,
@@ -140,6 +141,7 @@ impl Link {
         offset: usize,
         node: &str,
         path: &str,
+        rubies: &super::ruby::Rubies,
         marks: &mut Vec<Mark>,
     ) -> Range<usize> {
         let kept = if self.inline { &self.label } else { &self.span };
@@ -148,7 +150,8 @@ impl Link {
                 node: node.into(),
                 path: path.into(),
                 offset: offset + usize::from(!self.inline),
-                length: source[self.label.clone()].chars().count(),
+                // REF-07: a ruby in the label counts as its base.
+                length: rubies.length(source, &self.label),
                 span: self.span.clone(),
                 clause: self.clause,
                 form_ok: self.form_ok,

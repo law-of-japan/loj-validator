@@ -34,7 +34,7 @@ L4「他法令との参照整合性」の検査を、Record間の参照につい
 - 参照元のL1の意味ASTで、語句を持つノードと位置を得る。構文・配置違反はL1に属する。参照元のL1が合格せず位置を得られない場合（表示語句が空の場合を含む）は、区分に判定不能を報告し、その印の結果は列挙しない。
 - 印の`result`が`resolved`なら解決済みである。`nonexistent`（不存在確認済みのRecord）、`withdrawn`（撤回した版）、`self`（自身への誤った指定）、`missing`（ノードの不存在）、`invalidTarget`（種類・範囲の違反）は違反（`error`）とする。`unavailable`（未取得）、`noText`（本文なし）、`invalidAst`（参照先のL1不合格）、`uncertainTime`（時点または候補を確定できない）、`candidates`（分割または候補の結果が異なる）は判定不能（`undetermined`）とする。`unprocessable`（参照先のRecordが組に当たらない、読むファイルが処理不能、または候補の版パッケージの版が参照元の組と異なる。[CORE-05](01-overview.md#core-05-種類ごとの版と対応表)）は、違反とも判定不能ともせず、処理不能として区分を未完了にする。診断の規則は各段階の要件（[CLREF-01〜CLREF-03](11-clause-references.md)）とし（処理不能の理由の診断は[VAL-04](03-validation.md#val-04-結果の値)による）、区分の結果は[VAL-04](03-validation.md)による。
 - 報告の`clauseReferences`には印ごとに次を記録する。上記の位置を得られない場合を除き、印を落としたり、同じリンク先をまとめたりしてはならない（MUST NOT）。
-  - `from`は参照元の`space`、`record`（ID）、`revision`と、[REF-07](../../v1alpha4/08-references.md)と同じ`node`、`offset`、`length`である。両方の種類の印を表示語句に置き換えた後、子を除いた自身の本文の先頭から数える。登録空間の識別子が入力にないときだけ`space`を省く。
+  - `from`は参照元の`space`、`record`（ID）、`revision`と、[REF-07](../../v1alpha4/08-references.md)と同じ`node`、`offset`、`length`である。両方の種類の印を表示語句に、ルビを親字に置き換えた後（[RUBY-02](../../v1alpha4/11-ruby.md#ruby-02-ルビの意味ast)）、子を除いた自身の本文の先頭から数える。登録空間の識別子が入力にないときだけ`space`を省く。
   - `target`はCommonMarkが解いたリンク先の`lojxref:`より後の文字列である。`result`に加え、解決に使ったRecord ID（統合先を含む）を`records`、候補のrevision_idを`revisions`に重複なく列挙する。該当がなければ空配列とする。Recordの分割では分割元と分割先を`records`に、版の分割では分割先を`revisions`に列挙する。
   - `snapshots`は判定に使った登録台帳・参照元・参照先の記録版（`repository`と完全な`commit`）の集合である。記録版を特定できない入力では判明したものだけを挙げ、適合の主張の制限は[VAL-03](03-validation.md)による。
 

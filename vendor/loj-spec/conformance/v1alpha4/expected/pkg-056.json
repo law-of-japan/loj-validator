@@ -1,0 +1,88 @@
+{
+  "ast": {
+    "schemaVersion": "loj/v1alpha4",
+    "law": {
+      "id": "20990101-act-1",
+      "title": "架空雲旗法",
+      "type": "act",
+      "number": "架空法律第一号",
+      "promulgatedAt": "2099-01-01",
+      "language": "ja"
+    },
+    "root": {
+      "kind": "Law",
+      "id": "20990101-act-1",
+      "number": null,
+      "display": "架空雲旗法",
+      "content": [
+        {
+          "kind": "MainProvision",
+          "id": "20990101-act-1/main",
+          "number": null,
+          "display": "",
+          "content": [
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/1",
+              "number": "1",
+              "display": "第一条",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/1/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "次の雲を除く。\n"
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/item/1",
+                      "number": "1",
+                      "display": "一",
+                      "content": [
+                        {
+                          "text": "一　積雲\n"
+                        }
+                      ],
+                      "rubies": [
+                        {
+                          "offset": 0,
+                          "base": "一",
+                          "text": "ひと"
+                        },
+                        {
+                          "offset": 2,
+                          "base": "積雲",
+                          "text": "せきうん"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "本条の旗竿を除く。\n"
+                    }
+                  ],
+                  "numbering": "explicit",
+                  "rubies": [
+                    {
+                      "offset": 2,
+                      "base": "雲",
+                      "text": "くも"
+                    },
+                    {
+                      "offset": 12,
+                      "base": "竿",
+                      "text": "ざお"
+                    }
+                  ]
+                }
+              ],
+              "status": "active"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

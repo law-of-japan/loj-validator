@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "loj/v1alpha4",
+  "law": {
+    "id": "8ab2m4d9cd",
+    "title": "架空の法令",
+    "type": "act",
+    "number": "架空法律第一号",
+    "promulgatedAt": "1940-01-01",
+    "language": "ja"
+  },
+  "documents": [
+    {
+      "path": "main.md",
+      "parent": "main"
+    }
+  ]
+}

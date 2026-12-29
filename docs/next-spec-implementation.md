@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `9ae96ff53ff9c9a173a66c2a3ff19589d2aafa55`, vendored as
+Target: loj-spec commit `0f8c4ec63250ff04d0c4b785f4b5c11601a114f2`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -12,6 +12,7 @@ Target: loj-spec commit `9ae96ff53ff9c9a173a66c2a3ff19589d2aafa55`, vendored as
 | `common` | strict bytes, CORE-03 YAML, report, TimePoint arithmetic, schema-error mapping, version combinations | CORE-03, CORE-05, VAL-04, VAL-07, TIME-02/03 |
 | `v1alpha2` | L0, L1 of one `loj/v1alpha2` or `loj/v1alpha3` version package (built on the v1alpha1 pipeline) | BASIC, MAN, MD, HEAD, NUM, DIR, DISP, AST, SRC, ID, REF, PARA, TABLE, PRE, TOC, AMEND |
 | `v1alpha2/{marks,l2}` | L1 reserved scheme and opt-in L2 for one `loj/v1alpha3` package | AST-01, REF-02..08 |
+| `v1alpha2/ruby` | L1 ruby tags and `rubies` of one `loj/v1alpha4` package | RUBY-01, RUBY-02 |
 | `repository` | L0/L1 of every version, L3 `historyStructure`, L3 `evidence` | HIST, REV, TIME, TYPE, GLYPH |
 | `registry` | registry check of `loj-registry/v1alpha1`, `v1alpha2` and `v1alpha3` Records; Record resolution | REG, RID |
 | `xref` | L4 `relationResolution`, `relationConsistency`, `timeConsistency`, `displayConsistency`, `clauseReference` | XREF-01..06, CLREF-01..03 |
@@ -42,6 +43,10 @@ Explicit L3/sourceMatch (row 13) checks COLL-01 and SRCM-01. Node text comes
 from the L1 tree and excludes children. Only CRLF folds to LF. Differences
 strip the longest common prefix and then suffix in code points. Reports
 group nodes by revision and count matches and human confirmations separately.
+Rubies are compared only on a node whose `text` was judged equal: each recorded
+ruby takes the first unused transcribed one with the same position and base,
+both read after CRLF folding and after supplied characters were taken in, and
+every ruby that differs or has no partner is one `field: ruby` difference.
 TYPE-03 binds each digest to its own Source before any read. The local store
 is artifacts/<hex>.bin. Only --artifact-base enables an HTTPS fallback via
 curl with a caller-supplied directory, no redirects, no metadata URLs, and a
@@ -474,6 +479,18 @@ Since loj-spec 7d433b9 the following rules are also checked:
 REF-08 rejects CommonMark links with a case-insensitive `lojxref:` prefix at
 L1, including references and autolinks. They are never counted as L2 marks.
 
+For `loj/v1alpha4`, `v1alpha2/ruby.rs` finds the tags named `ruby`, `rt` or `rp`
+(any ASCII case, with attributes) that CommonMark reads as raw HTML. In an HTML
+block of any type it takes the earliest string of a raw HTML form each time, so
+tags in comments and attribute values do not count. Four inline tags with plain
+text between them, unchanged by CommonMark, are one ruby: the text keeps the
+base, and `rubies` holds the offset in the own text, the base and the reading.
+Fragments cover the base only, so source positions stay exact. Any other tag in
+a body is RUBY-01, one finding for each run of such tags on a line. Tags in
+a heading are HEAD-01 (HEAD-03 in a supplement heading), except that the title of an
+appendix and a heading with a `heading` marker are RUBY-01; tags in a caption line
+are PARA-02, judged on the original line. Earlier versions keep the tags as text.
+
 For `loj/v1alpha3`, CommonMark link events identify marks. Inline marks
 contribute only raw label Markdown to L1 text, including for CHG-02 and
 GLYPH-04. Source fragments retain original byte ranges. L2 counts code
@@ -499,7 +516,10 @@ never used to resolve references (RID-03).
 
 Each glyph-notes file is checked under the version it declares, and its diagnostics
 carry that version; without a notes file, GLYPH-02/03/11 cite v1alpha1, where they are
-the same. `loj-glyphs/v1alpha2` adds the K0-only exception of GLYPH-06: a note whose
+the same. A note of `loj-glyphs/v1alpha3` can name a ruby (`field: ruby` and its index,
+GLYPH-04). GLYPH-02/03/11 read the rubies only in combination 13, told by
+`loj-history/v1alpha2`, and cite v1alpha3 for them even without a notes file. The CHG-02
+warning about shifted notes leaves out notes on rubies. `loj-glyphs/v1alpha2` adds the K0-only exception of GLYPH-06: a note whose
 `recorded` text holds a K0-only compatibility ideograph must not be `selected`. A
 K0-only ideograph is one whose own IRG sources in the Unicode 15.1 Unihan data
 (VAL-08) are all `K0-` values of `kIRG_KSource`, at least one. The 256 such code
@@ -591,7 +611,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 999 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 1,027 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are
@@ -652,7 +672,8 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   mapping table is that of loj/v1alpha4: from loj/v1alpha2 (no link whose
   destination starts with `lojref:`/`lojxref:` in any ASCII case, found with
   CommonMark so code spans, images and unused definitions do not count) or
-  loj/v1alpha3, replacing the top-level AST `schemaVersion` only. Each
+  loj/v1alpha3, replacing the top-level AST `schemaVersion` only. From either
+  version, a ruby tag (RUBY-01), also in a heading, fails the precondition. Each
   package must exist before and after, all must come from one version and go
   to one version along a table row, and the mapped AST must equal the new AST.
   The precondition is checked whenever the old package passes L1; when either

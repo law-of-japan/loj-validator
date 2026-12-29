@@ -1,0 +1,4 @@
+# 第一条
+<!-- loj:paragraph number=1 -->
+旗<ruby>竿<rt>ざお</ruby>を置く。
+<!-- loj:end-paragraph -->
