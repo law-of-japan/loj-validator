@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `3b280f28577491c617010817b01506b79d5273e2`, vendored as
+Target: loj-spec commit `50843ca21929e34cceaa6269afee4bb6c133b84e`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.

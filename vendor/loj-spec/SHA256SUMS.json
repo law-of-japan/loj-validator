@@ -5295,14 +5295,14 @@
   "spec/v1alpha3/10-validation.md": "109be5a7126924e3481a4c987765be3a9748ab2702e7efdd0b3b60ff8eb196c4",
   "spec/v1alpha4/01-overview.md": "9ec46ee98e3bf0f087e896cd9af03fba648ff658585a9d169f55154050de5e02",
   "spec/v1alpha4/02-manifest.md": "e99b44b0eb6c2ca7a2187080b5bcff7cdeb567cace094229125728adee108af1",
-  "spec/v1alpha4/03-markdown.md": "14339bd31109c443ea2c2a23556d5e9fafe5a5b9abd48703e5b8a7ee97ada202",
+  "spec/v1alpha4/03-markdown.md": "c7246e2a323bda47bca01385259afec12ee77e7dabd20df124764e7a45bf8200",
   "spec/v1alpha4/04-headings.md": "38e1610877251f3952a469dfb4a511c19312c321b754c9d17231cba731e8da69",
   "spec/v1alpha4/05-directives.md": "5ef76ea6f54fe3655c0600504e1f9768b63c2c14e5f9921a43f3f69ef52dbb32",
   "spec/v1alpha4/06-semantic-model.md": "5a302d5b3e5a26a1d63743128d5547e00b6a4dc420b7ae028043adbd883ca547",
   "spec/v1alpha4/07-identifiers.md": "94de79eedbb10b97b7b54b91700a73b5a5bd51e692b812712427640320a04cc3",
   "spec/v1alpha4/08-references.md": "ea955e2798ac8fa2c57cf116fe39ef206467afdfb5cf58783b0f3697d4fa9593",
   "spec/v1alpha4/09-structures.md": "b0e0632f47546ac01bdba4ef57f248d8499c23a0652861c10195602a78b3369d",
-  "spec/v1alpha4/10-validation.md": "32e06a63f8f6757986e7076bae2cf78b34937518dd970285da80da6d7b39f811",
+  "spec/v1alpha4/10-validation.md": "36a344a4d188c833f764ee2afb814c500cd59f88bff8033eaab1934cf56c7e3b",
   "spec/v1alpha4/11-ruby.md": "b420565d03d48c14a739ed62dfe58153a0aee7535d2a89f7467a4b6cd0010051",
-  "spec/v1alpha4/12-figures.md": "efa0953f336755ec6963f94596d28ff6d72b0f6cd1d249759bcfc6e088219008"
+  "spec/v1alpha4/12-figures.md": "b1e25067abb3112f3b97eb170c11b90e0c9b806431b97c51da3181bffb1d4e7c"
 }
