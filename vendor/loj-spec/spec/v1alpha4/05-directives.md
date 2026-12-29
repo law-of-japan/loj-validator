@@ -20,9 +20,10 @@
   | `amendment` | `number` | `instruction`（`implicit`） | [AMEND-01](09-structures.md) |
   | `amendment-content` | — | — | [AMEND-01](09-structures.md)、[AMEND-02](09-structures.md) |
   | `heading` | `kind`（`part`／`chapter`／`section`／`subsection`／`division`／`article`）、`number` | — | [HEAD-05](04-headings.md#head-05-底本の誤りのある見出し)。終了のマーカーを持たない |
+  | `figure` | `number` | — | [FIG-01](12-figures.md#fig-01-図の位置)。終了のマーカーを持たない |
 
 - `<!--`の直後、マーカーの名前と最初の属性の間、属性の間、最後の属性（属性がなければ名前）と`-->`の間には、ASCII空白をちょうど1個置く。タブ、改行、引用符、2個以上の連続した空白、末尾の空白を禁止する。属性の順は任意とする。
-- 未知の属性、属性の重複・欠落、未知のマーカーは違反とする。終了のマーカーは属性を持たない。`end-heading`は未知のマーカーである。
+- 未知の属性、属性の重複・欠落、未知のマーカーは違反とする。終了のマーカーは属性を持たない。`end-heading`と`end-figure`は未知のマーカーである。
 
 ```markdown
 <!-- loj:paragraph number=1 -->
@@ -38,7 +39,7 @@
 
 ## DIR-02 対応・入れ子・空の禁止
 
-- `heading`を除くすべての開始のマーカーは、同じファイルの中に、明示的に対応する終了のマーカーを持たなければならない（MUST）。最も内側を、同じ種類の終了で閉じる。省略、交差、余分な終了、見出しやEOFを越える未閉鎖は違反とする。改正内容の直下の見出しは、改正内容とそれを囲むマーカーを閉じないので、これを越える未閉鎖に当たらない（[AMEND-02](09-structures.md)）。
+- `heading`と`figure`を除くすべての開始のマーカーは、同じファイルの中に、明示的に対応する終了のマーカーを持たなければならない（MUST）。最も内側を、同じ種類の終了で閉じる。省略、交差、余分な終了、見出しやEOFを越える未閉鎖は違反とする。改正内容の直下の見出しは、改正内容とそれを囲むマーカーを閉じないので、これを越える未閉鎖に当たらない（[AMEND-02](09-structures.md)）。
 - 親は次のとおりでなければならない（MUST）。
 
   | マーカー | 親 |
@@ -48,6 +49,7 @@
   | `subitem` | `level=1`はItem、`level=n`は`level=n-1`のSubitem（`level`は1〜10、飛び越し不可）。AmendmentContentの直下では任意の`level`（[AMEND-02](09-structures.md)） |
   | `list` | Paragraph、Item、Subitem、AmendmentContent（号・細分との混在の扱いは[LIST-02](09-structures.md)） |
   | `table` | Paragraph、Item、Subitem、AmendmentContent、AppendedMaterial |
+  | `figure` | Paragraph、Item、Subitem、AppendedMaterial（[FIG-01](12-figures.md#fig-01-図の位置)） |
   | `amendment` | Paragraph、Item、Subitem（改正内容の中の項・号・細分に置くことの禁止は[AMEND-02](09-structures.md)による） |
   | `amendment-content` | Amendment |
   | `row` | Table |
@@ -55,10 +57,10 @@
   | `heading` | なし（文書の直下）、または改正内容。開いているほかのコンテナの中に置けない（[HEAD-05](04-headings.md#head-05-底本の誤りのある見出し)） |
   | `enact-statement`、`toc`、`preamble` | なし（文書の直下。位置は[PRE-01](09-structures.md)・[PRE-02](09-structures.md)・[TOC-01](09-structures.md)） |
 
-- 兄弟の同じ種類・同じlevelの`number`は一意とする。
-- 表示番号を持たない次のコンテナの`number`は、同じ親の中のその種類のコンテナの原典上の順序（1から始まる連番）で、入力者が明示しなければならない（MUST）。原典に番号がないので、本文に番号を補わず、順序を属性で示す。番号のない構造も、法令の引用では順序で数えるためである。
-  - 対象は、`numbering=implicit`の項（[PARA-01](09-structures.md)）、列記（[LIST-01](09-structures.md)）、表（[TABLE-01](09-structures.md)）、改正規定（[AMEND-01](09-structures.md)）である。
-  - 違反は、対象の構造の要件（PARA-01、LIST-01、TABLE-01、AMEND-01）の規則で報告する。規則の正と報告する要件IDは分けてよく（[DDR-022](../../docs/design-decisions/022-spec-structure.md)）、診断の規則を構造ごとに保つことで、構造の要件だけを読んで違反を引けるためである。
+- 兄弟の同じ種類・同じlevelの`number`は一意とする。図の重複は、本要件ではなく[FIG-01](12-figures.md#fig-01-図の位置)の規則で報告する。
+- 表示番号を持たない次の構造の`number`は、同じ親の中のその種類の構造の原典上の順序（1から始まる連番）で、入力者が明示しなければならない（MUST）。原典に番号がないので、本文に番号を補わず、順序を属性で示す。番号のない構造も、法令の引用では順序で数えるためである。
+  - 対象は、`numbering=implicit`の項（[PARA-01](09-structures.md)）、列記（[LIST-01](09-structures.md)）、表（[TABLE-01](09-structures.md)）、改正規定（[AMEND-01](09-structures.md)）、図（[FIG-01](12-figures.md#fig-01-図の位置)）である。
+  - 違反は、対象の構造の要件（PARA-01、LIST-01、TABLE-01、AMEND-01、FIG-01）の規則で報告する。マーカーに`number`の属性がないことは、必須の属性の欠落であり、順序の違反ではなく[DIR-01](#dir-01-マーカーの字句)の規則で報告する。規則の正と報告する要件IDは分けてよく（[DDR-022](../../docs/design-decisions/022-spec-structure.md)）、診断の規則を構造ごとに保つことで、構造の要件だけを読んで違反を引けるためである。
 - Paragraph、Item、Subitem、List、Cell、Preamble、EnactStatement、Tocは、子を除く自身の本文に、空白以外の文字を持たなければならない（MUST）。空白の字は[MD-04](03-markdown.md)による。コメントだけでも空でない原文となるが、法的な内容の有無は判定しない。表のセルの空の欄の書き方は[TABLE-03](09-structures.md)による。
 - Tableは1つ以上のRowを、Rowは1つ以上のCellを持たなければならない（MUST）。TableとRowの直下に、空白だけの行以外の本文を置いてはならない（MUST NOT）。
 

@@ -1,0 +1,86 @@
+{
+  "ast": {
+    "schemaVersion": "loj/v1alpha4",
+    "law": {
+      "id": "20990101-act-1",
+      "title": "架空雲旗法",
+      "type": "act",
+      "number": "架空法律第一号",
+      "promulgatedAt": "2099-01-01",
+      "language": "ja"
+    },
+    "root": {
+      "kind": "Law",
+      "id": "20990101-act-1",
+      "number": null,
+      "display": "架空雲旗法",
+      "content": [
+        {
+          "kind": "MainProvision",
+          "id": "20990101-act-1/main",
+          "number": null,
+          "display": "",
+          "content": [
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/1",
+              "number": "1",
+              "display": "第一条",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/1/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "雲旗の制式は、別記第一及び別記第二のとおりとする。\n"
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            }
+          ]
+        },
+        {
+          "kind": "AppendedMaterial",
+          "id": "20990101-act-1/appendix/flag",
+          "number": null,
+          "display": "別記第一",
+          "content": [
+            {
+              "text": "雲旗の図\n\n"
+            },
+            {
+              "kind": "Figure",
+              "id": "20990101-act-1/appendix/flag/figure/1",
+              "number": "1",
+              "display": "",
+              "content": []
+            },
+            {
+              "text": "備考　雲の色は、白とする。\n"
+            }
+          ]
+        },
+        {
+          "kind": "AppendedMaterial",
+          "id": "20990101-act-1/appendix/map",
+          "number": null,
+          "display": "別記第二",
+          "content": [
+            {
+              "kind": "Figure",
+              "id": "20990101-act-1/appendix/map/figure/1",
+              "number": "1",
+              "display": "",
+              "content": []
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

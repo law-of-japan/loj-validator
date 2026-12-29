@@ -9,6 +9,7 @@
 - 項・号は親のIDに`/paragraph/{number}`、`/item/{number}`を、細分は`/subitem/{level}/{number}`を加える。枝番号のハイフンは番号の一部である。無番号の項も、属性の`number`から同じ形で導く。
 - 列記は親のIDに`/list/{number}`を加える（[LIST-01](09-structures.md)）。`number`は属性の値であり、IDは本文に番号を足さずに導く。
 - 表は親のIDに`/table/{number}`を、行は表のIDに`/row/{key}`を、セルは行のIDに`/cell/{c}`（`c`は行の中での位置、1始まり）を加える。
+- 図は親のIDに`/figure/{number}`を加える（[FIG-01](12-figures.md#fig-01-図の位置)。例: `20990101-act-1/appendix/song/figure/1`）。
 - IDに、ファイル名、見出しのHレベル、バイト位置、出現の順序を含めてはならない（MUST NOT）。例外はセルの行の中での位置だけである。
 
 項の形式の本則（[PARA-03](09-structures.md)）の項は、本則のscopeのIDに`/paragraph/{number}`を加える。条のIDを挟まない。

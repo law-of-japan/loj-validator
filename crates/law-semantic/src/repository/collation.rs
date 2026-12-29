@@ -400,7 +400,9 @@ impl Comparison<'_> {
             return ("undetermined", reason.name());
         }
         let mut mismatch = false;
-        let transcription = entry.get("transcription");
+        // SRCM-03: a figure has no characters to compare; its transcription is
+        // an error of the record (COLL-01).
+        let transcription = entry.get("transcription").filter(|_| !node.figure);
         for (name, field, raw) in [
             ("display", Field::Display, &node.display),
             ("text", Field::Text, &node.own),
@@ -551,6 +553,7 @@ fn entries<'a>(
     if !schema.is_valid(doc) {
         return Some((entries, duplicates));
     }
+    let mut transcribed = HashSet::new();
     for (i, entry) in list(&doc["entries"]).iter().enumerate() {
         bindings(h, &entry["evidence"], SM, file, f);
         for (j, id) in list(&entry["nodes"])
@@ -566,6 +569,19 @@ fn entries<'a>(
                     "COLL-01",
                     COLL,
                     format!("Node {id} is not in the semantic AST of the revision"),
+                    file,
+                    &format!("/entries/{i}/nodes/{j}"),
+                );
+            }
+            if entry.get("transcription").is_some()
+                && texts.and_then(|t| t.get(id)).is_some_and(|n| n.figure)
+                && transcribed.insert(id)
+            {
+                f.error(
+                    SM,
+                    "COLL-01",
+                    COLL,
+                    format!("Figure {id} must not have a transcription"),
                     file,
                     &format!("/entries/{i}/nodes/{j}"),
                 );
@@ -729,7 +745,9 @@ pub(super) fn check(
             if crate::cancellation::checkpoint() {
                 break;
             }
-            if text.own.is_empty() && text.display.is_empty() || in_gap(&node, &gap_nodes) {
+            // A figure is compared although it has no text (FIG-02).
+            let blank = text.own.is_empty() && text.display.is_empty() && !text.figure;
+            if blank || in_gap(&node, &gap_nodes) {
                 continue;
             }
             f.applicable.insert(SM);

@@ -105,7 +105,8 @@
             "Row",
             "Cell",
             "Amendment",
-            "AmendmentContent"
+            "AmendmentContent",
+            "Figure"
           ]
         },
         "id": {
@@ -397,7 +398,8 @@
                   "AmendmentContent",
                   "EnactStatement",
                   "Toc",
-                  "Preamble"
+                  "Preamble",
+                  "Figure"
                 ]
               }
             }
@@ -514,6 +516,23 @@
                   "Preamble",
                   "AppendedMaterial"
                 ]
+              }
+            }
+          }
+        },
+        {
+          "$comment": "FIG-02: a figure has neither text nor children; its content is not in the AST.",
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Figure"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "content": {
+                "maxItems": 0
               }
             }
           }

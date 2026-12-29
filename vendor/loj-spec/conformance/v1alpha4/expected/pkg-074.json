@@ -1,0 +1,104 @@
+{
+  "ast": {
+    "schemaVersion": "loj/v1alpha4",
+    "law": {
+      "id": "20990101-act-1",
+      "title": "架空雲旗法",
+      "type": "act",
+      "number": "架空法律第一号",
+      "promulgatedAt": "2099-01-01",
+      "language": "ja"
+    },
+    "root": {
+      "kind": "Law",
+      "id": "20990101-act-1",
+      "number": null,
+      "display": "架空雲旗法",
+      "content": [
+        {
+          "kind": "MainProvision",
+          "id": "20990101-act-1/main",
+          "number": null,
+          "display": "",
+          "content": [
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/1",
+              "number": "1",
+              "display": "第一条",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/1/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "雲旗の形は、次の図のとおりとする。\n"
+                    },
+                    {
+                      "kind": "Figure",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/figure/1",
+                      "number": "1",
+                      "display": "",
+                      "content": []
+                    },
+                    {
+                      "text": "旗竿の形は、次の図のとおりとする。\n"
+                    },
+                    {
+                      "kind": "Figure",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/figure/2",
+                      "number": "2",
+                      "display": "",
+                      "content": []
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/item/1",
+                      "number": "1",
+                      "display": "一",
+                      "content": [
+                        {
+                          "text": "一　雲の形は、次の図による。\n"
+                        },
+                        {
+                          "kind": "Figure",
+                          "id": "20990101-act-1/main/article/1/paragraph/1/item/1/figure/1",
+                          "number": "1",
+                          "display": "",
+                          "content": []
+                        },
+                        {
+                          "kind": "Subitem",
+                          "id": "20990101-act-1/main/article/1/paragraph/1/item/1/subitem/1/1",
+                          "number": "1",
+                          "display": "イ",
+                          "content": [
+                            {
+                              "text": "イ　積雲の形は、次の図による。\n"
+                            },
+                            {
+                              "kind": "Figure",
+                              "id": "20990101-act-1/main/article/1/paragraph/1/item/1/subitem/1/1/figure/1",
+                              "number": "1",
+                              "display": "",
+                              "content": []
+                            }
+                          ],
+                          "level": 1
+                        }
+                      ]
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

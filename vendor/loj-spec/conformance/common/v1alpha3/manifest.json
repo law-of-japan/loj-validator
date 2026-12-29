@@ -2311,6 +2311,44 @@
           ]
         }
       ]
+    },
+    {
+      "id": "common-119",
+      "title": "図のある項の番号で書き、図のノードを指す欠落範囲",
+      "requirements": [
+        "TYPE-07",
+        "HIST-08",
+        "FIG-02"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-030/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-119.json",
+      "success": true
+    },
+    {
+      "id": "common-120",
+      "title": "図の実体を加えて欠落を解く",
+      "requirements": [
+        "CHG-01",
+        "CHG-02",
+        "HIST-08",
+        "FIG-01"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha3/valid/common-120/repo.bundle",
+        "base": "b4de1dcb98c21e257b0cb36fae57d60c47dcb410",
+        "head": "e67e690378c6711b71a76152dfeb7268e2c3c130"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-120.json",
+      "success": true
     }
   ]
 }

@@ -337,6 +337,21 @@ pub(super) fn structure(
             );
         }
     }
+    // FIG-01: figure numbers are the order 1..n within the parent. A repeated
+    // number is reported where it is repeated, when the node is added.
+    let mut numbers = std::collections::HashSet::new();
+    for (k, j) in n.children(nodes, Kind::Figure).enumerate() {
+        let g = &nodes[j];
+        if numbers.insert(&g.number) && g.number.as_deref() != Some(&(k + 1).to_string()) {
+            ctx.diag(
+                "FIG-01",
+                "Figure numbers are the order 1..n within the parent",
+                &g.path,
+                g.span.start,
+                g.span.end,
+            );
+        }
+    }
     // TABLE-01 / MD-02: a GFM table in paragraph, item or subitem text.
     if matches!(n.kind, Kind::Paragraph | Kind::Item | Kind::Subitem) {
         for c in &n.content {

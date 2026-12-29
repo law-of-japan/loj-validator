@@ -2,7 +2,7 @@
    Attribute order is free (DIR-01); the alternatives below list the permitted sets, not an order. *)
 marker = open | close ;
 open = "<!-- loj:", (paragraph | item | subitem | list | table | row | cell | amendment
-                    | "amendment-content" | "preamble" | "enact-statement" | "toc" | heading), " -->" ;
+                    | "amendment-content" | "preamble" | "enact-statement" | "toc" | heading | figure), " -->" ;
 paragraph = "paragraph", space, attrs(number_attr, [numbering_attr], [caption_attr], [display_length_attr]) ;
 item = "item", space, attrs(number_attr, [display_length_attr]) ;
 list = "list", space, number_attr ;   (* LIST-01: the order among sibling lists; no display number *)
@@ -13,6 +13,7 @@ role_attr = "role=header" ;
 cell = "cell", [space, (rowspan_attr | colspan_attr | attrs(rowspan_attr, colspan_attr))] ;
 amendment = "amendment", space, attrs(number_attr, [instruction_attr]) ;   (* AMEND-01; "amendment-content" has no attributes *)
 heading = "heading", space, attrs(kind_attr, number_attr) ;   (* HEAD-05: applies to the heading on the next line; no close *)
+figure = "figure", space, number_attr ;   (* FIG-01: the place of a figure; the order among sibling figures; no close *)
 kind_attr = "kind=", ("part" | "chapter" | "section" | "subsection" | "division" | "article") ;
 close = "<!-- loj:end-", ("paragraph" | "item" | "subitem" | "list" | "table" | "row" | "cell" | "amendment"
                          | "amendment-content" | "preamble" | "enact-statement" | "toc"), " -->" ;

@@ -443,7 +443,7 @@ pub(crate) fn check_with_fetch(
                     &mut f,
                 );
             }
-            scope_nodes(h, &asts, &mut f);
+            scope_nodes(h, &asts, common_v3.is_some(), &mut f);
             row_key_reuse(h, &asts, &mut f);
         }
     }
@@ -594,12 +594,33 @@ fn row_key_reuse(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Findi
     }
 }
 
-/// TYPE-07/08: the Scopes whose `nodes` are node IDs of the package of
-/// revision `i`, each with the pointer its diagnostics have: those of the
-/// revision's `basis`, and from loj-history/v1alpha2 on the `scope` and the
+/// A Scope whose `nodes` are node IDs of the package of a revision.
+struct RevisionScope<'a> {
+    scope: &'a Value,
+    /// Where its diagnostics point.
+    pointer: String,
+    /// A Scope of `text.gaps`, which can name a figure by the number of the
+    /// provision that has it.
+    gap: bool,
+}
+
+/// TYPE-07/08: the Scopes of the package of revision `i`: those of the
+/// revision's `basis`; from loj-history/v1alpha2 on the `scope` and the
 /// `provisions` of its conditions of application (HIST-07), whatever the
-/// basis.
-fn revision_scopes<'a>(h: &'a Value, i: usize, r: &'a Value) -> Vec<(&'a Value, String)> {
+/// basis; and with common/v1alpha3 (`draft`) those of the `gaps` and the
+/// `variances` of its text (HIST-08). Results under the published common
+/// versions do not change.
+fn revision_scopes<'a>(
+    h: &'a Value,
+    i: usize,
+    r: &'a Value,
+    draft: bool,
+) -> Vec<RevisionScope<'a>> {
+    let found = |scope, pointer| RevisionScope {
+        scope,
+        pointer,
+        gap: false,
+    };
     let mut scopes = Vec::new();
     for b in history::list(&r["basis"]) {
         let Some(rel) = history::list(&h["relations"])
@@ -613,7 +634,7 @@ fn revision_scopes<'a>(h: &'a Value, i: usize, r: &'a Value) -> Vec<(&'a Value, 
                 .iter()
                 .find(|x| x["id"] == *item)
             {
-                scopes.push((&it["scope"], format!("/revisions/{i}/basis")));
+                scopes.push(found(&it["scope"], format!("/revisions/{i}/basis")));
             }
         }
     }
@@ -623,10 +644,23 @@ fn revision_scopes<'a>(h: &'a Value, i: usize, r: &'a Value) -> Vec<(&'a Value, 
             .enumerate()
         {
             let at = format!("/revisions/{i}/applicability/conditions/{j}");
-            scopes.push((&c["scope"], format!("{at}/scope")));
+            scopes.push(found(&c["scope"], format!("{at}/scope")));
             for (k, p) in history::list(&c["provisions"]).iter().enumerate() {
-                scopes.push((p, format!("{at}/provisions/{k}")));
+                scopes.push(found(p, format!("{at}/provisions/{k}")));
             }
+        }
+    }
+    if draft {
+        let at = format!("/revisions/{i}/text");
+        for (j, gap) in history::list(&r["text"]["gaps"]).iter().enumerate() {
+            scopes.push(RevisionScope {
+                scope: gap,
+                pointer: format!("{at}/gaps/{j}"),
+                gap: true,
+            });
+        }
+        for (j, v) in history::list(&r["text"]["variances"]).iter().enumerate() {
+            scopes.push(found(&v["scope"], format!("{at}/variances/{j}/scope")));
         }
     }
     scopes
@@ -634,7 +668,7 @@ fn revision_scopes<'a>(h: &'a Value, i: usize, r: &'a Value) -> Vec<(&'a Value, 
 
 /// TYPE-07: the `nodes` of each Scope exist in the package it points to, and
 /// its label is aligned with them.
-fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Findings) {
+fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, draft: bool, f: &mut Findings) {
     for (i, r) in history::list(&h["revisions"]).iter().enumerate() {
         if crate::cancellation::checkpoint() {
             break;
@@ -642,7 +676,12 @@ fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Finding
         let id = r["id"].as_str().unwrap_or("");
         // Read once per revision, and only when a Scope has nodes.
         let mut texts = None;
-        for (scope, pointer) in revision_scopes(h, i, r) {
+        for found in revision_scopes(h, i, r, draft) {
+            let RevisionScope {
+                scope,
+                pointer,
+                gap,
+            } = found;
             let Some(nodes) = scope["nodes"].as_array() else {
                 continue;
             };
@@ -651,7 +690,11 @@ fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Finding
                     EVIDENCE,
                     Class::Undetermined,
                     "TYPE-07",
-                    crate::common::COMMON,
+                    if draft {
+                        collation::COMMON
+                    } else {
+                        crate::common::COMMON
+                    },
                     format!("scope nodes of revision {id} not checked: no valid AST"),
                     "history.yaml",
                     &format!("/revisions/{i}"),
@@ -694,7 +737,12 @@ fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Finding
             } else {
                 crate::v1alpha2::ScopeRules::V3
             };
-            for class in crate::v1alpha2::align_scope(label, &nodes, &|| ids.ids(), rules) {
+            let classes = if gap && rules == crate::v1alpha2::ScopeRules::V3 {
+                crate::v1alpha2::align_gap(label, &nodes, &|| ids.ids())
+            } else {
+                crate::v1alpha2::align_scope(label, &nodes, &|| ids.ids(), rules)
+            };
+            for class in classes {
                 f.note(
                     EVIDENCE,
                     class,

@@ -18,7 +18,7 @@ mod heading;
 mod scope;
 mod validation;
 
-pub(crate) use scope::{align as align_scope, Rules as ScopeRules};
+pub(crate) use scope::{align as align_scope, align_gap, Rules as ScopeRules};
 
 use heading::{
     bare_article, caption_ok, compare_numbers, number, range_endpoints, subitem_number,
@@ -234,6 +234,8 @@ fn add(
             } else {
                 "PRE-02"
             }
+        } else if node.kind == Kind::Figure {
+            "FIG-01"
         } else {
             "DIR-02"
         };
@@ -611,6 +613,11 @@ fn valid_parent(open: &Container, p: &Node) -> bool {
             matches!(p.kind, Kind::Paragraph | Kind::Item | Kind::Subitem)
         }
         Container::AmendmentContent => p.kind == Kind::Amendment,
+        // FIG-01; `container` refuses one anywhere in an amendment content.
+        Container::Figure { .. } => matches!(
+            p.kind,
+            Kind::Paragraph | Kind::Item | Kind::Subitem | Kind::AppendedMaterial
+        ),
     }
 }
 
@@ -1365,7 +1372,7 @@ impl<'a> Builder<'a> {
                 || !matches!(
                     name,
                     Some("table" | "row" | "cell" | "end-table" | "end-row" | "end-cell")
-                )
+                ) && !(name == Some("figure") && ctx.version == super::Version::V1alpha4)
             {
                 ctx.diag(
                     "HEAD-03",
@@ -1512,7 +1519,8 @@ impl<'a> Builder<'a> {
         doc.stack.push(i);
     }
 
-    /// An opening marker of a paragraph, item, subitem, table, row or cell.
+    /// An opening marker of a container, or the marker of a figure, which
+    /// opens nothing.
     fn container(
         &mut self,
         doc: &mut Document,
@@ -1549,7 +1557,9 @@ impl<'a> Builder<'a> {
             );
         }
         let p = &self.nodes[parent];
-        if !valid_parent(&open, p) {
+        // FIG-01: at any depth of an amendment content.
+        let figure_in_content = matches!(open, Container::Figure { .. }) && !doc.frames.is_empty();
+        if figure_in_content || !valid_parent(&open, p) {
             if p.kind == Kind::Toc {
                 ctx.diag(
                     "TOC-01",
@@ -1602,6 +1612,7 @@ impl<'a> Builder<'a> {
             | Container::Item { number, .. }
             | Container::List { number }
             | Container::Table { number }
+            | Container::Figure { number }
             | Container::Amendment { number, .. } => (
                 format!("{}/{number}", kind.id_segment()),
                 Some(number.clone()),
@@ -1645,9 +1656,15 @@ impl<'a> Builder<'a> {
             }
             // AMEND-01: an amendment without instruction text.
             Container::Amendment { implicit, .. } => node.implicit = implicit,
-            Container::List { .. } | Container::Table { .. } | Container::AmendmentContent => {}
+            Container::List { .. }
+            | Container::Table { .. }
+            | Container::Figure { .. }
+            | Container::AmendmentContent => {}
         }
         let i = add(&mut self.nodes, parent, node, ctx, &mut self.ids);
+        if kind == Kind::Figure {
+            return;
+        }
         doc.stack.push(i);
         if kind == Kind::AmendmentContent {
             doc.frames.push(Frame {

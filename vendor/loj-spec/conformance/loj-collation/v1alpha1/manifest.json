@@ -551,6 +551,122 @@
       },
       "expected": "conformance/loj-collation/v1alpha1/expected/coll-026.json",
       "success": false
+    },
+    {
+      "id": "coll-027",
+      "title": "人が実体と確かめた図",
+      "requirements": [
+        "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03",
+        "FIG-02"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-027/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-027.json",
+      "success": true
+    },
+    {
+      "id": "coll-028",
+      "title": "人が確かめていない図",
+      "requirements": [
+        "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03",
+        "FIG-02"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-028/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-028.json",
+      "success": true
+    },
+    {
+      "id": "coll-029",
+      "title": "照合記録の項目のない図",
+      "requirements": [
+        "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03",
+        "FIG-02"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-029/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-029.json",
+      "success": true
+    },
+    {
+      "id": "coll-030",
+      "title": "実体を記録していない頁の図を、欠落として対象から除く",
+      "requirements": [
+        "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03",
+        "FIG-02",
+        "HIST-08"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/valid/coll-030/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-030.json",
+      "success": true
+    },
+    {
+      "id": "coll-031",
+      "title": "図に翻字を置く",
+      "requirements": [
+        "SRCM-01",
+        "SRCM-02",
+        "SRCM-03",
+        "SRCM-04",
+        "COLL-01",
+        "TYPE-02",
+        "TYPE-03",
+        "FIG-02"
+      ],
+      "check": "L3",
+      "category": "sourceMatch",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-collation/v1alpha1/invalid/coll-031/repo"
+      },
+      "expected": "conformance/loj-collation/v1alpha1/expected/coll-031.json",
+      "success": false
     }
   ]
 }

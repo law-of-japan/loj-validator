@@ -401,6 +401,27 @@ pub(crate) fn align(
     ids: &dyn Fn() -> Vec<String>,
     rules: Rules,
 ) -> Vec<Class> {
+    align_with(label, nodes, ids, rules, false)
+}
+
+/// TYPE-07 (common/v1alpha3) for a Scope of `gaps`: a figure has no words of
+/// its own, so a part named by number also matches a figure below its node.
+pub(crate) fn align_gap(label: &str, nodes: &[&str], ids: &dyn Fn() -> Vec<String>) -> Vec<Class> {
+    align_with(label, nodes, ids, Rules::V3, true)
+}
+
+/// Whether the ID is that of a figure (ID-01): `…/figure/{number}`.
+fn is_figure(node: &str) -> bool {
+    node.rsplit('/').nth(1) == Some("figure")
+}
+
+fn align_with(
+    label: &str,
+    nodes: &[&str],
+    ids: &dyn Fn() -> Vec<String>,
+    rules: Rules,
+    figures: bool,
+) -> Vec<Class> {
     let unquoted;
     let label = if rules == Rules::V3 {
         match unquote(label) {
@@ -478,7 +499,7 @@ pub(crate) fn align(
             Part::Path(steps) => {
                 let mut found = false;
                 for (i, node) in nodes.iter().enumerate() {
-                    if matches(steps, node, false) {
+                    if matches(steps, node, figures && is_figure(node)) {
                         named[i] = true;
                         found = true;
                     }
