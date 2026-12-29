@@ -1,0 +1,15 @@
+{
+  "results": [
+    {
+      "check": "registry",
+      "result": "fail"
+    }
+  ],
+  "diagnostics": [
+    {
+      "rule": "TYPE-02",
+      "schemaVersion": "common/v1alpha3",
+      "class": "error"
+    }
+  ]
+}
