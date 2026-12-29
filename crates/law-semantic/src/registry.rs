@@ -579,12 +579,26 @@ fn check_record(rec: &Value, rel: &str, sv: &'static str, f: &mut Findings) {
         check_names(rec, rel, sv, f);
     }
     let empty = Vec::new();
-    let sources: HashSet<&str> = rec["sources"]
+    let mut sources = HashSet::new();
+    for (i, s) in rec["sources"]
         .as_array()
         .unwrap_or(&empty)
         .iter()
-        .filter_map(|s| s["id"].as_str())
-        .collect();
+        .enumerate()
+    {
+        if let Some(id) = s["id"].as_str() {
+            if !sources.insert(id) {
+                f.error(
+                    R,
+                    "TYPE-02",
+                    common_version(sv),
+                    format!("duplicate Source id {id}"),
+                    rel,
+                    &format!("/sources/{i}"),
+                );
+            }
+        }
+    }
     let mut refs = Vec::new();
     crate::repository::history::evidence_refs(rec, String::new(), &mut refs);
     for (p, s) in refs {
@@ -795,6 +809,28 @@ mod tests {
         };
         assert!(rules("original").is_empty());
         assert_eq!(rules("egov"), ["GLYPH-05"]);
+    }
+
+    /// TYPE-02 applies to the Sources of every registry version, with the
+    /// common version that the registry version cites.
+    #[test]
+    fn a_repeated_source_id_of_a_record_is_reported() {
+        let rec =
+            json!({"names": [], "sources": [{"id": "s"}, {"id": "t"}, {"id": "s"}, {"id": "s"}]});
+        for (sv, common) in [
+            (REGISTRY, "common/v1alpha1"),
+            (REGISTRY_V2, "common/v1alpha1"),
+            (REGISTRY_V3, "common/v1alpha3"),
+        ] {
+            let mut f = Findings::default();
+            check_record(&rec, "records/x.yaml", sv, &mut f);
+            let found: Vec<_> = f
+                .items
+                .iter()
+                .map(|(c, d)| (*c, d.rule.as_str(), d.schema_version.as_str()))
+                .collect();
+            assert_eq!(found, [(R, "TYPE-02", common); 2], "{sv}");
+        }
     }
 
     #[test]
