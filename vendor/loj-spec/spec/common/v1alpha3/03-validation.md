@@ -161,12 +161,13 @@ L3を次の区分に分け、区分ごとに判定・報告する。
   |---|---|
   | BASIC、MAN | L0（一部の規則はL1。版パッケージの要件で定める） |
   | MD | L1 |
-  | HEAD、NUM、DIR、DISP、AST、SRC、ID、PARA、TABLE、PRE、TOC、RUBY、FIG | L1 |
+  | HEAD、NUM、DIR、DISP、SRC、ID、PARA、LIST、TABLE、PRE、TOC、AMEND、RUBY、FIG | L1 |
+  | AST | L1・変更検査（規則ごとの区分は版パッケージの要件で定める。変更検査は適合レベルとは別に報告する） |
   | REF | L1・L2（規則ごとのレベルは版パッケージの要件で定める） |
   | HIST、REV、TIME | L3履歴構造 |
   | TYPE、GLYPH | L3根拠 |
   | SRCM、COLL | L3原典照合 |
-  | XREF | L4 |
+  | XREF、CLREF | L4 |
   | REG、RID | 登録台帳の検査（L4の入力の前提。適合レベルとは別に報告する） |
   | CHG | 変更検査（適合レベルとは別に報告する） |
   | FIXREF | 参照の解決（適合レベルとは別に報告する。他のRecordへの参照も含む） |

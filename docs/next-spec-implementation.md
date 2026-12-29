@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `1c79b5a85ef575a15ec10fd2007a5ff2c010cc6c`, vendored as
+Target: loj-spec commit `c6fb26ea9757c6758340936fef37806c9936cf08`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -633,7 +633,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 1,052 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 1,060 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are
@@ -681,8 +681,11 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   or `LoJ-Revisions` trailers are rejected without comparison, for every kind.
   CHG-04 reports each uncomparable AST, even when a format violation also exists.
   A review trailer removes only the automatic-format violation, not incompleteness.
-  A revision cannot build an AST when its text is partial or its package fails
-  L0 or L1. A package whose check is incomplete (L0 incomplete: an unreadable
+  A revision cannot build an AST when its package fails L0 or L1. Under
+  common/v1alpha3 a partial text that passes L1 is compared like any other;
+  under the earlier versions it counts as one that cannot build an AST. A
+  snapshot is shared by commits that may differ in the common version, so it
+  keeps the AST and `Snapshot::ast` decides for each judgment. A package whose check is incomplete (L0 incomplete: an unreadable
   file, a limit, an unsupported version) is not such a revision: its
   comparison is a CHG-02 undetermined note, and a format commit changing it is
   not a CHG-04 violation. Snapshots borrow the bundle whose exports they read

@@ -81,7 +81,7 @@
 | `text` | 必須 | 対象範囲の原文表記（改め文等の原文のまま） |
 | `nodes` | 任意 | 対象の版のノードIDの一覧 |
 
-- `text`は原文のまま記録し、版の字体に合わせて書き換えてはならない（MUST NOT）。
+- `text`は原文のまま記録し、版の字体に合わせて書き換えてはならない（MUST NOT）。例外は、`gaps`のScopeで、欠落した部分を指す原文の字句がないときの書き方であり、[HIST-08](../../loj-history/v1alpha2/01-history.md#hist-08-本文の状態)による。
 - `nodes`は位置の補助情報であり、条の歴史的同一性を主張しない（[ID-02](../../v1alpha4/07-identifiers.md)）。
 
 ## TYPE-07 Scopeとノードの照合
@@ -104,6 +104,6 @@
 
 ## TYPE-08 Scopeのノードの記録版
 
-- `nodes`は、その対象範囲を成立根拠に持つRevisionの版パッケージのノードIDとし、同じcommitの版パッケージで解決する。適用の条件の`scope`と`provisions`（[HIST-07](../../loj-history/v1alpha2/01-history.md#hist-07-適用関係)）の`nodes`は、成立根拠によらず、その条件を持つRevisionの版パッケージのノードIDとする。
+- `nodes`は、その対象範囲を成立根拠に持つRevisionの版パッケージのノードIDとし、同じcommitの版パッケージで解決する。適用の条件の`scope`と`provisions`（[HIST-07](../../loj-history/v1alpha2/01-history.md#hist-07-適用関係)）の`nodes`は、成立根拠によらず、その条件を持つRevisionの版パッケージのノードIDとする。本文の状態の`gaps`と`variances`の`scope`（[HIST-08](../../loj-history/v1alpha2/01-history.md#hist-08-本文の状態)）の`nodes`は、その`gaps`・`variances`を持つRevisionの版パッケージのノードIDとする。
 - 版パッケージのノードIDが変わる変更（記録訂正・復元等）では、同じcommitで`nodes`を更新しなければならない（MUST）。
 - 固定参照で関係を固定した場合は、`nodes`も、そのcommitの版パッケージで解決する。

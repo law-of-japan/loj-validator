@@ -194,7 +194,7 @@ impl Change<'_> {
         };
         // The precondition reads the package before the move only, so it is
         // checked whenever that package passes L1, whatever the other side.
-        if matches!(before.asts.get(id), Some(Ast::Built(_))) {
+        if matches!(before.ast(id, self.common()), Some(Ast::Built(_))) {
             match before.unmapped_notation(id, no_links) {
                 Ok(None) => {}
                 Ok(Some(what)) => {
@@ -220,7 +220,7 @@ impl Change<'_> {
                 }
             }
         }
-        let (old, new) = match (before.asts.get(id), after.asts.get(id)) {
+        let (old, new) = match (before.ast(id, self.common()), after.ast(id, self.common())) {
             (Some(Ast::Built(old)), Some(Ast::Built(new))) => (old, new),
             (old, new) => {
                 // A revision that cannot build an AST is a CHG-04 note; a
