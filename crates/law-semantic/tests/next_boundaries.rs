@@ -1159,6 +1159,127 @@ fn scope_labels_are_aligned_for_loj_v1alpha4_versions() {
     }
 }
 
+/// TYPE-07/08: the nodes of a condition of application (HIST-07) are those of
+/// the revision that has the condition, also without a basis, and its
+/// findings point to the Scope.
+#[test]
+fn scopes_of_conditions_are_checked_in_their_own_revision() {
+    const SCOPE: &str = "scope: {text: この法律の施行の際現に保管している雲}";
+    const PROVISIONS: &str = "[{text: 第二条, nodes: [8ab2m4d9cd/main/article/2]}]";
+    const BASIS: &str = "    basis: [{relation: rel-amend, items: [i1, i2]}]\n";
+    let at = "/revisions/1/applicability/conditions/0";
+    let check = |edits: &[(&str, &str)]| {
+        let dir = fixture("conformance/common/v1alpha3/valid/common-115/repo");
+        for (from, to) in edits {
+            edit(&dir.0.join("history.yaml"), from, to);
+        }
+        let report = repository(&dir);
+        let found: Vec<_> = report
+            .diagnostics
+            .iter()
+            .filter(|d| d.rule.starts_with("TYPE-"))
+            .map(|d| {
+                assert!(!d.schema_version.ends_with("v1alpha1"), "{d:?}");
+                let pointer = d.location.as_ref().unwrap()["pointer"].as_str().unwrap();
+                (d.rule.clone(), d.class, pointer.to_owned())
+            })
+            .collect();
+        (report.result(Check::EVIDENCE).unwrap(), found)
+    };
+    let second = "[{text: 第一条, nodes: [8ab2m4d9cd/main/article/1]}, \
+                  {text: 第三条, nodes: [8ab2m4d9cd/main/article/3]}]";
+    let content = "[{text: 雲の定め, nodes: [8ab2m4d9cd/main/article/2]}]";
+    let with_nodes =
+        |n: u32| format!("scope: {{text: 第二条の雲, nodes: [8ab2m4d9cd/main/article/{n}]}}");
+    let type07 = |class, pointer: String| vec![("TYPE-07".to_owned(), class, pointer)];
+    assert_eq!(check(&[]), (ResultValue::Pass, vec![]));
+    // Provisions without nodes are not compared.
+    assert_eq!(
+        check(&[(PROVISIONS, "[{text: 第九条}]")]),
+        (ResultValue::Pass, vec![])
+    );
+    // Each item is checked, with or without a basis.
+    for basis in [BASIS, ""] {
+        assert_eq!(
+            check(&[(PROVISIONS, second), (BASIS, basis)]),
+            (
+                ResultValue::Fail,
+                type07(Class::Error, format!("{at}/provisions/1"))
+            )
+        );
+    }
+    assert_eq!(
+        check(&[(PROVISIONS, content)]),
+        (
+            ResultValue::Incomplete,
+            type07(Class::Undetermined, format!("{at}/provisions/0"))
+        )
+    );
+    // The `scope` of the condition: a node of the base revision only.
+    assert_eq!(
+        check(&[(SCOPE, &with_nodes(3))]),
+        (
+            ResultValue::Fail,
+            type07(Class::Error, format!("{at}/scope"))
+        )
+    );
+}
+
+/// HIST-07: `provisions` is a list of one or more Scopes. What is wrong
+/// inside a Scope is TYPE-06.
+#[test]
+fn malformed_provisions_are_reported_under_their_rule() {
+    for (value, rule) in [
+        ("[]", "HIST-07"),
+        ("第二条", "HIST-07"),
+        ("[{nodes: [8ab2m4d9cd/main/article/2]}]", "TYPE-06"),
+    ] {
+        let dir = fixture("conformance/common/v1alpha3/valid/common-115/repo");
+        edit(
+            &dir.0.join("history.yaml"),
+            "[{text: 第二条, nodes: [8ab2m4d9cd/main/article/2]}]",
+            value,
+        );
+        let report = repository(&dir);
+        let rules: Vec<_> = report
+            .diagnostics
+            .iter()
+            .filter(|d| d.class == Class::Error)
+            .map(|d| d.rule.as_str())
+            .collect();
+        assert_eq!(rules, [rule], "{value}: {:?}", report.diagnostics);
+    }
+}
+
+/// loj-history/v1alpha1 has no such rule: the nodes of a condition's `scope`
+/// stay unchecked.
+#[test]
+fn scopes_of_conditions_are_not_checked_in_history_v1alpha1() {
+    let dir = fixture("conformance/common/v1alpha3/valid/common-115/repo");
+    let history = dir.0.join("history.yaml");
+    edit(&history, "loj-history/v1alpha2", "loj-history/v1alpha1");
+    edit(
+        &history,
+        "          provisions: [{text: 第二条, nodes: [8ab2m4d9cd/main/article/2]}]\n",
+        "",
+    );
+    let evidence = |report: law_semantic::common::Report| {
+        assert!(
+            !report.diagnostics.iter().any(|d| d.rule == "TYPE-07"),
+            "{:?}",
+            report.diagnostics
+        );
+        report.result(Check::EVIDENCE)
+    };
+    let before = evidence(repository(&dir));
+    edit(
+        &history,
+        "scope: {text: この法律の施行の際現に保管している雲}",
+        "scope: {text: 第三条の雲, nodes: [8ab2m4d9cd/main/article/3]}",
+    );
+    assert_eq!(evidence(repository(&dir)), before);
+}
+
 #[test]
 fn appendix_marker_names_apply_even_when_attributes_are_invalid() {
     use law_semantic::v1alpha2::{check_with_fallback, Version};

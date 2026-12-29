@@ -594,100 +594,119 @@ fn row_key_reuse(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Findi
     }
 }
 
-/// TYPE-07/08: Scope.nodes of a basis item exist in the package of the revision.
+/// TYPE-07/08: the Scopes whose `nodes` are node IDs of the package of
+/// revision `i`, each with the pointer its diagnostics have: those of the
+/// revision's `basis`, and from loj-history/v1alpha2 on the `scope` and the
+/// `provisions` of its conditions of application (HIST-07), whatever the
+/// basis.
+fn revision_scopes<'a>(h: &'a Value, i: usize, r: &'a Value) -> Vec<(&'a Value, String)> {
+    let mut scopes = Vec::new();
+    for b in history::list(&r["basis"]) {
+        let Some(rel) = history::list(&h["relations"])
+            .iter()
+            .find(|x| x["id"] == b["relation"])
+        else {
+            continue;
+        };
+        for item in history::list(&b["items"]) {
+            if let Some(it) = history::list(&rel["items"])
+                .iter()
+                .find(|x| x["id"] == *item)
+            {
+                scopes.push((&it["scope"], format!("/revisions/{i}/basis")));
+            }
+        }
+    }
+    if h["schemaVersion"] == HISTORY_V2 {
+        for (j, c) in history::list(&r["applicability"]["conditions"])
+            .iter()
+            .enumerate()
+        {
+            let at = format!("/revisions/{i}/applicability/conditions/{j}");
+            scopes.push((&c["scope"], format!("{at}/scope")));
+            for (k, p) in history::list(&c["provisions"]).iter().enumerate() {
+                scopes.push((p, format!("{at}/provisions/{k}")));
+            }
+        }
+    }
+    scopes
+}
+
+/// TYPE-07: the `nodes` of each Scope exist in the package it points to, and
+/// its label is aligned with them.
 fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, f: &mut Findings) {
-    let empty = Vec::new();
-    let relations = h["relations"].as_array().unwrap_or(&empty);
-    for (i, r) in h["revisions"]
-        .as_array()
-        .unwrap_or(&empty)
-        .iter()
-        .enumerate()
-    {
+    for (i, r) in history::list(&h["revisions"]).iter().enumerate() {
         if crate::cancellation::checkpoint() {
             break;
         }
         let id = r["id"].as_str().unwrap_or("");
-        for b in r["basis"].as_array().unwrap_or(&empty) {
-            let Some(rel) = relations.iter().find(|x| x["id"] == b["relation"]) else {
+        // Read once per revision, and only when a Scope has nodes.
+        let mut texts = None;
+        for (scope, pointer) in revision_scopes(h, i, r) {
+            let Some(nodes) = scope["nodes"].as_array() else {
                 continue;
             };
-            for item in b["items"].as_array().unwrap_or(&empty) {
-                let Some(it) = rel["items"]
-                    .as_array()
-                    .and_then(|a| a.iter().find(|x| x["id"] == *item))
-                else {
-                    continue;
-                };
-                let Some(nodes) = it["scope"]["nodes"].as_array() else {
-                    continue;
-                };
-                // TYPE-07 aligns labels from loj/v1alpha3 on; its diagnostics
-                // carry the common version of the combination (CORE-05):
-                // common/v1alpha2 for loj/v1alpha3, common/v1alpha3 for
-                // loj/v1alpha4. Earlier versions only check that nodes exist.
-                let (ids, aligned) = match asts.get(id) {
-                    Some(Some(ast)) => (
-                        glyphs::Texts::from_ast(ast),
-                        match ast["schemaVersion"].as_str() {
-                            Some(crate::v1alpha2::SCHEMA_VERSION_V3) => Some("common/v1alpha2"),
-                            Some(crate::v1alpha2::SCHEMA_VERSION_V4) => Some("common/v1alpha3"),
-                            _ => None,
-                        },
-                    ),
-                    _ => {
-                        f.note(
-                            EVIDENCE,
-                            Class::Undetermined,
-                            "TYPE-07",
-                            crate::common::COMMON,
-                            format!("scope nodes of revision {id} not checked: no valid AST"),
-                            "history.yaml",
-                            &format!("/revisions/{i}"),
-                        );
-                        continue;
-                    }
-                };
-                let common = aligned.unwrap_or(crate::common::COMMON);
-                let nodes: Vec<&str> = nodes.iter().filter_map(Value::as_str).collect();
-                let mut present = true;
-                for n in &nodes {
-                    if !ids.contains(n) {
-                        present = false;
-                        f.error(
-                            EVIDENCE,
-                            "TYPE-07",
-                            common,
-                            format!("scope node {n} is not in revision {id}"),
-                            "history.yaml",
-                            &format!("/revisions/{i}/basis"),
-                        );
-                    }
-                }
-                // The label is aligned with the nodes once they all exist.
-                if aligned.is_none() || !present || nodes.is_empty() {
-                    continue;
-                }
-                let label = it["scope"]["text"].as_str().unwrap_or("");
-                let rules = if common == "common/v1alpha2" {
-                    crate::v1alpha2::ScopeRules::V2
-                } else {
-                    crate::v1alpha2::ScopeRules::V3
-                };
-                for class in crate::v1alpha2::align_scope(label, &nodes, &|| ids.ids(), rules) {
-                    f.note(
+            let Some(Some(ast)) = asts.get(id) else {
+                f.note(
+                    EVIDENCE,
+                    Class::Undetermined,
+                    "TYPE-07",
+                    crate::common::COMMON,
+                    format!("scope nodes of revision {id} not checked: no valid AST"),
+                    "history.yaml",
+                    &format!("/revisions/{i}"),
+                );
+                continue;
+            };
+            let ids = texts.get_or_insert_with(|| glyphs::Texts::from_ast(ast));
+            // TYPE-07 aligns labels from loj/v1alpha3 on; its diagnostics
+            // carry the common version of the combination (CORE-05):
+            // common/v1alpha2 for loj/v1alpha3, common/v1alpha3 for
+            // loj/v1alpha4. Earlier versions only check that nodes exist.
+            let aligned = match ast["schemaVersion"].as_str() {
+                Some(crate::v1alpha2::SCHEMA_VERSION_V3) => Some("common/v1alpha2"),
+                Some(crate::v1alpha2::SCHEMA_VERSION_V4) => Some("common/v1alpha3"),
+                _ => None,
+            };
+            let common = aligned.unwrap_or(crate::common::COMMON);
+            let nodes: Vec<&str> = nodes.iter().filter_map(Value::as_str).collect();
+            let mut present = true;
+            for n in &nodes {
+                if !ids.contains(n) {
+                    present = false;
+                    f.error(
                         EVIDENCE,
-                        class,
                         "TYPE-07",
                         common,
-                        format!(
-                            "scope label {label} could not be matched to {}",
-                            nodes.join(", ")
-                        ),
+                        format!("scope node {n} is not in revision {id}"),
                         "history.yaml",
-                        &format!("/revisions/{i}/basis"),
+                        &pointer,
                     );
                 }
+            }
+            // The label is aligned with the nodes once they all exist.
+            if aligned.is_none() || !present || nodes.is_empty() {
+                continue;
+            }
+            let label = scope["text"].as_str().unwrap_or("");
+            let rules = if common == "common/v1alpha2" {
+                crate::v1alpha2::ScopeRules::V2
+            } else {
+                crate::v1alpha2::ScopeRules::V3
+            };
+            for class in crate::v1alpha2::align_scope(label, &nodes, &|| ids.ids(), rules) {
+                f.note(
+                    EVIDENCE,
+                    class,
+                    "TYPE-07",
+                    common,
+                    format!(
+                        "scope label {label} could not be matched to {}",
+                        nodes.join(", ")
+                    ),
+                    "history.yaml",
+                    &pointer,
+                );
             }
         }
     }

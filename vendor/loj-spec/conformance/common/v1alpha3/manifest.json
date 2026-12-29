@@ -2180,6 +2180,137 @@
       },
       "expected": "conformance/common/v1alpha3/expected/common-113.json",
       "success": false
+    },
+    {
+      "id": "common-114",
+      "title": "従前の例による旨の適用の条件を持つ版",
+      "requirements": [
+        "HIST-07"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-114/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-114.json",
+      "success": true
+    },
+    {
+      "id": "common-115",
+      "title": "一部の規定の適用除外で、条件が関わる規定をprovisionsのノードで指す",
+      "requirements": [
+        "HIST-07",
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-115/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-115.json",
+      "success": true
+    },
+    {
+      "id": "common-116",
+      "title": "provisionsのノードが、条件を持つ版になく、基礎状態の版にだけある",
+      "requirements": [
+        "HIST-07",
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-116/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-116.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha3/invalid/common-116/repo",
+          "from": "conformance/common/v1alpha3/valid/common-115/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "          provisions: [{text: 第二条, nodes: [8ab2m4d9cd/main/article/2]}]\n",
+              "new": "          provisions: [{text: 第三条, nodes: [8ab2m4d9cd/main/article/3]}]\n"
+            },
+            {
+              "file": "history.yaml",
+              "old": "新法第二条の規定は",
+              "new": "新法第三条の規定は"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "common-117",
+      "title": "provisionsの番号とノードの番号が一致しない",
+      "requirements": [
+        "HIST-07",
+        "TYPE-07",
+        "TYPE-08"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-117/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-117.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha3/invalid/common-117/repo",
+          "from": "conformance/common/v1alpha3/valid/common-115/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "          provisions: [{text: 第二条, nodes: [8ab2m4d9cd/main/article/2]}]\n",
+              "new": "          provisions: [{text: 第二条, nodes: [8ab2m4d9cd/main/article/1]}]\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "common-118",
+      "title": "適用の条件のprovisionsが空",
+      "requirements": [
+        "HIST-07"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-118/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-118.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha3/invalid/common-118/repo",
+          "from": "conformance/common/v1alpha3/valid/common-115/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "          provisions: [{text: 第二条, nodes: [8ab2m4d9cd/main/article/2]}]\n",
+              "new": "          provisions: []\n"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -30,6 +30,8 @@ L3の区分は `historyStructure`・`evidence`、L4は `relationResolution`・`r
 `loj-glyphs/v1alpha2`では、Unicode 15.1のUnihanでIRG出典がK0だけの互換漢字を`selected`とした注記を、
 L3根拠のGLYPH-06の違反にします。
 
+草案の`loj-history/v1alpha2`では、適用の条件（`applicability.conditions`）の`scope`と`provisions`（条件が関わる規定）の`nodes`も、その条件を持つ版のノードと照合します（L3根拠のTYPE-07）。`provisions`が空ならHIST-07の違反です。
+
 一緒に読むファイルの版は、仕様の対応表（CORE-05、組1・3・4・5、草案の組11・13）の組に当たらなければなりません。
 当たらないときは、その検査を不合格にせず未完了（終了コード3）にし、CORE-05の診断を一つ出します。
 法令リポジトリのL3と再構築報告の検査は、履歴・版パッケージ・字体注記・再構築報告の版で判断します。
