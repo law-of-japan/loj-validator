@@ -343,16 +343,23 @@ fn verified_sources(h: &Value, r: &Value, p: &str, f: &mut Findings) {
     }
 }
 
-/// HIST-02: Source ids are unique.
+/// Source ids are unique: HIST-02 of loj-history/v1alpha1, which
+/// loj-history/v1alpha2 leaves to TYPE-02 of the common types. The category
+/// follows the rule (VAL-07: TYPE is evidence).
 fn source_ids<'a>(h: &'a Value, f: &mut Findings) -> HashSet<&'a str> {
+    let (check, rule, version) = if h["schemaVersion"] == super::HISTORY_V2 {
+        (EV, "TYPE-02", super::collation::COMMON)
+    } else {
+        (HS, "HIST-02", HISTORY)
+    };
     let mut sources = HashSet::new();
     for (i, s) in list(&h["sources"]).iter().enumerate() {
         if let Some(id) = s["id"].as_str() {
             if !sources.insert(id) {
                 f.error(
-                    HS,
-                    "HIST-02",
-                    HISTORY,
+                    check,
+                    rule,
+                    version,
                     format!("duplicate Source id {id}"),
                     FILE,
                     &format!("/sources/{i}"),
@@ -1232,6 +1239,24 @@ mod tests {
         // A value that is not an array has no elements; the schema reports it.
         assert!(list(&json!({"a": 1})).is_empty());
         assert!(list(&Value::Null).is_empty());
+    }
+
+    /// loj-history/v1alpha2 reports a repeated Source id as TYPE-02 of
+    /// common/v1alpha3, whose category is evidence (VAL-07).
+    #[test]
+    fn a_repeated_source_id_is_type_02_in_v1alpha2() {
+        let h = json!({
+            "schemaVersion": super::super::HISTORY_V2,
+            "sources": [{"id": "s"}, {"id": "t"}, {"id": "s"}],
+        });
+        let mut f = Findings::default();
+        assert_eq!(source_ids(&h, &mut f).len(), 2);
+        assert_eq!(
+            found(&f),
+            [("TYPE-02", Class::Error, "/sources/2".to_owned())]
+        );
+        assert_eq!(f.items[0].0, EV);
+        assert_eq!(f.items[0].1.schema_version, "common/v1alpha3");
     }
 
     #[test]
