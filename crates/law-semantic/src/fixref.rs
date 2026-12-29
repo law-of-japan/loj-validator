@@ -478,7 +478,10 @@ fn resolve_in(
     o.insert("commit".into(), json!(commit));
     if let Some(node) = &p.node {
         let path = crate::repository::history::package_path(rev);
-        let ast = match snap.ast(&p.revision, COMMON) {
+        // FIXREF-07: the node of the package at that commit, whatever the
+        // status of the text. CHG-04 (`Snapshot::ast`) limits only what the
+        // change check compares.
+        let ast = match snap.asts.get(&p.revision) {
             Some(Ast::Built(a)) => a,
             // The package could not be checked: the node is not fetched, and
             // the package is not reported as invalid (VAL-04).
@@ -489,6 +492,21 @@ fn resolve_in(
                     reference,
                     format!("revision {} at {commit}: {why}", p.revision),
                 )
+            }
+            // VAL-04: an unprocessable package is explained by BASIC-01 with
+            // the newest version, as in the change check.
+            Some(Ast::Unprocessable(why)) => {
+                f.unprocessable(
+                    RF,
+                    crate::common::Diagnostic::error(
+                        "BASIC-01",
+                        crate::v1alpha2::SCHEMA_VERSION_V4,
+                        format!("{commit}: {why}"),
+                    )
+                    .at_pointer(&path, "/schemaVersion"),
+                );
+                *out = json!({"result": "notFetched"});
+                return;
             }
             _ => {
                 return err(
@@ -533,6 +551,7 @@ fn own_text(n: &Value, id: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::ResultValue;
     #[test]
     fn structured_identity_roundtrips_and_requires_space_context() {
         let value = json!({"record":{"id":"synthetic", "label":"display"}, "revision":"b7k2m9qd", "commit":"a".repeat(40), "node":"law/main", "path":"versions/b7k2m9qd/law.yaml", "repository":"auxiliary"});
@@ -686,5 +705,101 @@ mod tests {
             ("100644", "a.jpg", b"x".as_slice()),
         ];
         assert_not_fetched(&resolve_with(case, &[]), "differing only by case");
+    }
+
+    /// The result of resolving `node` at a commit whose revision has a text of
+    /// `status` and a package of `schema` holding `body`.
+    fn resolve_node(status: &str, schema: &str, body: &str, node: &str) -> (Findings, Value) {
+        let s = crate::git::tests::Scratch::new();
+        let blob = |name: &str, contents: &str| {
+            let id = s.run(&["hash-object", "-w", "--stdin"], Some(contents.as_bytes()));
+            format!("100644 blob {id}\t{name}\n")
+        };
+        let mktree = |spec: String| s.run(&["mktree"], Some(spec.as_bytes()));
+        let law = format!(
+            "schemaVersion: {schema}\nlaw:\n  id: \"20990101-act-1\"\n  title: \"合成法\"\n  type: act\n  number: \"令和八十一年法律第一号\"\n  promulgatedAt: \"2099-01-01\"\n  language: ja\ndocuments:\n  - path: main.md\n    parent: main\n"
+        );
+        let package = mktree(blob("law.yaml", &law) + &blob("main.md", body));
+        let versions = mktree(format!("040000 tree {package}\tb7k2m9qd\n"));
+        let history = format!(
+            "schemaVersion: {}\nrevisions:\n- id: b7k2m9qd\n  status: active\n  text:\n    status: {status}\n",
+            crate::repository::HISTORY
+        );
+        let tree =
+            mktree(blob("history.yaml", &history) + &format!("040000 tree {versions}\tversions\n"));
+        let b = Bundle::open(&s.bundle_tree(&tree)).unwrap();
+        let commit = s.run(&["rev-parse", "main"], None);
+        let reference = format!("loj:loj/a/b7k2m9qd@{commit}#{node}");
+        let p = parse(&reference).unwrap();
+        let mut f = Findings::default();
+        f.applicable.insert(RF);
+        let mut out = json!({"result": "error"});
+        resolve_in(&b, &p, "a", "main", &reference, &mut f, &mut out);
+        (f, out)
+    }
+
+    const NODE_BODY: &str =
+        "## 第一条\n<!-- loj:paragraph number=1 -->\n本文とする。\n<!-- loj:end-paragraph -->\n";
+    const NODE: &str = "20990101-act-1/main/article/1/paragraph/1";
+
+    /// FIXREF-07: a node resolves in the version package at the commit,
+    /// whatever the status of the text. CHG-04 is a rule of the change check.
+    #[test]
+    fn a_node_of_a_partial_text_resolves() {
+        for (status, schema) in [
+            ("complete", "loj/v1alpha2"),
+            ("partial", "loj/v1alpha2"),
+            ("partial", "loj/v1alpha3"),
+            ("partial", "loj/v1alpha4"),
+        ] {
+            let (f, out) = resolve_node(status, schema, NODE_BODY, NODE);
+            assert_eq!(
+                out["result"], "resolved",
+                "{status} {schema}: {:?}",
+                f.items
+            );
+            assert_eq!(out["text"], "本文とする。\n");
+            assert_eq!(out["path"], "versions/b7k2m9qd/law.yaml");
+            assert_eq!(f.result(RF), ResultValue::Pass, "{:?}", f.items);
+        }
+    }
+
+    /// A partial text gives no other excuse: a node that is not in the package
+    /// and a package that does not pass L1 are errors, as for a complete text.
+    #[test]
+    fn a_partial_text_keeps_the_errors_of_a_complete_one() {
+        for status in ["complete", "partial"] {
+            for (body, rule) in [(NODE_BODY, "FIXREF-07"), ("<!-- loj:x -->\n", "FIXREF-06")] {
+                let (f, out) = resolve_node(
+                    status,
+                    "loj/v1alpha2",
+                    body,
+                    "20990101-act-1/main/article/2",
+                );
+                assert_eq!(out["result"], "error", "{status} {rule}: {out}");
+                assert_eq!(f.result(RF), ResultValue::Fail);
+                let rules: Vec<_> = f.items.iter().map(|(_, d)| d.rule.as_str()).collect();
+                assert_eq!(rules, [rule], "{status}: {:?}", f.items);
+            }
+        }
+    }
+
+    /// VAL-04: a package whose `schemaVersion` this checker does not process is
+    /// unprocessable. The reference is not fetched, and BASIC-01 says why.
+    #[test]
+    fn a_node_of_an_unprocessable_package_is_not_fetched() {
+        for status in ["complete", "partial"] {
+            for schema in ["loj/v9", "loj/v1alpha1", "1"] {
+                let (f, out) = resolve_node(status, schema, NODE_BODY, NODE);
+                assert_eq!(
+                    out["result"], "notFetched",
+                    "{status} {schema}: {:?}",
+                    f.items
+                );
+                assert_eq!(f.result(RF), ResultValue::Incomplete, "{:?}", f.items);
+                let rules: Vec<_> = f.items.iter().map(|(_, d)| d.rule.as_str()).collect();
+                assert_eq!(rules, ["BASIC-01"], "{status} {schema}: {:?}", f.items);
+            }
+        }
     }
 }

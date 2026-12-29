@@ -685,11 +685,15 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   common/v1alpha3 a partial text that passes L1 is compared like any other;
   under the earlier versions it counts as one that cannot build an AST. A
   snapshot is shared by commits that may differ in the common version, so it
-  keeps the AST and `Snapshot::ast` decides for each judgment. A package whose check is incomplete (L0 incomplete: an unreadable
+  keeps the AST and `Snapshot::ast` decides for each comparison. A package whose check is incomplete (L0 incomplete: an unreadable
   file, a limit, an unsupported version) is not such a revision: its
   comparison is a CHG-02 undetermined note, and a format commit changing it is
-  not a CHG-04 violation. Snapshots borrow the bundle whose exports they read
-  (`Snapshot<'b>`), so ASTs built on demand cannot outlive those exports.
+  not a CHG-04 violation. A node of a fixed reference (FIXREF-07) is resolved
+  in the package that passes L1, whatever the status of its text, under every
+  common version; a package whose `schemaVersion` is not processed leaves the
+  reference `notFetched`, explained by BASIC-01 (VAL-04). Snapshots borrow the
+  bundle whose exports they read (`Snapshot<'b>`), so ASTs built on demand
+  cannot outlive those exports.
   `migration` (`change/migration.rs`) follows common/v1alpha3, and its
   diagnostics carry that version and CHG-09 (a change of a canonical data file
   outside its range is CHG-02); the other kinds follow the version of their
