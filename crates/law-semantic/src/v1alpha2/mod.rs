@@ -16,7 +16,7 @@ mod manifest;
 pub(crate) mod marks;
 pub(crate) mod ruby;
 mod syntax;
-pub(crate) use syntax::{align_scope, ScopeRules};
+pub(crate) use syntax::{align_gap, align_scope, ScopeRules};
 
 use crate::common::{validator, Check, Diagnostic, Report, ResultValue};
 use serde_json::{json, Map, Value};

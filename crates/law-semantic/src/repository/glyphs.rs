@@ -213,6 +213,8 @@ pub(crate) struct NodeText {
     pub(crate) display: String,
     /// `display` holds characters of its own, not a token of the own text.
     pub(super) heading: bool,
+    /// The place of a figure, which has no characters (FIG-02).
+    pub(super) figure: bool,
     /// The `rubies` of the node (RUBY-02), in order.
     pub(super) rubies: Vec<Ruby>,
 }
@@ -274,6 +276,7 @@ impl Texts {
                     own,
                     display,
                     heading,
+                    figure: n["kind"] == "Figure",
                     rubies: rubies(&n["rubies"]),
                 };
                 out.insert(id.to_owned(), node);

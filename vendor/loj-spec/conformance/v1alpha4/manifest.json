@@ -1183,6 +1183,216 @@
       },
       "expected": "conformance/v1alpha4/expected/pkg-072.json",
       "success": false
+    },
+    {
+      "id": "pkg-073",
+      "title": "字の後に図のある附属資料と、図だけの附属資料",
+      "requirements": [
+        "FIG-01",
+        "FIG-02",
+        "AST-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/valid/pkg-073/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-073.json",
+      "success": true
+    },
+    {
+      "id": "pkg-074",
+      "title": "項・号・細分の本文の図",
+      "requirements": [
+        "FIG-01",
+        "FIG-02",
+        "AST-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/valid/pkg-074/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-074.json",
+      "success": true
+    },
+    {
+      "id": "pkg-075",
+      "title": "表と図のある附属資料と、図だけの後続のファイル",
+      "requirements": [
+        "FIG-01",
+        "FIG-02",
+        "AST-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/valid/pkg-075/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-075.json",
+      "success": true
+    },
+    {
+      "id": "pkg-076",
+      "title": "図の中の字を起こさない楽譜と、マーカーに当たらないコードの中の字列",
+      "requirements": [
+        "FIG-01",
+        "FIG-02",
+        "AST-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/valid/pkg-076/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-076.json",
+      "success": true
+    },
+    {
+      "id": "pkg-077",
+      "title": "連番でない図の番号",
+      "requirements": [
+        "FIG-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-077/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-077.json",
+      "success": false
+    },
+    {
+      "id": "pkg-078",
+      "title": "重複した図の番号",
+      "requirements": [
+        "FIG-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-078/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-078.json",
+      "success": false
+    },
+    {
+      "id": "pkg-079",
+      "title": "numberのない図のマーカー",
+      "requirements": [
+        "FIG-01",
+        "DIR-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-079/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-079.json",
+      "success": false
+    },
+    {
+      "id": "pkg-080",
+      "title": "図の終了のマーカー",
+      "requirements": [
+        "FIG-01",
+        "DIR-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-080/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-080.json",
+      "success": false
+    },
+    {
+      "id": "pkg-081",
+      "title": "表のセルの中の図",
+      "requirements": [
+        "FIG-01",
+        "DIR-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-081/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-081.json",
+      "success": false
+    },
+    {
+      "id": "pkg-082",
+      "title": "改正内容の中の図",
+      "requirements": [
+        "FIG-01",
+        "DIR-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-082/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-082.json",
+      "success": false
+    },
+    {
+      "id": "pkg-083",
+      "title": "列記の中の図",
+      "requirements": [
+        "FIG-01",
+        "DIR-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-083/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-083.json",
+      "success": false
+    },
+    {
+      "id": "pkg-084",
+      "title": "条の直下の図",
+      "requirements": [
+        "FIG-01",
+        "DIR-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-084/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-084.json",
+      "success": false
+    },
+    {
+      "id": "pkg-085",
+      "title": "図だけで本文のない項",
+      "requirements": [
+        "FIG-01",
+        "DIR-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-085/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-085.json",
+      "success": false
     }
   ]
 }

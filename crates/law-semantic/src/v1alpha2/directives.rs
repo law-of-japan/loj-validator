@@ -61,6 +61,11 @@ pub(super) enum Container {
     },
     /// AMEND-01/02: the content of an amendment.
     AmendmentContent,
+    /// FIG-01 (loj/v1alpha4): the place of a figure. It has no closing marker
+    /// and holds nothing.
+    Figure {
+        number: String,
+    },
 }
 
 impl Container {
@@ -75,6 +80,7 @@ impl Container {
             Container::Cell { .. } => Kind::Cell,
             Container::Amendment { .. } => Kind::Amendment,
             Container::AmendmentContent => Kind::AmendmentContent,
+            Container::Figure { .. } => Kind::Figure,
         }
     }
 }
@@ -128,6 +134,18 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
             return Err(invalid());
         }
         return heading(attributes);
+    }
+    // FIG-01: `number` is the only attribute. A bare `figure`, `end-figure`
+    // and every figure before loj/v1alpha4 are unknown markers.
+    if let Some(attributes) = inner
+        .strip_prefix("figure ")
+        .filter(|_| version == super::Version::V1alpha4)
+    {
+        let number = attributes
+            .strip_prefix("number=")
+            .and_then(|v| number(v, &['-'], Digits::Ascii))
+            .ok_or_else(invalid)?;
+        return Ok(Marker::Open(Container::Figure { number }));
     }
     let mut words = inner.split(' ').filter(|s| !s.is_empty());
     let kind = Kind::from_marker(words.next().ok_or_else(invalid)?).ok_or_else(invalid)?;
@@ -317,6 +335,36 @@ mod tests {
             super::super::Version::V1alpha3
         )
         .is_err());
+    }
+
+    /// FIG-01 (loj/v1alpha4): a `figure` marker has a number and no closing
+    /// marker, and is unknown before v1alpha4.
+    #[test]
+    fn figure_markers() {
+        let v4 = |s: &str| parse_marker(s, super::super::Version::V1alpha4);
+        assert!(matches!(
+            v4("<!-- loj:figure number=12 -->"),
+            Ok(Marker::Open(Container::Figure { number })) if number == "12"
+        ));
+        for bad in [
+            "<!-- loj:figure -->",
+            "<!-- loj:figure number= -->",
+            "<!-- loj:figure number=01 -->",
+            "<!-- loj:figure number=0 -->",
+            "<!-- loj:figure number=1 number=1 -->",
+            "<!-- loj:figure number=1 title=a -->",
+            "<!-- loj:figure title=a -->",
+            "<!-- loj:figure  number=1 -->",
+            "<!-- loj:end-figure -->",
+        ] {
+            assert!(v4(bad).is_err(), "{bad}");
+        }
+        for version in [
+            super::super::Version::V1alpha2,
+            super::super::Version::V1alpha3,
+        ] {
+            assert!(parse_marker("<!-- loj:figure number=1 -->", version).is_err());
+        }
     }
 
     /// DISP-01 (loj/v1alpha4): `display-length` is 1 to 99 without a leading

@@ -41,8 +41,8 @@
   - Part、Chapter、Section、Subsection、Division、Article（`status: deleted`の条と、範囲の削除条を含む）
   - Paragraph、Item、Subitem、List、Table、Row
 - Cell、Amendment、AmendmentContentと、Amendment・AmendmentContentの子孫のノードを参照先とする印は、違反とする。
-- Lawは、相対形のIDが空になるので、文法（REF-02）で書けない。
-- 構造を記録した附属資料では、附属資料全体に加えて中のTableとRowも指せる。Cellは指せない。不透明な附属資料と目次は、ノード全体だけを指せる。中に意味のノードがないためである（[MD-02](03-markdown.md)）。
+- Lawは、相対形のIDが空になるので、文法（REF-02）で書けない。図（Figure）も参照先にせず、文法で書けない。図を指す参照は、図を含むノードを参照先とする。
+- 構造を記録した附属資料では、附属資料全体に加えて中のTableとRowも指せる。Cellは指せない。不透明な附属資料と目次は、ノード全体だけを指せる。中に、図のほかの意味のノードがないためである（[MD-02](03-markdown.md)）。
 - 本要件は、[REF-04](#ref-04-参照先の解決)で見つかったノードについて判定する。
 
 ## REF-06 範囲の両端
