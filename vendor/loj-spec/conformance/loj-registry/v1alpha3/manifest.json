@@ -448,6 +448,34 @@
           ]
         }
       ]
+    },
+    {
+      "id": "reg-014",
+      "title": "Recordのファイルの中で重複するSourceのid",
+      "requirements": [
+        "TYPE-02"
+      ],
+      "check": "registry",
+      "normative": true,
+      "input": {
+        "kind": "registry",
+        "path": "conformance/loj-registry/v1alpha3/invalid/reg-014/registry"
+      },
+      "expected": "conformance/loj-registry/v1alpha3/expected/reg-014.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-registry/v1alpha3/invalid/reg-014/registry",
+          "from": "conformance/loj-registry/v1alpha3/valid/reg-001/registry",
+          "edits": [
+            {
+              "file": "records/19480720-law-178.yaml",
+              "old": "numbers:\n",
+              "new": "  - id: src-egov\n    kind: other\n    title: 同じidの別の資料（適合ケース）\nnumbers:\n"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

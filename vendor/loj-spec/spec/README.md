@@ -12,21 +12,21 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 |---|---|---|---|
 | [common/v1alpha1](common/v1alpha1/01-overview.md) | 種類にまたがる要件（構成、文字、適合レベル、共通の型、時点値、変更の種類、固定参照、派生ビュー、Record間の検査） | なし（共通の型の版） | 公開 |
 | [common/v1alpha2](common/v1alpha2/01-overview.md) | 種類にまたがる要件。L2の正式な判定と、L2の参照の結果の報告と比べ方を加えた版 | なし（共通の型の版） | 公開 |
-| [common/v1alpha3](common/v1alpha3/01-overview.md) | 種類にまたがる要件。条項参照の解決と原典照合を加えた版 | なし（共通の型の版） | 草案 |
+| [common/v1alpha3](common/v1alpha3/01-overview.md) | 種類にまたがる要件。条項参照の解決と原典照合を加えた版 | なし（共通の型の版） | 公開 |
 | [v1alpha2](v1alpha2/01-overview.md) | 版パッケージ（`law.yaml`と本文のMarkdown） | `loj/v1alpha2` | 公開 |
 | [v1alpha3](v1alpha3/01-overview.md) | 版パッケージ。号の順位表示、L2の参照、別表の構造を加えた版 | `loj/v1alpha3` | 公開 |
-| [v1alpha4](v1alpha4/01-overview.md) | 版パッケージ。条項参照の印を加えた版 | `loj/v1alpha4` | 草案 |
+| [v1alpha4](v1alpha4/01-overview.md) | 版パッケージ。条項参照の印を加えた版 | `loj/v1alpha4` | 公開 |
 | [loj-history/v1alpha1](loj-history/v1alpha1/01-history.md) | 履歴マニフェスト（`history.yaml`） | `loj-history/v1alpha1` | 公開 |
-| [loj-history/v1alpha2](loj-history/v1alpha2/01-history.md) | 資料の実体を記録できる履歴マニフェスト | `loj-history/v1alpha2` | 草案 |
-| [loj-collation/v1alpha1](loj-collation/v1alpha1/01-collation.md) | 照合記録（`collation.yaml`） | `loj-collation/v1alpha1` | 草案 |
+| [loj-history/v1alpha2](loj-history/v1alpha2/01-history.md) | 資料の実体を記録できる履歴マニフェスト | `loj-history/v1alpha2` | 公開 |
+| [loj-collation/v1alpha1](loj-collation/v1alpha1/01-collation.md) | 照合記録（`collation.yaml`） | `loj-collation/v1alpha1` | 公開 |
 | [loj-glyphs/v1alpha1](loj-glyphs/v1alpha1/01-glyphs.md) | 字体注記（`glyphs.yaml`） | `loj-glyphs/v1alpha1` | 公開 |
 | [loj-glyphs/v1alpha2](loj-glyphs/v1alpha2/01-glyphs.md) | 字体注記。K0単独出典の互換漢字の選択基準を加えた版 | `loj-glyphs/v1alpha2` | 公開 |
-| [loj-glyphs/v1alpha3](loj-glyphs/v1alpha3/01-glyphs.md) | 出典から資料の実体を指せる字体注記 | `loj-glyphs/v1alpha3` | 草案 |
+| [loj-glyphs/v1alpha3](loj-glyphs/v1alpha3/01-glyphs.md) | 出典から資料の実体を指せる字体注記 | `loj-glyphs/v1alpha3` | 公開 |
 | [loj-registry/v1alpha1](loj-registry/v1alpha1/01-registry.md) | 登録台帳のRecord（`records/<Record ID>.yaml`） | `loj-registry/v1alpha1` | 公開 |
 | [loj-registry/v1alpha2](loj-registry/v1alpha2/01-registry.md) | 登録台帳のRecord（`records/<Record ID>.yaml`）。v1alpha1に名称（`names`）を加えた版 | `loj-registry/v1alpha2` | 公開 |
-| [loj-registry/v1alpha3](loj-registry/v1alpha3/01-registry.md) | 登録台帳のRecord（`records/<Record ID>.yaml`）。共通の型のv1alpha3の要件と型を引く版 | `loj-registry/v1alpha3` | 草案 |
+| [loj-registry/v1alpha3](loj-registry/v1alpha3/01-registry.md) | 登録台帳のRecord（`records/<Record ID>.yaml`）。共通の型のv1alpha3の要件と型を引く版 | `loj-registry/v1alpha3` | 公開 |
 | [loj-rebuild/v1alpha1](loj-rebuild/v1alpha1/01-rebuild.md) | 原典からの再構築と再構築報告（`rebuild.yaml`） | `loj-rebuild/v1alpha1` | 公開 |
-| [loj-rebuild/v1alpha2](loj-rebuild/v1alpha2/01-rebuild.md) | 原典からの再構築と再構築報告（`rebuild.yaml`） | `loj-rebuild/v1alpha2` | 草案 |
+| [loj-rebuild/v1alpha2](loj-rebuild/v1alpha2/01-rebuild.md) | 原典からの再構築と再構築報告（`rebuild.yaml`） | `loj-rebuild/v1alpha2` | 公開 |
 
 - 「状態」の列の意味は、[版の状態](#版の状態)で定める。
 - `spec/`の下でMarkdownを置くディレクトリは、この表と「[凍結した版](#凍結した版)」の表のディレクトリだけとする。版のディレクトリの下にディレクトリを作って、Markdownを置かない。
@@ -98,8 +98,8 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 | 3 | v1alpha3 | v1alpha1 | v1alpha1 | v1alpha2 | なし |
 | 4 | v1alpha2 | v1alpha1 | v1alpha2 | v1alpha1 | なし |
 | 5 | v1alpha3 | v1alpha1 | v1alpha2 | v1alpha2 | なし |
-| 11（草案） | v1alpha4 | v1alpha1 | v1alpha2 | v1alpha3 | なし |
-| 13（草案） | v1alpha4 | v1alpha2 | v1alpha3 | v1alpha3 | v1alpha1 |
+| 11 | v1alpha4 | v1alpha1 | v1alpha2 | v1alpha3 | なし |
+| 13 | v1alpha4 | v1alpha2 | v1alpha3 | v1alpha3 | v1alpha1 |
 
 - 組2・6・7・8〜10・12は欠番である。欠番の番号を、別の組に使わない。
 - 組2・6・7は、組1・5・4と登録台帳の版だけが違う組であった（登録台帳の版は、組1・4・5が`loj-registry/v1alpha1`、組2・6・7が`loj-registry/v1alpha2`）。登録台帳の版を列から外したので（[DDR-038](../docs/design-decisions/038-rebuild-versions.md#登録台帳の版を組の列から外す)）、組2に当たっていた入力は組1に、組6に当たっていた入力は組5に、組7に当たっていた入力は組4に当たる。
@@ -115,7 +115,7 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 | 組 | 再構築報告の版 |
 |---|---|
 | 1・4 | `loj-rebuild/v1alpha1` |
-| そのほかのすべての組 | `loj-rebuild/v1alpha2`（草案） |
+| そのほかのすべての組 | `loj-rebuild/v1alpha2` |
 
 - 再構築報告を持つRecordが組に当たるのは、報告を除くファイルの版がその組の列の版に当たり、かつ報告の版がこの表のその組の版であるときである。再構築報告を持たないRecordは、報告を除くファイルの版だけで組に当たる。[CORE-05](common/v1alpha3/01-overview.md)が組の列の版に当たるというときの再構築報告の版は、この表で読む。
 - 組1・4の版は、[REB-01](loj-rebuild/v1alpha1/01-rebuild.md#reb-01-対象と新しい版で書くこと)が旧リポジトリからの再構築で指定する`loj/v1alpha2`の組の版である。
@@ -128,9 +128,9 @@ LoJ（Law of Japan）のデータの規範仕様の入口である。本書は�
 
 | 共通の型 | 読める登録台帳の版 |
 |---|---|
-| v1alpha1 | `loj-registry/v1alpha1`、`loj-registry/v1alpha2`、`loj-registry/v1alpha3`（草案） |
-| v1alpha2 | `loj-registry/v1alpha1`、`loj-registry/v1alpha2`、`loj-registry/v1alpha3`（草案） |
-| v1alpha3（草案） | `loj-registry/v1alpha1`、`loj-registry/v1alpha2`、`loj-registry/v1alpha3`（草案） |
+| v1alpha1 | `loj-registry/v1alpha1`、`loj-registry/v1alpha2`、`loj-registry/v1alpha3` |
+| v1alpha2 | `loj-registry/v1alpha1`、`loj-registry/v1alpha2`、`loj-registry/v1alpha3` |
+| v1alpha3 | `loj-registry/v1alpha1`、`loj-registry/v1alpha2`、`loj-registry/v1alpha3` |
 
 - 登録台帳を入力に含む検査（L4等）でRecordが組に当たるのは、Recordのファイルの版がその組の列の版に当たり、かつ入力の登録台帳の版が、この表のその組の共通の型の行にあるときである。登録台帳を読まない検査では、Recordのファイルの版だけで組に当たる。
 - 登録台帳の版とは、登録台帳のRecordのファイルに共通の`schemaVersion`の版をいう。`schemaVersion`が処理不能のファイル（知らない版等）は、版を決めるのに使わない。版を決めるのに使うファイルが一つもない登録台帳は、組を限らない。版の違うRecordのファイルが混ざる登録台帳は、どの組とも一緒に読めない組み合わせである。IDの衝突の比べ方（RID-01）等が版によって違い、一つの登録台帳をどの版の規則で読むかを決められないためである。登録台帳の版を上げるときは、すべてのRecordのファイルを一つのcommitで移せば、版の混ざる記録版はできない。

@@ -2582,6 +2582,36 @@
           ]
         }
       ]
+    },
+    {
+      "id": "common-131",
+      "title": "履歴マニフェストの中で重複するSourceのid",
+      "requirements": [
+        "TYPE-02",
+        "HIST-02"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-131/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-131.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha3/invalid/common-131/repo",
+          "from": "conformance/common/v1alpha3/valid/common-125/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "  - {id: src-fiction, kind: other, title: 架空の資料}\n",
+              "new": "  - {id: src-fiction, kind: other, title: 架空の資料}\n  - {id: src-fiction, kind: other, title: 同じidの別の資料（架空）}\n"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

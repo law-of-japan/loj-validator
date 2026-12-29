@@ -32,15 +32,15 @@ Markdown一般構文、法令用追加構文、意味制約のレベル配分は
 
 ## 既定の次期仕様との照合
 
-次期仕様は `50843ca21929e34cceaa6269afee4bb6c133b84e` に固定しています。
+次期仕様は `e567abf3af3cc47817fbc0fc1f808b2ffe5ca8f8` に固定しています。
 公開された `loj/v1alpha3`・`common/v1alpha2`・`loj-glyphs/v1alpha2`・`loj-registry/v1alpha2` に対応しています。
 一緒に読むファイルの版が仕様の対応表（CORE-05）の組に当たらないとき、その検査は未完了になります。L0・L1は版パッケージごとに判定します。
 L0はファイル・Manifest、L1はMarkdown固有構造・番号・表示・ASTです。MD系列の違反はL1で扱います。
 L3はRecordごとの `historyStructure` と `evidence`、L4はRecordごとの
 `relationResolution`・`relationConsistency`・`timeConsistency`・`displayConsistency`を独立して報告します。
-L2は`loj/v1alpha3`・`loj/v1alpha4`の版パッケージと、草案の`common/v1alpha3`の組の法令リポジトリで明示的に選べます。同一ファイルと分割ファイルの`lojref:`の印を解決します。
+L2は`loj/v1alpha3`・`loj/v1alpha4`の版パッケージと、`common/v1alpha3`の組の法令リポジトリで明示的に選べます。同一ファイルと分割ファイルの`lojref:`の印を解決します。
 L1が合格でない場合も印の構文を検査し、構文が正しい印の解決は判定不能とします。印の網羅性や表示語句の正しさは検査しません。
-草案の組11ではL4/clauseReferenceを明示して条項参照を検査できます。草案の組13ではL3/sourceMatchを明示し、翻字との一致数と人の確認だけの数を分けて原典照合の結果を示します。
+組11ではL4/clauseReferenceを明示して条項参照を検査できます。組13ではL3/sourceMatchを明示し、翻字との一致数と人の確認だけの数を分けて原典照合の結果を示します。
 登録台帳・再構築報告・変更・固定参照解決はレベル外の独立した検査です。
 
 違反はfail、違反がなく処理不能または判定不能ならincomplete、対象がなければnotApplicableです。

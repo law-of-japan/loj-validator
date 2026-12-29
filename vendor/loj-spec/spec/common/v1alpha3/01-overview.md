@@ -1,6 +1,6 @@
 # 共通の要件 v1alpha3 — 構成
 
-本版は[common/v1alpha2](../v1alpha2/01-overview.md)に[条項参照の解決](10-cross-record.md#xref-04-条項参照の解決)（段階は[CLREF](11-clause-references.md)）と[原典照合](12-source-match.md#srcm-01-l3の原典照合)を加えた草案である。[共通の型](../../../schemas/common/v1alpha3/types.schema.json)を使う種類では資料の実体を指せる。以前の型を参照するファイルは引き続きその版の型と規則で読む。索引・期待結果・報告のschemaは[本版のschema](../../../schemas/common/v1alpha3/expected.schema.json)による。
+本版は[common/v1alpha2](../v1alpha2/01-overview.md)に[条項参照の解決](10-cross-record.md#xref-04-条項参照の解決)（段階は[CLREF](11-clause-references.md)）と[原典照合](12-source-match.md#srcm-01-l3の原典照合)を加えた版である。[共通の型](../../../schemas/common/v1alpha3/types.schema.json)を使う種類では資料の実体を指せる。以前の型を参照するファイルは引き続きその版の型と規則で読む。索引・期待結果・報告のschemaは[本版のschema](../../../schemas/common/v1alpha3/expected.schema.json)による。
 
 本ディレクトリの要件は[対応表](../../README.md#組み合わせて使える版)で本版を使う組に適用する。
 

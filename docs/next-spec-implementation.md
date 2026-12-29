@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `50843ca21929e34cceaa6269afee4bb6c133b84e`, vendored as
+Target: loj-spec commit `e567abf3af3cc47817fbc0fc1f808b2ffe5ca8f8`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -292,7 +292,7 @@ or nothing passed.
 | loj/v1alpha2 | 232 | 232 | 1 (pkg-026, L2) |
 | loj/v1alpha3 | 284 | 284 | 0 |
 | loj/v1alpha4 | 89 | 89 | 0 |
-| common/v1alpha3 | 130 | 130 | 0 |
+| common/v1alpha3 | 131 | 131 | 0 |
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
 | loj-glyphs/v1alpha1 | 34 | 34 | 0 |
@@ -301,7 +301,7 @@ or nothing passed.
 | loj-collation/v1alpha1 | 30 | 30 | 0 |
 | loj-registry/v1alpha1 | 16 | 16 | 0 |
 | loj-registry/v1alpha2 | 30 | 30 | 0 |
-| loj-registry/v1alpha3 | 13 | 13 | 0 |
+| loj-registry/v1alpha3 | 14 | 14 | 0 |
 | loj-rebuild/v1alpha1 | 7 | 7 | 0 |
 | loj-rebuild/v1alpha2 | 9 | 9 | 0 |
 
@@ -637,7 +637,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 1,066 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 1,068 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are
