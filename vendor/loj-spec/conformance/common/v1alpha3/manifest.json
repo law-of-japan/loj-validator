@@ -2422,6 +2422,166 @@
       },
       "expected": "conformance/common/v1alpha3/expected/common-124.json",
       "success": false
+    },
+    {
+      "id": "common-125",
+      "title": "範囲のラベルの形の部分を、字体と結ぶ語の違う範囲の削除条で指す",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08",
+        "HEAD-04"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-125/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-125.json",
+      "success": true
+    },
+    {
+      "id": "common-126",
+      "title": "範囲のラベルの形の部分を、両端の条のノードで指す",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08",
+        "HEAD-04"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-126/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-126.json",
+      "success": true
+    },
+    {
+      "id": "common-127",
+      "title": "範囲の削除条の範囲に含まれる一つの条を指す部分を判定不能とする",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08",
+        "HEAD-04"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-127/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-127.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha3/valid/common-127/repo",
+          "from": "conformance/common/v1alpha3/valid/common-125/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "{text: 第二條乃至第四條, nodes: [\"8ab2m4d9cd/main/article/2:4\"]}",
+              "new": "{text: 第三条, nodes: [\"8ab2m4d9cd/main/article/2:4\"]}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "common-128",
+      "title": "範囲のラベルの形の部分に、範囲の外の条のノードを挙げる",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08",
+        "HEAD-04"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-128/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-128.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha3/invalid/common-128/repo",
+          "from": "conformance/common/v1alpha3/valid/common-125/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "{text: 第二條乃至第四條, nodes: [\"8ab2m4d9cd/main/article/2:4\"]}",
+              "new": "{text: 第二條乃至第四條, nodes: [\"8ab2m4d9cd/main/article/1\"]}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "common-129",
+      "title": "範囲のラベルの形の部分に、片方の端の条のノードだけを挙げる",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08",
+        "HEAD-04"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/invalid/common-129/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-129.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha3/invalid/common-129/repo",
+          "from": "conformance/common/v1alpha3/valid/common-126/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "{text: 第二条から第四条まで, nodes: [\"8ab2m4d9cd/main/article/2\", \"8ab2m4d9cd/main/article/4\"]}",
+              "new": "{text: 第二条から第四条まで, nodes: [\"8ab2m4d9cd/main/article/2\"]}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "common-130",
+      "title": "範囲のラベルの形の部分の端が、版の別の範囲の削除条に含まれるときを判定不能とする",
+      "requirements": [
+        "TYPE-07",
+        "TYPE-08",
+        "HEAD-04"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-130/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-130.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha3/valid/common-130/repo",
+          "from": "conformance/common/v1alpha3/valid/common-125/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "{text: 第二條乃至第四條, nodes: [\"8ab2m4d9cd/main/article/2:4\"]}",
+              "new": "{text: 第一条及び第三条, nodes: [\"8ab2m4d9cd/main/article/1\", \"8ab2m4d9cd/main/article/2:4\"]}"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -421,3 +421,87 @@ fn v3_supplement_with_two_supplements() {
         [Undetermined]
     );
 }
+
+/// common/v1alpha3 (law-of-japan/loj-spec#465): a range label is one part,
+/// also before the amending action and among other parts.
+#[test]
+fn v3_reads_a_range_label_as_one_part() {
+    let none: Vec<Class> = Vec::new();
+    for label in [
+        "第五条及び第六条",
+        "第五條及ヒ第六條を削る。",
+        "第五条乃至第六条を削る。",
+        "第五条から第六条までを削る。",
+        "第一条、第五条及び第六条を削る。",
+    ] {
+        assert_eq!(v3(label, &["article/1", "article/5:6"]), none, "{label}");
+    }
+    // The version has the range 5:6, so another node is a mismatch.
+    for label in ["第五条及び第六条", "第五条乃至第六条を削る。"] {
+        assert_eq!(v3(label, &["article/1"]), [Error], "{label}");
+    }
+    // Both ends, without the articles between them.
+    assert_eq!(
+        v3("第二条及び第四条を削る。", &["article/2", "article/4"]),
+        none
+    );
+    assert_eq!(v3("第二条及び第四条を削る。", &["article/2"]), [Error]);
+    // Not a range label: the last article goes on, or the order is reversed.
+    assert_eq!(
+        v3(
+            "第二条及び第三条第一項",
+            &["article/2", "article/3/paragraph/1"]
+        ),
+        none
+    );
+    assert_eq!(v3("第三条及び第二条", &["article/2", "article/3"]), none);
+    // A later part goes on from the last article.
+    assert_eq!(
+        v3(
+            "第二条及び第三条、第二項",
+            &["article/2", "article/3", "article/3/paragraph/2"]
+        ),
+        none
+    );
+    // Another numbered label after the action is not read here.
+    assert_eq!(
+        v3("第五条から第六条までを第四条とする。", &["article/5:6"]),
+        [Undetermined]
+    );
+}
+
+/// common/v1alpha3: an article inside a deleted range of the version cannot
+/// be compared by number, whatever the nodes.
+#[test]
+fn v3_article_inside_a_deleted_range_is_undetermined() {
+    for (label, nodes) in [
+        ("第五条", &["article/5:6"][..]),
+        ("第五条", &["article/1"]),
+        ("第一条及び第五条", &["article/1", "article/5:6"]),
+        ("第一条及び第五条を削る。", &["article/1"]),
+        ("第四条から第五条まで", &["article/4", "article/5:6"]),
+        ("第六条乃至第八条", &["article/5:6"]),
+    ] {
+        assert_eq!(v3(label, nodes), [Undetermined], "{label} {nodes:?}");
+    }
+    assert_eq!(v3("第七条", &["article/5:6"]), [Error]);
+    assert_eq!(v3("第七条及び第八条", &["article/5:6"]), [Error]);
+}
+
+/// common/v1alpha3: the parts that `附則` is carried to are as undetermined
+/// as the first one when the version has two or more supplements.
+#[test]
+fn v3_carries_an_undetermined_supplement() {
+    for label in [
+        "附則第二条及び第三条",
+        "附則第二条から第三条まで",
+        "附則第二条、第三条",
+        "附則第一項及び第二項",
+    ] {
+        assert_eq!(
+            v3(label, &["law/supplement/original/article/2"]),
+            [Undetermined],
+            "{label}"
+        );
+    }
+}

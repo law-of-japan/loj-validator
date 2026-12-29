@@ -1,6 +1,6 @@
 # Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
 
-Target: loj-spec commit `c6fb26ea9757c6758340936fef37806c9936cf08`, vendored as
+Target: loj-spec commit `3b280f28577491c617010817b01506b79d5273e2`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -291,14 +291,14 @@ or nothing passed.
 |---|---|---|---|
 | loj/v1alpha2 | 232 | 232 | 1 (pkg-026, L2) |
 | loj/v1alpha3 | 284 | 284 | 0 |
-| loj/v1alpha4 | 53 | 53 | 0 |
-| common/v1alpha3 | 111 | 111 | 0 |
+| loj/v1alpha4 | 89 | 89 | 0 |
+| common/v1alpha3 | 130 | 130 | 0 |
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
 | loj-glyphs/v1alpha1 | 34 | 34 | 0 |
 | loj-glyphs/v1alpha2 | 5 | 5 | 0 |
-| loj-glyphs/v1alpha3 | 9 | 9 | 0 |
-| loj-collation/v1alpha1 | 22 | 22 | 0 |
+| loj-glyphs/v1alpha3 | 13 | 13 | 0 |
+| loj-collation/v1alpha1 | 30 | 30 | 0 |
 | loj-registry/v1alpha1 | 16 | 16 | 0 |
 | loj-registry/v1alpha2 | 30 | 30 | 0 |
 | loj-registry/v1alpha3 | 13 | 13 | 0 |
@@ -359,7 +359,11 @@ Under common/v1alpha3 the label is read by its own rules (`ScopeRules::V3`):
 quoted text is opaque, more joiners split parts, the words of an amending
 instruction end the numbered part before them, and a later numbered run after
 such an instruction is opaque. 附則 is opaque when the version has two or more
-supplements. A range matches its range node or the nodes of both ends. A node
+supplements, and so are the later parts read below it. A range label
+(law-of-japan/loj-spec#465), including two whole articles joined by 及び in
+order, is one part and matches its range node or the nodes of both ends. An
+article inside a deleted range of the version, or a range that the version does
+not have with such an end, is undetermined whatever the nodes. A node
 named by no part is not an error, and a label can report both an error and an
 undetermined part. A part that does not start with a numbered run is opaque.
 
@@ -633,7 +637,7 @@ Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 1,060 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 1,066 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are
