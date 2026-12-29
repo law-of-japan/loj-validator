@@ -161,7 +161,7 @@ L3を次の区分に分け、区分ごとに判定・報告する。
   |---|---|
   | BASIC、MAN | L0（一部の規則はL1。版パッケージの要件で定める） |
   | MD | L1 |
-  | HEAD、NUM、DIR、DISP、AST、SRC、ID、PARA、TABLE、PRE、TOC | L1 |
+  | HEAD、NUM、DIR、DISP、AST、SRC、ID、PARA、TABLE、PRE、TOC、RUBY | L1 |
   | REF | L1・L2（規則ごとのレベルは版パッケージの要件で定める） |
   | HIST、REV、TIME | L3履歴構造 |
   | TYPE、GLYPH | L3根拠 |

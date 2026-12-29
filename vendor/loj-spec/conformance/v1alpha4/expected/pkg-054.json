@@ -1,0 +1,61 @@
+{
+  "ast": {
+    "schemaVersion": "loj/v1alpha4",
+    "law": {
+      "id": "20990101-act-1",
+      "title": "架空雲保管法",
+      "type": "act",
+      "number": "架空法律第一号",
+      "promulgatedAt": "2099-01-01",
+      "language": "ja"
+    },
+    "root": {
+      "kind": "Law",
+      "id": "20990101-act-1",
+      "number": null,
+      "display": "架空雲保管法",
+      "content": [
+        {
+          "kind": "MainProvision",
+          "id": "20990101-act-1/main",
+          "number": null,
+          "display": "",
+          "content": [
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/1",
+              "number": "1",
+              "display": "第一条",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/1/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "雲の保管庫は、別表に定める。\n"
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            }
+          ]
+        },
+        {
+          "kind": "AppendedMaterial",
+          "id": "20990101-act-1/appendix/table",
+          "number": null,
+          "display": "別表",
+          "content": [
+            {
+              "text": "| 保管庫 | 雲の種類 |\n| --- | --- |\n| 第一保管庫 | 一　積雲　二　巻雲 |\n| 第二保管庫 | 層雲 |\n"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

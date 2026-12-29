@@ -2,13 +2,13 @@
 //! diagnostic cites SRCM-01, as the requirement prescribes). Compare only the
 //! text of the current node.
 use super::{
-    glyphs,
+    glyphs::{self, Field, NodeText},
     history::{self, list},
     json, Check, Class, Findings, HashMap, HashSet, Loaded, Path, Value, EVIDENCE, HISTORY_V2, SM,
 };
 use crate::common::{documents::DocumentPaths, Diagnostic, MAX_FILE_BYTES};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub(super) const COMMON: &str = "common/v1alpha3";
 const COLL: &str = "loj-collation/v1alpha1";
@@ -191,6 +191,55 @@ fn difference(a: &[char], b: &[char]) -> Option<Value> {
     )
 }
 
+/// The code points of `raw` with each CRLF as LF.
+fn folded(raw: &str) -> Vec<char> {
+    raw.replace("\r\n", "\n").chars().collect()
+}
+
+/// The positions of the LF of each CRLF of `raw`, in code points.
+fn line_feeds(raw: &str) -> Vec<usize> {
+    let mut previous = ' ';
+    let mut found = Vec::new();
+    for (i, c) in raw.chars().enumerate() {
+        if previous == '\r' && c == '\n' {
+            found.push(i);
+        }
+        previous = c;
+    }
+    found
+}
+
+/// SRCM-03: a position in a string, after each CRLF became LF. A position
+/// between CR and LF is that of the LF, where no base can start.
+fn folded_offset(line_feeds: &[usize], offset: usize) -> usize {
+    offset - line_feeds.partition_point(|lf| *lf <= offset)
+}
+
+/// SRCM-03: each recorded ruby with the first transcribed one at the same
+/// place that no other was paired with, then the transcribed ones that are
+/// left, all in the order of their places.
+fn pair_rubies<'a>(
+    recorded: &'a [glyphs::Ruby],
+    transcribed: &'a [glyphs::Ruby],
+) -> Vec<(Option<usize>, Option<usize>, &'a glyphs::Ruby)> {
+    let mut places: HashMap<(usize, &str), VecDeque<usize>> = HashMap::new();
+    for (i, r) in transcribed.iter().enumerate() {
+        places.entry((r.offset, &r.base)).or_default().push_back(i);
+    }
+    let mut pairs = Vec::new();
+    for (i, r) in recorded.iter().enumerate() {
+        let other = places
+            .get_mut(&(r.offset, r.base.as_str()))
+            .and_then(VecDeque::pop_front);
+        pairs.push((Some(i), other, r));
+    }
+    let mut left: Vec<usize> = places.into_values().flatten().collect();
+    left.sort_unstable();
+    pairs.extend(left.into_iter().map(|i| (None, Some(i), &transcribed[i])));
+    pairs.sort_by_key(|(.., r)| r.offset);
+    pairs
+}
+
 struct Comparison<'a> {
     history: &'a Value,
     rev: &'a Value,
@@ -199,11 +248,140 @@ struct Comparison<'a> {
     file: &'a str,
 }
 impl Comparison<'_> {
+    /// SRCM-03: take into the transcription `b` of the string `raw` the
+    /// characters that a glyph note of `field` read in another source.
+    /// Returns why the string is undetermined, or `Ready`.
+    fn adopt(
+        &self,
+        id: &str,
+        field: Field,
+        raw: &str,
+        b: &mut [char],
+        store: &mut Store,
+    ) -> Reason {
+        let mut reason = Reason::Ready;
+        // GLYPH-04 addresses original code points, before CRLF folding.
+        let mut offset = 0;
+        let mut chars = raw.chars().enumerate().peekable();
+        while let Some((original, ch)) = chars.next() {
+            if ch == '\r' && chars.peek().is_some_and(|(_, c)| *c == '\n') {
+                chars.next();
+            }
+            if ch == '〓' || b.get(offset) == Some(&'〓') {
+                let note = self.notes.iter().find(|n| {
+                    n["node"] == id
+                        && Field::of(n) == Some(field)
+                        && n["offset"] == original
+                        && n["recorded"] == ch.to_string()
+                });
+                if ch == '〓' && note.is_none() {
+                    reason = reason.min(Reason::UnsupportedGlyph);
+                    // The placeholder itself cannot establish a mismatch.
+                    // Keep comparing the rest of this field and the other field.
+                    if let Some(other) = b.get_mut(offset) {
+                        *other = ch;
+                    }
+                }
+                if let Some(n) = note.filter(|n| {
+                    ch != '〓' && n["kind"] == "illegible" && n["basis"] == "otherSource"
+                }) {
+                    let support = if glyphs::other_source_roles(n, self.kinds) {
+                        store.evidence(self.history, &n["evidence"])
+                    } else {
+                        Reason::Unfixed
+                    };
+                    reason = reason.min(support);
+                    b[offset] = ch;
+                }
+            }
+            offset += 1;
+        }
+        reason
+    }
+
+    fn differs(&self, id: &str, field: &str, mut diff: Value, entry: &Value, f: &mut Findings) {
+        diff["node"] = json!(id);
+        diff["field"] = json!(field);
+        diff["revision"] = self.rev["id"].clone();
+        diff["evidence"] = entry["evidence"].clone();
+        let mut d = Diagnostic::error(
+            "SRCM-01",
+            COMMON,
+            format!("Transcription differs at {id} {field}"),
+        )
+        .at(self.file, None);
+        d.difference = Some(diff);
+        f.push(SM, d);
+    }
+
+    /// SRCM-03: the rubies of a node whose `text` equals its transcription.
+    /// `before` and `after` are the folded transcription before and after
+    /// characters were taken into it. Returns whether a ruby differs, and
+    /// why one is undetermined.
+    fn rubies(
+        &self,
+        id: &str,
+        node: &NodeText,
+        (before, after): (&[char], &[char]),
+        entry: &Value,
+        store: &mut Store,
+        f: &mut Findings,
+    ) -> (bool, Reason) {
+        let transcription = &entry["transcription"];
+        let raw = line_feeds(&node.own);
+        let recorded: Vec<_> = node
+            .rubies
+            .iter()
+            .map(|r| glyphs::Ruby {
+                offset: folded_offset(&raw, r.offset),
+                ..r.clone()
+            })
+            .collect();
+        let raw = line_feeds(transcription["text"].as_str().unwrap_or_default());
+        let transcribed: Vec<_> = glyphs::rubies(&transcription["rubies"])
+            .into_iter()
+            .map(|r| {
+                let offset = folded_offset(&raw, r.offset);
+                let taken = |(k, c): (usize, char)| match offset.checked_add(k) {
+                    Some(at) if c == '〓' && before.get(at) == Some(&'〓') => {
+                        after.get(at).copied().unwrap_or(c)
+                    }
+                    _ => c,
+                };
+                glyphs::Ruby {
+                    offset,
+                    base: r.base.chars().enumerate().map(taken).collect(),
+                    text: r.text,
+                }
+            })
+            .collect();
+        let (mut mismatch, mut reason) = (false, Reason::Ready);
+        for (left, right, place) in pair_rubies(&recorded, &transcribed) {
+            if crate::cancellation::checkpoint() {
+                break;
+            }
+            let a = left.map_or("", |i| &recorded[i].text);
+            let original = right.map_or("", |i| &transcribed[i].text);
+            let mut b = folded(original);
+            if let (Some(i), Some(_)) = (left, right) {
+                reason = reason.min(self.adopt(id, Field::Ruby(i), a, &mut b, store));
+            }
+            if let Some(mut diff) = difference(&folded(a), &b) {
+                mismatch = true;
+                diff["offset"] = json!(place.offset);
+                diff["length"] = json!(place.base.chars().count());
+                diff["recorded"] = json!(a);
+                diff["transcription"] = json!(original);
+                self.differs(id, "ruby", diff, entry, f);
+            }
+        }
+        (mismatch, reason)
+    }
+
     fn compare(
         &self,
         id: &str,
-        own: &str,
-        display: &str,
+        node: &NodeText,
         entry: &Value,
         store: &mut Store,
         f: &mut Findings,
@@ -223,66 +401,28 @@ impl Comparison<'_> {
         }
         let mut mismatch = false;
         let transcription = entry.get("transcription");
-        for (field, raw) in [("display", display), ("text", own)] {
-            let a: Vec<_> = raw.replace("\r\n", "\n").chars().collect();
-            let mut b: Vec<_> = transcription
-                .and_then(|t| t[field].as_str())
-                .unwrap_or_default()
-                .replace("\r\n", "\n")
-                .chars()
-                .collect();
-            // GLYPH-04 addresses original code points, before CRLF folding.
-            let mut offset = 0;
-            let mut chars = raw.chars().enumerate().peekable();
-            while let Some((original, ch)) = chars.next() {
-                if ch == '\r' && chars.peek().is_some_and(|(_, c)| *c == '\n') {
-                    chars.next();
-                }
-                if ch == '〓' || b.get(offset) == Some(&'〓') {
-                    let note = self.notes.iter().find(|n| {
-                        n["node"] == id
-                            && (n["field"] == "display") == (field == "display")
-                            && n["offset"] == original
-                            && n["recorded"] == ch.to_string()
-                    });
-                    if ch == '〓' && note.is_none() {
-                        reason = reason.min(Reason::UnsupportedGlyph);
-                        // The placeholder itself cannot establish a mismatch.
-                        // Keep comparing the rest of this field and the other field.
-                        if let Some(other) = b.get_mut(offset) {
-                            *other = ch;
-                        }
-                    }
-                    if let Some(n) = note.filter(|n| {
-                        ch != '〓' && n["kind"] == "illegible" && n["basis"] == "otherSource"
-                    }) {
-                        let support = if glyphs::other_source_roles(n, self.kinds) {
-                            store.evidence(self.history, &n["evidence"])
-                        } else {
-                            Reason::Unfixed
-                        };
-                        reason = reason.min(support);
-                        b[offset] = ch;
-                    }
-                }
-                offset += 1;
+        for (name, field, raw) in [
+            ("display", Field::Display, &node.display),
+            ("text", Field::Text, &node.own),
+        ] {
+            let before = folded(
+                transcription
+                    .and_then(|t| t[name].as_str())
+                    .unwrap_or_default(),
+            );
+            let mut b = before.clone();
+            let undetermined = self.adopt(id, field, raw, &mut b, store);
+            reason = reason.min(undetermined);
+            if transcription.is_none() {
+                continue;
             }
-            if transcription.is_some() {
-                if let Some(mut diff) = difference(&a, &b) {
-                    mismatch = true;
-                    diff["node"] = json!(id);
-                    diff["field"] = json!(field);
-                    diff["revision"] = self.rev["id"].clone();
-                    diff["evidence"] = entry["evidence"].clone();
-                    let mut d = Diagnostic::error(
-                        "SRCM-01",
-                        COMMON,
-                        format!("Transcription differs at {id} {field}"),
-                    )
-                    .at(self.file, None);
-                    d.difference = Some(diff);
-                    f.push(SM, d);
-                }
+            if let Some(diff) = difference(&folded(raw), &b) {
+                mismatch = true;
+                self.differs(id, name, diff, entry, f);
+            } else if field == Field::Text && undetermined == Reason::Ready {
+                let (differ, why) = self.rubies(id, node, (&before, &b), entry, store, f);
+                mismatch |= differ;
+                reason = reason.min(why);
             }
         }
         if mismatch {
@@ -585,11 +725,11 @@ pub(super) fn check(
             kinds: &kinds,
             file: &file,
         };
-        for (node, (text, display, _)) in texts.nodes.into_iter().collect::<BTreeMap<_, _>>() {
+        for (node, text) in texts.nodes.into_iter().collect::<BTreeMap<_, _>>() {
             if crate::cancellation::checkpoint() {
                 break;
             }
-            if text.is_empty() && display.is_empty() || in_gap(&node, &gap_nodes) {
+            if text.own.is_empty() && text.display.is_empty() || in_gap(&node, &gap_nodes) {
                 continue;
             }
             f.applicable.insert(SM);
@@ -601,7 +741,7 @@ pub(super) fn check(
                 ("undetermined", "duplicateEntry")
             } else {
                 match entries.get(node.as_str()) {
-                    Some(e) => comparison.compare(&node, &text, &display, e, &mut store, f),
+                    Some(e) => comparison.compare(&node, &text, e, &mut store, f),
                     None => ("undetermined", "missingEntry"),
                 }
             };
@@ -665,4 +805,41 @@ fn differences_use_code_points_and_preserve_lone_cr() {
         "variationSelector"
     );
     assert!(diff("合", "合").is_none());
+}
+
+#[test]
+fn ruby_places_are_folded_and_paired_once_each() {
+    // CR 1, LF 2; CR 4 alone.
+    let feeds = line_feeds("旗\r\n竿\r側");
+    assert_eq!(feeds, [2]);
+    let at = |o| folded_offset(&feeds, o);
+    assert_eq!([at(0), at(1), at(2), at(3), at(4)], [0, 1, 1, 2, 3]);
+    // The schema bounds no offset.
+    assert_eq!(at(usize::MAX), usize::MAX - 1);
+    let ruby = |offset, base: &str, text: &str| glyphs::Ruby {
+        offset,
+        base: base.into(),
+        text: text.into(),
+    };
+    let recorded = [ruby(1, "竿", "a"), ruby(5, "梯子", "b")];
+    let transcribed = [
+        ruby(5, "梯", "b"),
+        ruby(1, "竿", "x"),
+        ruby(1, "竿", "a"),
+        ruby(0, "旗", "c"),
+    ];
+    let pairs: Vec<_> = pair_rubies(&recorded, &transcribed)
+        .into_iter()
+        .map(|(a, b, _)| (a, b))
+        .collect();
+    assert_eq!(
+        pairs,
+        [
+            (None, Some(3)),
+            (Some(0), Some(1)),
+            (None, Some(2)),
+            (Some(1), None),
+            (None, Some(0)),
+        ]
+    );
 }

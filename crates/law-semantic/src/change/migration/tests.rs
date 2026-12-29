@@ -659,3 +659,47 @@ fn files_a_package_does_not_list_are_outside_the_migration() {
         assert_eq!(messages, [format!("migration cannot change {notes}")]);
     }
 }
+
+#[test]
+fn ruby_tags_are_not_mapped_from_either_version() {
+    let main = "versions/98mj5vgx/main.md";
+    for (case, base, version) in [
+        ("common-014", C014_BASE, "loj/v1alpha2"),
+        ("common-015", C015_BASE, "loj/v1alpha3"),
+    ] {
+        let repo = Repo::new(case);
+        let text = repo.show(base, main);
+        let index = text.find("。\n").unwrap() + "。".len();
+        for (inserted, tag) in [
+            ("旗<ruby>竿<rt>ざお</rt></ruby>", true),
+            ("旗<RP>", true),
+            ("`<ruby>`と\\<rt>と<!-- <rp> -->", false),
+        ] {
+            let with = format!("{}{inserted}{}", &text[..index], &text[index..]);
+            let parent = repo.commit(base, &[(main, Some(with))], "correction");
+            let edits: Vec<Edit<'_>> = PACKAGES
+                .iter()
+                .map(|p| {
+                    let law = repo.replaced(&parent, p, version, "loj/v1alpha4");
+                    (*p, Some(law))
+                })
+                .collect();
+            let edits = if case == "common-014" {
+                repo.moved(&parent, Vec::new())
+            } else {
+                edits
+            };
+            let r = repo.migrate(&parent, &edits);
+            let (value, messages) = errors(&r);
+            if tag {
+                assert_eq!(value, ResultValue::Fail, "{case} {inserted}");
+                assert!(
+                    messages.iter().all(|m| m.contains("has a ruby tag")),
+                    "{messages:?}"
+                );
+            } else {
+                assert_eq!(value, ResultValue::Pass, "{case} {inserted}: {messages:?}");
+            }
+        }
+    }
+}

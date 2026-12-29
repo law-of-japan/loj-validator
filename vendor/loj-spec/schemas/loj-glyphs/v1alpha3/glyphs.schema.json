@@ -22,7 +22,8 @@
           "field": {
             "enum": [
               "text",
-              "display"
+              "display",
+              "ruby"
             ]
           },
           "offset": {
@@ -97,6 +98,11 @@
           "node": {
             "type": "string",
             "minLength": 1
+          },
+          "ruby": {
+            "$comment": "GLYPH-04: the index in the rubies of the node; that it is within the list is checked by the validator.",
+            "type": "integer",
+            "minimum": 0
           }
         },
         "additionalProperties": false,
@@ -305,6 +311,31 @@
                     }
                   }
                 }
+              }
+            }
+          },
+          {
+            "$comment": "GLYPH-04: ruby goes with field: ruby only.",
+            "if": {
+              "properties": {
+                "field": {
+                  "const": "ruby"
+                }
+              },
+              "required": [
+                "field"
+              ]
+            },
+            "then": {
+              "required": [
+                "ruby"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "ruby"
+                ]
               }
             }
           }

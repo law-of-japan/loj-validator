@@ -888,6 +888,301 @@
       },
       "expected": "conformance/v1alpha4/expected/pkg-053.json",
       "success": false
+    },
+    {
+      "id": "pkg-054",
+      "title": "申告のない、不透明な別表のセルの中の号",
+      "requirements": [
+        "BASIC-03",
+        "MD-02",
+        "TABLE-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/valid/pkg-054/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-054.json",
+      "success": true
+    },
+    {
+      "id": "pkg-055",
+      "title": "項の二つのルビと、コードの中のルビの字列",
+      "requirements": [
+        "RUBY-01",
+        "RUBY-02",
+        "AST-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/valid/pkg-055/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-055.json",
+      "success": true
+    },
+    {
+      "id": "pkg-056",
+      "title": "子の前後の本文のルビと、表示番号のルビ、参照の印の中のルビ",
+      "requirements": [
+        "RUBY-01",
+        "RUBY-02",
+        "AST-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/valid/pkg-056/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-056.json",
+      "success": true
+    },
+    {
+      "id": "pkg-057",
+      "title": "表のセル、改正の指示と改正内容、不透明な附属資料のルビ",
+      "requirements": [
+        "RUBY-01",
+        "RUBY-02",
+        "AST-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/valid/pkg-057/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-057.json",
+      "success": true
+    },
+    {
+      "id": "pkg-058",
+      "title": "属性のあるルビのタグ",
+      "requirements": [
+        "RUBY-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-058/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-058.json",
+      "success": false
+    },
+    {
+      "id": "pkg-059",
+      "title": "大文字のルビのタグ",
+      "requirements": [
+        "RUBY-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-059/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-059.json",
+      "success": false
+    },
+    {
+      "id": "pkg-060",
+      "title": "rpのあるルビ",
+      "requirements": [
+        "RUBY-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-060/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-060.json",
+      "success": false
+    },
+    {
+      "id": "pkg-061",
+      "title": "入れ子のルビ",
+      "requirements": [
+        "RUBY-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-061/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-061.json",
+      "success": false
+    },
+    {
+      "id": "pkg-062",
+      "title": "一つのrubyの二組の親字とルビ",
+      "requirements": [
+        "RUBY-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-062/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-062.json",
+      "success": false
+    },
+    {
+      "id": "pkg-063",
+      "title": "空の親字のルビ",
+      "requirements": [
+        "RUBY-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-063/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-063.json",
+      "success": false
+    },
+    {
+      "id": "pkg-064",
+      "title": "空のルビ",
+      "requirements": [
+        "RUBY-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-064/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-064.json",
+      "success": false
+    },
+    {
+      "id": "pkg-065",
+      "title": "行をまたぐルビ",
+      "requirements": [
+        "RUBY-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-065/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-065.json",
+      "success": false
+    },
+    {
+      "id": "pkg-066",
+      "title": "終了タグを省いたルビ",
+      "requirements": [
+        "RUBY-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-066/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-066.json",
+      "success": false
+    },
+    {
+      "id": "pkg-067",
+      "title": "親字に強調のあるルビ",
+      "requirements": [
+        "RUBY-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-067/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-067.json",
+      "success": false
+    },
+    {
+      "id": "pkg-068",
+      "title": "HTMLブロックの中のルビのタグ",
+      "requirements": [
+        "RUBY-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-068/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-068.json",
+      "success": false
+    },
+    {
+      "id": "pkg-069",
+      "title": "条の見出しのルビ",
+      "requirements": [
+        "RUBY-01",
+        "HEAD-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-069/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-069.json",
+      "success": false
+    },
+    {
+      "id": "pkg-070",
+      "title": "項の見出しのルビ",
+      "requirements": [
+        "RUBY-01",
+        "PARA-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-070/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-070.json",
+      "success": false
+    },
+    {
+      "id": "pkg-071",
+      "title": "附属資料の見出しと表題のルビ",
+      "requirements": [
+        "RUBY-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-071/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-071.json",
+      "success": false
+    },
+    {
+      "id": "pkg-072",
+      "title": "headingのマーカーを付けた見出しのルビ",
+      "requirements": [
+        "RUBY-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha4/invalid/pkg-072/law.yaml"
+      },
+      "expected": "conformance/v1alpha4/expected/pkg-072.json",
+      "success": false
     }
   ]
 }

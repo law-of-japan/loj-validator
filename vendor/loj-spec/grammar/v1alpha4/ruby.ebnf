@@ -1,0 +1,9 @@
+(* ISO-style EBNF for a ruby of loj/v1alpha4 (RUBY-01). The input is the Markdown source of a body, after
+   CommonMark has recognized the four tags as inline raw HTML. Tags are lowercase and carry no attributes,
+   no spaces and no omitted end tag; there is exactly one pair of base and reading. *)
+ruby = "<ruby>", base, "<rt>", reading, "</rt>", "</ruby>" ;
+base = plain ;      (* the characters that carry the ruby in the original *)
+reading = plain ;   (* the ruby itself *)
+plain = ? One or more characters, at least one of them not White_Space (MD-04), without CR or LF, that CommonMark
+   parses as textual content identical to the source: no escape, character reference, emphasis, code span,
+   link, image or raw HTML, nor any character acting as a delimiter of these ? ;

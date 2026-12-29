@@ -153,6 +153,10 @@
   - `complete`・`partial`のRevisionのどれにも当たらない`glyphs.yaml`は、字体注記の検査にかけない。
 - `variances`の項目は、官報正誤が見つからない間は`verification.state`を`disputed`とする。官報正誤で解いた場合は`resolvedBy`を持ち、本文を正誤後の文言にする（GLYPH-07）。`readings`の`source`は、同じ履歴マニフェストのSourceを指す（TYPE-03）。
 - `variances`と`correctionsSurveyed`は、本文のあるRevision（`complete`・`partial`）に書く。`absent`のRevisionは、`package`・`sources`・`glyphCheck`・`glyphNotes`・`variances`・`correctionsSurveyed`を持ってはならない（MUST NOT）。
+- `partial`は、欠けた原因（資料を入手できない、読めない、版パッケージの仕様が表せない等）を区別しない。版パッケージの仕様が表せない構造（図、両側に付くルビ等）を本文から除いたRevisionは、`partial`とし、除いた部分を`gaps`に挙げなければならない（MUST）。版パッケージでの申告との関係は[BASIC-03](../../v1alpha4/01-overview.md#basic-03-対象とする構造と収録しないもの)による。除いたことはデータだけから判定できないので、機械で検査せず、原典照合で人が確かめる。
+  - `gaps`の`nodes`には、除いた部分を含むノードを挙げることを推奨する（SHOULD）。ノードの本文の一部だけを除いた場合も同じである。`nodes`のない項目があると、欠落範囲に当たるノードを決められず、その版の原典照合は、`nodes`で挙げたもの以外のすべてのノードが判定不能になる（[SRCM-01](../../common/v1alpha3/12-source-match.md#srcm-01-l3の原典照合)）。
+  - 図のように、除いた部分を指す原文の字句がないときは、`gaps`の`text`に、その部分に最も近い見出しか番号の表記を書く（例: 「二　楽曲」、「附則第三項」）。「楽譜」等の、原典にない説明を書かない。
+  - 仕様が対応した後に、除いた部分を加える変更は、欠落していた本文を補う`restoration`である（[CHG-01](../../common/v1alpha3/07-changes.md#chg-01-変更の種類)）。
 - `partial`でないRevisionは、`gaps`を持ってはならない（MUST NOT）。`complete`・`partial`のRevisionの`sources`は、一つ以上のEvidenceを持たなければならない（MUST）。
 - 本文の状態の確認の状況（官報正誤を確かめていない等）を、`sources`の`locator`に書いてはならない（MUST NOT）。`locator`は箇所の原文表記である（TYPE-03）。官報正誤の確認の状況は`correctionsSurveyed`に書く。
 

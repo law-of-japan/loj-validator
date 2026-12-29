@@ -505,8 +505,8 @@ fn shifted(a: &[char], b: &[char], offset: usize, len: usize) -> Option<usize> {
 }
 
 /// CHG-02: in a correction, official correction or restoration, a glyph note
-/// of the declared version that keeps its `id`, `node` and `field`, on a node
-/// in both versions, outside the changed part of its string, has moved with
+/// of the declared version that keeps its `id`, `node` and `field` (`text`
+/// or `display`), on a node in both versions, outside the changed part of its string, has moved with
 /// the text; otherwise a warning. Only when the notes file is
 /// loj-glyphs/v1alpha3 before and after (combination 13). Notes the check
 /// does not concern, and versions without an AST on either side, are skipped
@@ -518,7 +518,7 @@ fn glyph_positions(
     id: &str,
     f: &mut Findings,
 ) {
-    use crate::repository::glyphs::Texts;
+    use crate::repository::glyphs::{NodeText, Texts};
     let path = format!("versions/{id}/glyphs.yaml");
     let (Some(old), Some(new)) = (before.documents.get(&path), after.documents.get(&path)) else {
         return;
@@ -548,7 +548,8 @@ fn glyph_positions(
         let (Some(n), Some(Some(m))) = (n, notes_b.get(note_id)) else {
             continue;
         };
-        if n["node"] != m["node"] || n["field"] != m["field"] {
+        // The same index may name another ruby after a change of the rubies.
+        if n["node"] != m["node"] || n["field"] != m["field"] || n["field"] == "ruby" {
             continue;
         }
         let Some(node) = n["node"].as_str() else {
@@ -558,8 +559,8 @@ fn glyph_positions(
             continue;
         };
         let display = n["field"] == "display";
-        let pick = |t: &(String, String, bool)| -> Vec<char> {
-            if display { &t.1 } else { &t.0 }.chars().collect()
+        let pick = |t: &NodeText| -> Vec<char> {
+            if display { &t.display } else { &t.own }.chars().collect()
         };
         let (sa, sb) = (pick(x), pick(y));
         let (Some(offset), Some(recorded), Some(moved)) = (

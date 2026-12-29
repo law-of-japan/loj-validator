@@ -3,11 +3,12 @@
 ## AST-01 意味ASTの形
 
 - 規範のJSON表現は[AST Schema](../../schemas/v1alpha4/ast.schema.json)による。`schemaVersion`、Manifestと同じ`law`、`root`を持つ。
-- ノードは`kind`、`id`、`number`、`display`、`content`を持つ。Articleは`status`を、Subitemは`level`を、Paragraphは`numbering`を、Rowは`key`を、Amendmentは`instruction`（`explicit`／`implicit`。[AMEND-01](09-structures.md)）を持つ。Rowは`role`（[TABLE-02](09-structures.md)）を、Amendmentは`number`を、Cellは`rowspan`・`colspan`を（[TABLE-03](09-structures.md)）、Paragraphは`caption`を（[PARA-02](09-structures.md)）持てる。ほかのフィールドを持ってはならない（MUST NOT）。
+- ノードは`kind`、`id`、`number`、`display`、`content`を持つ。Articleは`status`を、Subitemは`level`を、Paragraphは`numbering`を、Rowは`key`を、Amendmentは`instruction`（`explicit`／`implicit`。[AMEND-01](09-structures.md)）を持つ。Rowは`role`（[TABLE-02](09-structures.md)）を、Amendmentは`number`を、Cellは`rowspan`・`colspan`を（[TABLE-03](09-structures.md)）、Paragraphは`caption`を（[PARA-02](09-structures.md)）、textを許すノードは`rubies`を（[RUBY-02](11-ruby.md#ruby-02-ルビの意味ast)）持てる。ほかのフィールドを持ってはならない（MUST NOT）。
 - `number`は正規の番号の文字列とする。範囲のラベルの削除条のArticleは、範囲の番号（[HEAD-04](04-headings.md)）とする。番号を持たないLaw、MainProvision、SupplementaryProvision、AppendedMaterial、AmendmentContent、EnactStatement、Toc、Preamble、Rowは`null`とする。Amendment・List・Tableの`number`と、`numbering=implicit`のParagraphの`number`は、同じ親の中の順序（[DIR-02](05-directives.md)）である。Cellの`number`は行の中での位置（1始まり）とする。
 - `display`は次のとおりとする。Lawは`law.title`、MainProvisionは空文字列、SupplementaryProvisionは附則の見出しの原文のラベル（HEAD-03）、AppendedMaterialは宣言した`title`。分類（Part、Chapter、Section、Subsection、Division）とArticleは、見出し全体のラベルの原文（[HEAD-01](04-headings.md#head-01-見出しの形)。条の`（見出し）`を含む。範囲の削除条は範囲のラベルの原文（[HEAD-04](04-headings.md#head-04-削除条)）、[HEAD-05](04-headings.md#head-05-底本の誤りのある見出し)のマーカーを付けた見出しはラベルの原文の全体）。List、Table、Row、Cell、Amendment、AmendmentContent、EnactStatement、Toc、Preambleは空文字列。Paragraph・Item・Subitemは、表示番号の要件（[DISP-01](05-directives.md)）による（`numbering=implicit`の項と表示のない第1項は空文字列）。
 - `content`は、textのオブジェクトまたは子ノードの、順序のある配列でなければならない（MUST）。textは原文のMarkdownであり、HTMLにした結果ではない。
 - textでは、L2の参照の印と条項参照の印（認識は[REF-02](08-references.md#ref-02-印の構文)）のうちインラインリンクのものを、そのリンクのテキスト（原文のMarkdownのまま）に置き換える。印のリンク先とtitleは、textに残さない。置き換えは、リンク先の形、印の位置、参照先の有無によらない。参照リンク・自動リンクの印と、印でないリンク（`loj:`、`http(s):`、`#`、相対パス等）は、置き換えずに残す。このため、インラインリンクの印を付けても外しても、意味ASTは変わらない。
+- textでは、ルビの形を親字に置き換え、ルビをノードの`rubies`に記録する（[RUBY-02](11-ruby.md#ruby-02-ルビの意味ast)）。
 - 親と子は次のとおりとなる。この表は、入力の要件から導かれる意味ASTの親と子の要約である。各行の制約の正と、違反を報告する規則は、「正の要件」の列の要件による。列に本要件（AST-01）を挙げた制約だけを、AST-01の規則で報告する。
 
   | 親 | 許す子・回数 | 正の要件 |
@@ -51,12 +52,13 @@
 
 | 移す前 | 追加の前提 | 本版の意味ASTへの対応 |
 |---|---|---|
-| `loj/v1alpha2` | リンク先が`lojref:`または`lojxref:`で始まるリンクを持たない | 最上位の`schemaVersion`だけを`loj/v1alpha4`に置き換える |
-| `loj/v1alpha3` | なし | 最上位の`schemaVersion`だけを`loj/v1alpha4`に置き換える |
+| `loj/v1alpha2` | リンク先が`lojref:`または`lojxref:`で始まるリンクと、ルビのタグを持たない | 最上位の`schemaVersion`だけを`loj/v1alpha4`に置き換える |
+| `loj/v1alpha3` | ルビのタグを持たない | 最上位の`schemaVersion`だけを`loj/v1alpha4`に置き換える |
 
 - 調べるリンクと、リンク先の先頭の調べ方（エスケープと文字参照を解き、ASCIIの大小文字を区別しない。コード内の字列、未使用の定義、画像のリンク先を含めない）は、印の認識（[REF-02](08-references.md#ref-02-印の構文)）と同じとする。ただし、各Markdownファイルの見出しの中のリンクも調べる。
+- ルビのタグの調べ方は、[RUBY-01](11-ruby.md#ruby-01-ルビの記法)と同じとし、各Markdownファイルの見出しの中のタグも調べる。旧版ではルビのタグが`text`に残り、本版では残らないので、ルビのタグを持つ版のASTは`schemaVersion`の置き換えだけでは対応しない。
 - `law`、全ノードの順序・種類・属性・ID、`text`、`display`を含む残りの値はすべて保存する。このため、字体注記（[組11](../loj-glyphs/v1alpha2/01-glyphs.md)・[組13](../loj-glyphs/v1alpha3/01-glyphs.md)）の`node`・`offset`と[Scope](../common/v1alpha3/05-types.md)の`nodes`はそのまま使える。
-- 前提を満たさない入力、表にない移行元、逆向きの変換には対応を定めない。比較できない版の扱いは[CHG-04](../common/v1alpha3/07-changes.md)による。
+- 前提を満たさない入力、表にない移行元、逆向きの変換には対応を定めない。`migration`で前提を満たさない版は[CHG-09](../common/v1alpha3/07-changes.md#chg-09-migrationの検査)の違反である。L1不合格などで比較できない版の扱いは[CHG-04](../common/v1alpha3/07-changes.md)による。
 
 ## SRC-01 ソースの位置
 

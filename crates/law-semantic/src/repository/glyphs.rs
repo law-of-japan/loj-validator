@@ -160,12 +160,19 @@ pub(super) fn validator(version: &str) -> Option<&'static jsonschema::Validator>
     }
 }
 
+/// The condition of the v1alpha3 schema that `ruby` goes with `field: ruby`
+/// only (GLYPH-04); the other conditions on a note are GLYPH-05.
+const RUBY_INDEX: &str = "/properties/notes/items/allOf/10/";
+
 fn classify(
     schema_path: &str,
     instance: &str,
     glyphs: &'static str,
 ) -> (Check, &'static str, &'static str) {
     if glyphs == GLYPHS_V3 {
+        if schema_path.starts_with(RUBY_INDEX) {
+            return (EV, "GLYPH-04", glyphs);
+        }
         // GLYPH-05 gives the evidence of a note read in another source a
         // `role`; the other errors in an evidence entry are TYPE-03.
         if schema_path.starts_with("/properties/notes/items/allOf/")
@@ -192,20 +199,54 @@ fn classify(
     {
         return (EV, "GLYPH-05", glyphs);
     }
-    if matches!(field, "node" | "offset" | "recorded" | "field") {
+    if matches!(field, "node" | "offset" | "recorded" | "field" | "ruby") {
         return (EV, "GLYPH-04", glyphs);
     }
     (EV, "GLYPH-01", glyphs)
 }
 
-/// Text addressed by notes: per node ID, own text (children excluded) and display.
+/// The strings of one node that notes address.
+#[derive(Default)]
+pub(crate) struct NodeText {
+    /// Own text, children excluded.
+    pub(crate) own: String,
+    pub(crate) display: String,
+    /// `display` holds characters of its own, not a token of the own text.
+    pub(super) heading: bool,
+    /// The `rubies` of the node (RUBY-02), in order.
+    pub(super) rubies: Vec<Ruby>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Ruby {
+    pub(super) offset: usize,
+    pub(super) base: String,
+    pub(super) text: String,
+}
+
+/// The items of a `rubies` list. One that breaks its schema, which reports
+/// it, is read as empty strings or left out.
+pub(super) fn rubies(value: &Value) -> Vec<Ruby> {
+    list(value)
+        .iter()
+        .filter_map(|r| {
+            Some(Ruby {
+                offset: r["offset"].as_u64().and_then(|o| usize::try_from(o).ok())?,
+                base: r["base"].as_str().unwrap_or("").to_owned(),
+                text: r["text"].as_str().unwrap_or("").to_owned(),
+            })
+        })
+        .collect()
+}
+
+/// Text addressed by notes, per node ID.
 pub(crate) struct Texts {
-    pub(super) nodes: HashMap<String, (String, String, bool)>,
+    pub(super) nodes: HashMap<String, NodeText>,
 }
 
 impl Texts {
     pub(crate) fn from_ast(ast: &Value) -> Texts {
-        fn walk(n: &Value, out: &mut HashMap<String, (String, String, bool)>) {
+        fn walk(n: &Value, out: &mut HashMap<String, NodeText>) {
             let mut own = String::new();
             for c in n["content"].as_array().into_iter().flatten() {
                 if let Some(t) = c["text"].as_str() {
@@ -229,15 +270,20 @@ impl Texts {
             );
             if let Some(id) = n["id"].as_str() {
                 let display = n["display"].as_str().unwrap_or("").to_owned();
-                out.insert(id.to_owned(), (own, display, heading));
+                let node = NodeText {
+                    own,
+                    display,
+                    heading,
+                    rubies: rubies(&n["rubies"]),
+                };
+                out.insert(id.to_owned(), node);
             }
         }
         let mut nodes = HashMap::new();
         walk(&ast["root"], &mut nodes);
         Texts { nodes }
     }
-    /// The own text, display and heading flag of a node.
-    pub(crate) fn get(&self, id: &str) -> Option<&(String, String, bool)> {
+    pub(crate) fn get(&self, id: &str) -> Option<&NodeText> {
         self.nodes.get(id)
     }
     pub(crate) fn contains(&self, id: &str) -> bool {
@@ -319,7 +365,9 @@ pub(crate) fn check(
     // GLYPH-11 / VAL-02: notes address L1 node IDs; without a valid AST they are not judged.
     let texts = Texts::from_ast(ast);
     let covered = located(entries, &texts, file, sv, f);
-    unnoted(&texts, &covered, file, sv, f);
+    // Only combination 13 has loj-glyphs/v1alpha3, and its history version.
+    let rubies = history["schemaVersion"] == super::HISTORY_V2;
+    unnoted(&texts, &covered, rubies, file, sv, f);
 }
 
 /// VAL-04: without its bytes the notes file `n` is unreadable input. The
@@ -522,9 +570,33 @@ pub(crate) fn recorded_at(
     (text.get(range.clone()) == Some(recorded)).then_some(range)
 }
 
-/// Code point ranges that notes cover, per node ID and field (`true` is the
-/// display field).
-type Covered = HashMap<(String, bool), Vec<(usize, usize)>>;
+/// The string of a node that a note is about (GLYPH-04).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) enum Field {
+    Text,
+    Display,
+    /// The index in the `rubies` of the node (loj-glyphs/v1alpha3).
+    Ruby(usize),
+}
+
+impl Field {
+    /// The field of a note; `None` for `field: ruby` without a usable
+    /// index. Any other value is read as the default, `text`.
+    pub(super) fn of(note: &Value) -> Option<Field> {
+        match note["field"].as_str() {
+            Some("display") => Some(Field::Display),
+            Some("ruby") => {
+                let index = note["ruby"].as_u64()?;
+                // An index beyond `usize` is beyond every list.
+                Some(Field::Ruby(usize::try_from(index).unwrap_or(usize::MAX)))
+            }
+            _ => Some(Field::Text),
+        }
+    }
+}
+
+/// Code point ranges that notes cover, per node ID and field.
+type Covered = HashMap<(String, Field), Vec<(usize, usize)>>;
 
 /// GLYPH-04: each note names a node of this version and the recorded text is
 /// at its offset. Returns what the notes cover.
@@ -545,8 +617,15 @@ fn located(
         ) else {
             continue;
         };
-        let display = n["field"] == "display";
-        let Some((own, disp, _)) = texts.nodes.get(node) else {
+        // Before v1alpha3, `ruby` is no field (the schema reports it).
+        let field = if sv == GLYPHS_V3 || n["field"] != "ruby" {
+            Field::of(n)
+        } else {
+            Some(Field::Text)
+        };
+        // The schema reports a missing index.
+        let Some(field) = field else { continue };
+        let Some(text) = texts.nodes.get(node) else {
             f.error(
                 EV,
                 "GLYPH-04",
@@ -557,7 +636,29 @@ fn located(
             );
             continue;
         };
-        let target: Vec<char> = if display { disp } else { own }.chars().collect();
+        let target = match field {
+            Field::Text => &text.own,
+            Field::Display => &text.display,
+            Field::Ruby(index) => match text.rubies.get(index) {
+                Some(ruby) => &ruby.text,
+                None => {
+                    f.error(
+                        EV,
+                        "GLYPH-04",
+                        sv,
+                        format!(
+                            "{node} has {} rubies, none with index {}",
+                            text.rubies.len(),
+                            n["ruby"]
+                        ),
+                        file,
+                        &format!("{p}/ruby"),
+                    );
+                    continue;
+                }
+            },
+        };
+        let target: Vec<char> = target.chars().collect();
         let recorded: Vec<char> = recorded.chars().collect();
         let Some(range) = recorded_at(&target, offset, &recorded) else {
             f.error(
@@ -573,7 +674,7 @@ fn located(
         // An empty recorded text still marks the code point at its offset.
         let end = range.end.max(range.start.saturating_add(1));
         covered
-            .entry((node.to_owned(), display))
+            .entry((node.to_owned(), field))
             .or_default()
             .push((range.start, end));
     }
@@ -581,21 +682,44 @@ fn located(
 }
 
 /// GLYPH-02 / GLYPH-11: every `〓`, compatibility ideograph and variation
-/// sequence of the text has a note. GLYPH-03: no forbidden code point.
-fn unnoted(texts: &Texts, covered: &Covered, file: &str, sv: &'static str, f: &mut Findings) {
+/// sequence of the text has a note. GLYPH-03: no forbidden code point. The
+/// text includes the rubies only under loj-glyphs/v1alpha3 (`rubies`), whose
+/// notes alone can point to them.
+fn unnoted(
+    texts: &Texts,
+    covered: &Covered,
+    rubies: bool,
+    file: &str,
+    sv: &'static str,
+    f: &mut Findings,
+) {
     let mut ids: Vec<&String> = texts.nodes.keys().collect();
     ids.sort();
     for id in ids {
-        let (own, disp, heading) = &texts.nodes[id];
-        for (display, s) in [(false, own), (true, disp)] {
-            if display && !heading {
-                continue; // a container's display token is part of its own text
-            }
+        let node = &texts.nodes[id];
+        let mut strings = vec![(Field::Text, &node.own, sv)];
+        if node.heading {
+            // A container's display token is part of its own text.
+            strings.push((Field::Display, &node.display, sv));
+        }
+        if rubies {
+            strings.extend(
+                node.rubies
+                    .iter()
+                    .enumerate()
+                    .map(|(i, r)| (Field::Ruby(i), &r.text, GLYPHS_V3)),
+            );
+        }
+        for (field, s, sv) in strings {
             let chars: Vec<char> = s.chars().collect();
-            let ranges = covered.get(&(id.clone(), display));
+            let ranges = covered.get(&(id.clone(), field));
             let is_covered =
                 |k: usize| ranges.is_some_and(|r| r.iter().any(|(a, b)| *a <= k && k < *b));
-            let field = if display { "display" } else { "text" };
+            let field = match field {
+                Field::Text => "text".to_owned(),
+                Field::Display => "display".to_owned(),
+                Field::Ruby(i) => format!("ruby {i}"),
+            };
             for (k, c) in chars.iter().enumerate() {
                 let rule = if *c == '〓' {
                     Some("GLYPH-02")
@@ -961,8 +1085,11 @@ mod tests {
         ]);
         let mut f = Findings::default();
         let covered = located(list(&notes), &texts(), "glyphs.yaml", GLYPHS, &mut f);
-        assert_eq!(covered[&("law/p".to_owned(), false)], [(0, 1), (3, 4)]);
-        assert_eq!(covered[&("law".to_owned(), true)], [(0, 2)]);
+        assert_eq!(
+            covered[&("law/p".to_owned(), Field::Text)],
+            [(0, 1), (3, 4)]
+        );
+        assert_eq!(covered[&("law".to_owned(), Field::Display)], [(0, 2)]);
         assert_eq!(
             found(&f),
             [
@@ -1007,8 +1134,8 @@ mod tests {
     #[test]
     fn characters_that_need_a_note_are_reported_once_each() {
         let mut f = Findings::default();
-        let covered = Covered::from([(("law/p".to_owned(), false), vec![(0, 1)])]);
-        unnoted(&texts(), &covered, "glyphs.yaml", GLYPHS, &mut f);
+        let covered = Covered::from([(("law/p".to_owned(), Field::Text), vec![(0, 1)])]);
+        unnoted(&texts(), &covered, false, "glyphs.yaml", GLYPHS, &mut f);
         // `〓` at 0 is covered; the compatibility ideograph at 3 is not.
         let messages: Vec<_> = f.items.iter().map(|(_, d)| d.message.as_str()).collect();
         assert_eq!(
@@ -1016,5 +1143,114 @@ mod tests {
             ["U+FA19 at text offset 3 of law/p has no glyph note"]
         );
         assert_eq!(f.items[0].1.rule, "GLYPH-11");
+    }
+
+    fn ruby_texts() -> Texts {
+        Texts::from_ast(
+            &json!({"root": {"kind": "Paragraph", "id": "p", "display": "",
+            "content": [{"text": "旗竿と梯子"}],
+            "rubies": [{"offset": 1, "base": "竿", "text": "ざ〓"},
+                       {"offset": 3, "base": "梯子", "text": "\u{fa19}し〓"}]}}),
+        )
+    }
+
+    #[test]
+    fn ruby_notes_are_located_in_the_ruby_they_name() {
+        let notes = json!([
+            {"node": "p", "field": "ruby", "ruby": 0, "offset": 1, "recorded": "〓"},
+            {"node": "p", "field": "ruby", "ruby": 1, "offset": 2, "recorded": "〓"},
+            {"node": "p", "field": "ruby", "ruby": 0, "offset": 2, "recorded": "〓"},
+            {"node": "p", "field": "ruby", "ruby": 2, "offset": 0, "recorded": "ざ"},
+            {"node": "p", "field": "ruby", "ruby": u64::MAX, "offset": 0, "recorded": "ざ"},
+            // The schema check reports the missing index.
+            {"node": "p", "field": "ruby", "offset": 0, "recorded": "ざ"},
+        ]);
+        let mut f = Findings::default();
+        let covered = located(list(&notes), &ruby_texts(), "g", GLYPHS_V3, &mut f);
+        assert_eq!(
+            found(&f),
+            [
+                ("GLYPH-04", "/notes/2/offset".to_owned()),
+                ("GLYPH-04", "/notes/3/ruby".to_owned()),
+                ("GLYPH-04", "/notes/4/ruby".to_owned()),
+            ]
+        );
+        assert_eq!(covered.len(), 2);
+        // The compatibility ideograph of the second ruby is left.
+        let mut f = Findings::default();
+        unnoted(&ruby_texts(), &covered, true, "g", GLYPHS_V3, &mut f);
+        assert_eq!(found(&f), [("GLYPH-11", "/notes".to_owned())]);
+        assert!(f.items[0].1.message.contains("ruby 1 offset 0 of p"));
+    }
+
+    #[test]
+    fn notes_of_another_field_do_not_cover_a_ruby_nor_the_reverse() {
+        let texts = Texts::from_ast(&json!({"root": {"kind": "Paragraph", "id": "p",
+            "display": "", "content": [{"text": "〓"}],
+            "rubies": [{"offset": 0, "base": "〓", "text": "〓"}]}}));
+        for note in [
+            json!({"node": "p", "offset": 0, "recorded": "〓"}),
+            json!({"node": "p", "field": "ruby", "ruby": 0, "offset": 0, "recorded": "〓"}),
+        ] {
+            let mut f = Findings::default();
+            let covered = located(&[note], &texts, "g", GLYPHS_V3, &mut f);
+            unnoted(&texts, &covered, true, "g", GLYPHS_V3, &mut f);
+            assert_eq!(found(&f), [("GLYPH-02", "/notes".to_owned())]);
+        }
+    }
+
+    #[test]
+    fn rubies_are_not_glyph_text_before_v1alpha3() {
+        let mut f = Findings::default();
+        unnoted(
+            &ruby_texts(),
+            &Covered::new(),
+            false,
+            "g",
+            GLYPHS_V2,
+            &mut f,
+        );
+        assert!(f.items.is_empty());
+        // Without a notes file the ruby rule is still that of v1alpha3.
+        unnoted(&ruby_texts(), &Covered::new(), true, "", GLYPHS, &mut f);
+        assert_eq!(f.items.len(), 3);
+        assert!(f.items.iter().all(|(_, d)| d.schema_version == GLYPHS_V3));
+    }
+
+    #[test]
+    fn a_ruby_index_goes_with_the_ruby_field_only() {
+        let note = |extra: Value| {
+            let mut n = json!({"id": "g1", "node": "p", "offset": 0, "recorded": "〓",
+                "kind": "illegible", "evidence": [{"source": "kanpo", "locator": "1"}],
+                "verification": {"state": "unverified"}});
+            for (k, v) in extra.as_object().unwrap() {
+                n[k] = v.clone();
+            }
+            json!({"schemaVersion": GLYPHS_V3, "revision": "abcd2345", "notes": [n]})
+        };
+        let rules = |doc: &Value| {
+            let mut f = Findings::default();
+            let schema = validator(GLYPHS_V3).unwrap();
+            f.schema(schema, doc, "g", |p, i| classify(p, i, GLYPHS_V3));
+            f.items
+                .iter()
+                .map(|(_, d)| d.rule.clone())
+                .collect::<Vec<_>>()
+        };
+        let with = rules(&note(json!({"field": "ruby", "ruby": 0})));
+        assert!(with.is_empty(), "{with:?}");
+        for extra in [
+            json!({"field": "ruby"}),
+            json!({"ruby": 0}),
+            json!({"field": "display", "ruby": 0}),
+            json!({"field": "ruby", "ruby": -1}),
+            json!({"field": "ruby", "ruby": "0"}),
+        ] {
+            let found = rules(&note(extra.clone()));
+            assert!(
+                !found.is_empty() && found.iter().all(|r| r == "GLYPH-04"),
+                "{extra}: {found:?}"
+            );
+        }
     }
 }
