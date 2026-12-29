@@ -18,8 +18,10 @@
 //! not content, `又は` and `若しくは` also join parts, a part starting with
 //! `附則` is undetermined when the version has two or more supplements, and a
 //! numbered part matches when a node has its path, without requiring that
-//! every node is named by some part. A range matches its range node or nodes
-//! of both of its ends.
+//! every node is named by some part. A range label (HEAD-04, also with `及び`)
+//! is one part and matches its range node or nodes of both of its ends. An
+//! article inside a deleted range of the version, or a range that the version
+//! does not have with such an end, is undetermined whatever the nodes.
 use super::heading::{bare_article, compare_numbers, number, range_endpoints, SEPARATORS};
 use crate::common::{number::Digits, Class};
 use regex::Regex;
@@ -237,17 +239,53 @@ fn part(text: &str, previous: &[Step], rules: Rules) -> (Part, bool) {
     if rules == Rules::V2 {
         return (part_v2(text, previous), false);
     }
-    // A range followed by the amending action: `第二条から第四条までを削る`.
-    let text = match text.find("まで") {
-        Some(i) if action(&text[i + "まで".len()..]) => &text[..i + "まで".len()],
-        _ => text,
+    // A range followed by the amending action: `第二条から第四条までを削る`,
+    // `第二条乃至第四条を削る`.
+    let end = match (text.find("まで"), text.split_once("乃至")) {
+        (Some(i), _) => Some(i + "まで".len()),
+        (None, Some((_, end))) => Some(text.len() - steps(end).1.len()),
+        (None, None) => None,
+    };
+    let (text, tail) = match end {
+        Some(i) if action(&text[i..]) => text.split_at(i),
+        _ => (text, ""),
     };
     let (_, rest) = steps(text);
     match part_v2(text, previous) {
         Part::Within(s) if action(rest) => (Part::Path(s), ANY_STEP.is_match(rest)),
         p @ Part::Within(_) => (p, ANY_STEP.is_match(rest)),
-        p => (p, false),
+        p => (p, ANY_STEP.is_match(tail)),
     }
+}
+
+/// common/v1alpha3: the range label that `text`, read as `first`, forms with
+/// the piece after it (`第二条及び第三条`), and whether another numbered
+/// label follows its amending action. Only whole articles form one, the
+/// first before the second (HEAD-04).
+fn joined_range(text: &str, first: &Part, joiner: &str, next: &str) -> Option<(Part, bool)> {
+    let Part::Path(path) = first else {
+        return None;
+    };
+    let (last, prefix) = path.split_last()?;
+    let (own, rest) = steps(next);
+    let [end] = own.as_slice() else {
+        return None;
+    };
+    let whole = matches!(joiner, "及び" | "及ヒ")
+        && steps(text).1.is_empty()
+        && last.level == ARTICLE
+        && prefix.iter().all(|s| s.level == 0)
+        && end.level == ARTICLE
+        && action(rest)
+        && compare_numbers(&last.segments[1], &end.segments[1]).is_lt();
+    whole.then(|| {
+        let range = Part::Range {
+            prefix: prefix.to_vec(),
+            start: last.segments[1].clone(),
+            end: end.segments[1].clone(),
+        };
+        (range, ANY_STEP.is_match(rest))
+    })
 }
 
 fn part_v2(text: &str, previous: &[Step]) -> Part {
@@ -444,15 +482,16 @@ fn align_with(
             .collect::<std::collections::BTreeSet<_>>()
             .len()
     };
-    // A deleted range written with `及び` (HEAD-04) is one range, not two
-    // parts, when a node is that range.
+    // common/v1alpha2: a deleted range written with `及び` (HEAD-04) is one
+    // range, not two parts, when a node is that range.
     let whole =
         range_endpoints(label).and_then(|(s, e)| Some((bare_article(s)?, bare_article(e)?)));
     let parts: Vec<Part> = match whole {
         Some((start, end))
-            if nodes
-                .iter()
-                .any(|n| article_below(&[], n) == Some(&format!("{start}:{end}"))) =>
+            if rules == Rules::V2
+                && nodes
+                    .iter()
+                    .any(|n| article_below(&[], n) == Some(&format!("{start}:{end}"))) =>
         {
             vec![Part::Range {
                 prefix: Vec::new(),
@@ -463,22 +502,28 @@ fn align_with(
         _ => {
             let mut parts = Vec::new();
             let mut previous: Vec<Step> = Vec::new();
-            for text in split(label, rules) {
-                let (mut part, later) = part(text, &previous, rules);
+            let mut pieces = split(label, rules).into_iter().peekable();
+            while let Some(text) = pieces.next() {
+                let (mut part, mut later) = part(text, &previous, rules);
+                let mut joined = false;
+                if let (Rules::V3, Some(next)) = (rules, pieces.peek()) {
+                    // The pieces are slices of the label, in order.
+                    let at = |s: &str| s.as_ptr() as usize - label.as_ptr() as usize;
+                    let joiner = &label[at(text) + text.len()..at(next)];
+                    if let Some(range) = joined_range(text, &part, joiner, next) {
+                        (part, later) = range;
+                        joined = true;
+                        pieces.next();
+                    }
+                }
                 if later {
                     parts.push(Part::Opaque);
                 }
-                // Which supplement `附則` names is not decided when the
-                // version has two or more (common/v1alpha3).
-                if rules == Rules::V3
-                    && matches!(&part, Part::Path(s) | Part::Within(s) if s.first().is_some_and(|s| s.level == 0))
-                    && supplements() >= 2
-                {
-                    part = Part::Opaque;
-                }
                 match &part {
                     Part::Path(s) | Part::Within(s) => previous.clone_from(s),
-                    Part::Range { prefix, start, .. } => {
+                    Part::Range { prefix, start, end } => {
+                        // `第二条及び第三条、第二項`: read below 第三条.
+                        let start = if joined { end } else { start };
                         previous.clone_from(prefix);
                         previous.push(Step {
                             level: ARTICLE,
@@ -487,10 +532,28 @@ fn align_with(
                     }
                     Part::Opaque => {}
                 }
+                // Which supplement `附則` names is not decided when the
+                // version has two or more (common/v1alpha3). The next parts
+                // are still read below it.
+                if rules == Rules::V3
+                    && matches!(&part, Part::Path(s) | Part::Within(s) | Part::Range { prefix: s, .. }
+                        if s.first().is_some_and(|s| s.level == 0))
+                    && supplements() >= 2
+                {
+                    part = Part::Opaque;
+                }
                 parts.push(part);
             }
             parts
         }
+    };
+    // common/v1alpha3: whether a deleted range of the version holds the article.
+    let in_deleted_range = |prefix: &[Step], n: &str| {
+        ids().iter().any(|id| {
+            article_below(prefix, id)
+                .and_then(|a| a.split_once(':'))
+                .is_some_and(|(s, e)| within_range(n, s, e))
+        })
     };
     let mut named = vec![false; nodes.len()];
     let (mut error, mut unknown) = (false, false);
@@ -512,6 +575,10 @@ fn align_with(
                 let (prefix, last) = steps.split_at(steps.len() - 1);
                 if last[0].level == ARTICLE {
                     let n = &last[0].segments[1];
+                    if rules == Rules::V3 && in_deleted_range(prefix, n) {
+                        unknown = true;
+                        continue;
+                    }
                     for (i, node) in nodes.iter().enumerate() {
                         if let Some((s, e)) =
                             article_below(prefix, node).and_then(|a| a.split_once(':'))
@@ -551,7 +618,18 @@ fn align_with(
                     for i in ends {
                         named[i] = true;
                     }
-                    error |= !both;
+                    if !both {
+                        // Such an end cannot be compared by number, unless
+                        // the version has the range itself.
+                        let exists = ids()
+                            .iter()
+                            .any(|id| article_below(prefix, id) == Some(range.as_str()));
+                        if !exists && [start, end].iter().any(|n| in_deleted_range(prefix, n)) {
+                            unknown = true;
+                        } else {
+                            error = true;
+                        }
+                    }
                     continue;
                 }
                 let expected: Vec<String> = ids()
