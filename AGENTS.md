@@ -44,7 +44,7 @@ cargo test --workspace --locked
   - バイト単位で固定している（`.gitattributes`で`-text`）。LF・CRLF・BOM・単独CRの見本を含むので、改行や空白を整形しない。
   - 仕様を更新するときは、コピー・`COMMIT`・`SHA256SUMS.json`・コード中の`SPEC_COMMIT`（`common/mod.rs`、`v1alpha1/mod.rs`）を同じ変更でそろえる。適合テストがこれらの一致を確かめる。
 - 依存の固定（`schematter-lib =0.2.0`、`pulldown-cmark =0.13.4`、`yaml-rust2 =0.10.4`など）は、検査結果の再現性のためにある。頼まれない限り変えない。
-- `.github/workflows`のActionはコミットSHAで固定している。タグ指定に戻さない。
+- `.github/workflows`のActionは、`.github/workflows/actions.lock`でコミットに固定している。`actions.lock`は手で編集しない。`uses:`を変えたら`gh actions-lock`を実行し、`actions.lock`の変更を同じPRに含める（[手順](docs/development.md#github-actions-の依存の固定)）。
 - v1alpha1とlegacyの公開API・JSON出力・終了コードは互換性を保つ。次期仕様の作業でこれらを変えない。
 
 ## 検査結果の規則
