@@ -1,5 +1,5 @@
-//! `loj/v1alpha2` and `loj/v1alpha3` version packages: L0, L1 and L2
-//! (spec/v1alpha2, spec/v1alpha3).
+//! `loj/v1alpha2` to `loj/v1alpha5` version packages: L0, L1 and L2
+//! (spec/v1alpha2 to spec/v1alpha5).
 //!
 //! In addition to L2 marks (AST-01, REF-02), `loj/v1alpha3` also accepts a
 //! ranked item display (`第一`). Everything else is shared, and every
@@ -27,6 +27,7 @@ pub const MANIFEST_SCHEMA: &str =
     include_str!("../../../../vendor/loj-spec/schemas/v1alpha2/manifest.schema.json");
 pub const AST_SCHEMA: &str =
     include_str!("../../../../vendor/loj-spec/schemas/v1alpha2/ast.schema.json");
+pub const SCHEMA_VERSION_V5: &str = "loj/v1alpha5";
 pub const SCHEMA_VERSION_V4: &str = "loj/v1alpha4";
 pub const SCHEMA_VERSION_V3: &str = "loj/v1alpha3";
 pub const MANIFEST_SCHEMA_V3: &str =
@@ -34,12 +35,14 @@ pub const MANIFEST_SCHEMA_V3: &str =
 pub const AST_SCHEMA_V3: &str =
     include_str!("../../../../vendor/loj-spec/schemas/v1alpha3/ast.schema.json");
 
-/// A supported version-package `schemaVersion`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// A supported version-package `schemaVersion`, in the order of the
+/// versions: a rule that a version adds applies from it on (`>=`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Version {
     V1alpha2,
     V1alpha3,
     V1alpha4,
+    V1alpha5,
 }
 
 impl Version {
@@ -48,6 +51,7 @@ impl Version {
     pub(crate) fn parse(schema_version: &str) -> Option<Version> {
         match schema_version {
             SCHEMA_VERSION => Some(Version::V1alpha2),
+            SCHEMA_VERSION_V5 => Some(Version::V1alpha5),
             SCHEMA_VERSION_V4 => Some(Version::V1alpha4),
             SCHEMA_VERSION_V3 => Some(Version::V1alpha3),
             _ => None,
@@ -57,6 +61,7 @@ impl Version {
     pub fn schema_version(self) -> &'static str {
         match self {
             Version::V1alpha2 => SCHEMA_VERSION,
+            Version::V1alpha5 => SCHEMA_VERSION_V5,
             Version::V1alpha4 => SCHEMA_VERSION_V4,
             Version::V1alpha3 => SCHEMA_VERSION_V3,
         }
@@ -67,10 +72,19 @@ impl Version {
     }
     fn manifest_validator(self) -> &'static jsonschema::Validator {
         static V2: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+        static V5: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
         static V4: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
         static V3: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
         match self {
             Version::V1alpha2 => V2.get_or_init(|| validator(MANIFEST_SCHEMA, &[])),
+            Version::V1alpha5 => V5.get_or_init(|| {
+                validator(
+                    include_str!(
+                        "../../../../vendor/loj-spec/schemas/v1alpha5/manifest.schema.json"
+                    ),
+                    &[],
+                )
+            }),
             Version::V1alpha4 => V4.get_or_init(|| {
                 validator(
                     include_str!(
@@ -84,10 +98,17 @@ impl Version {
     }
     fn ast_validator(self) -> &'static jsonschema::Validator {
         static V2: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+        static V5: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
         static V4: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
         static V3: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
         match self {
             Version::V1alpha2 => V2.get_or_init(|| validator(AST_SCHEMA, &[])),
+            Version::V1alpha5 => V5.get_or_init(|| {
+                validator(
+                    include_str!("../../../../vendor/loj-spec/schemas/v1alpha5/ast.schema.json"),
+                    &[],
+                )
+            }),
             Version::V1alpha4 => V4.get_or_init(|| {
                 validator(
                     include_str!("../../../../vendor/loj-spec/schemas/v1alpha4/ast.schema.json"),
@@ -216,11 +237,16 @@ pub struct PackageCheck {
 
 /// Validate a `law.yaml` path or its directory at the requested levels (L0, L1, L2).
 /// When the manifest gives no version this checker reads, the diagnostics
-/// carry `loj/v1alpha4`, the newest version-package version of the
-/// combinations of common/v1alpha3 (VAL-04).
+/// carry the newest version-package version of the combinations processed
+/// (VAL-04): `loj/v1alpha5`, unless the caller leaves rows out (CONF-05).
 #[must_use]
 pub fn check(input: &Path, levels: &[Check]) -> PackageCheck {
-    check_with_fallback(input, levels, Version::V1alpha4)
+    check_with_fallback(input, levels, newest_version())
+}
+
+/// The newest version-package version of the combinations processed (VAL-04).
+pub(crate) fn newest_version() -> Version {
+    Version::parse(crate::common::combination::newest().loj).unwrap_or(Version::V1alpha5)
 }
 
 /// Select the diagnostic vocabulary when the manifest cannot identify a supported
@@ -282,9 +308,18 @@ pub(crate) fn check_with_budget(
                 );
             }
             ast = syntax::build(&manifest, &documents, &mut ctx);
-            if ast
-                .as_ref()
-                .is_some_and(|tree| !ctx.version.ast_validator().is_valid(tree))
+            // From loj/v1alpha5 on, the tree of a package with an error is
+            // not examined: a heading or a deleted item in error has no
+            // valid node, which is a consequence of that error (VAL-07).
+            let examined = ctx.version < Version::V1alpha5
+                || !ctx
+                    .diagnostics
+                    .iter()
+                    .any(|(l, d)| *l == Check::L1 && d.is_error());
+            if examined
+                && ast
+                    .as_ref()
+                    .is_some_and(|tree| !ctx.version.ast_validator().is_valid(tree))
             {
                 ctx.diag(
                     "AST-01",
@@ -296,8 +331,8 @@ pub(crate) fn check_with_budget(
             }
         }
     }
-    if ctx.version == Version::V1alpha4 {
-        l2::validate_clauses(&ctx.marks, ast.as_ref(), &mut ctx.diagnostics);
+    if ctx.version >= Version::V1alpha4 {
+        l2::validate_clauses(ctx.version, &ctx.marks, ast.as_ref(), &mut ctx.diagnostics);
     }
     let failed = |level: Check| {
         ctx.diagnostics
@@ -355,7 +390,7 @@ pub(crate) fn check_with_budget(
             );
         } else {
             l2::check(
-                ctx.version.schema_version(),
+                ctx.version,
                 &ctx.marks,
                 ast.as_ref().filter(|_| l1_pass),
                 &mut report,

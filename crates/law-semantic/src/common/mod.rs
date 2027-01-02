@@ -20,7 +20,7 @@ pub mod yaml;
 pub use report::{Check, Class, Diagnostic, Report, ResultValue};
 
 /// loj-spec commit of the vendored next specification.
-pub const SPEC_COMMIT: &str = "e567abf3af3cc47817fbc0fc1f808b2ffe5ca8f8";
+pub const SPEC_COMMIT: &str = "f9d5057b491d63e1fe183948a6223034ce1cf8ef";
 /// Rule namespace of the common requirements.
 pub const COMMON: &str = "common/v1alpha1";
 /// Per-file read limit; larger inputs are reported as incomplete.
@@ -131,12 +131,14 @@ pub fn schema_version_line(bytes: &[u8]) -> Option<String> {
 }
 
 /// Every `schemaVersion` this checker reads, of every kind (CORE-02).
-pub(crate) const KNOWN_VERSIONS: [&str; 17] = [
+pub(crate) const KNOWN_VERSIONS: [&str; 20] = [
     "loj/v1alpha2",
     "loj/v1alpha3",
     "loj/v1alpha4",
+    "loj/v1alpha5",
     "loj-history/v1alpha1",
     "loj-history/v1alpha2",
+    "loj-history/v1alpha3",
     "loj-glyphs/v1alpha1",
     "loj-glyphs/v1alpha2",
     "loj-glyphs/v1alpha3",
@@ -149,6 +151,7 @@ pub(crate) const KNOWN_VERSIONS: [&str; 17] = [
     "common/v1alpha1",
     "common/v1alpha2",
     "common/v1alpha3",
+    "common/v1alpha4",
 ];
 
 /// `value` as a `schemaVersion` this checker reads, of the kind whose versions

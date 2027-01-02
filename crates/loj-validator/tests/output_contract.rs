@@ -20,8 +20,11 @@ fn read_json(path: &Path) -> Value {
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 }
 
-fn types() -> &'static str {
-    include_str!("../../../vendor/loj-spec/schemas/common/v1alpha3/types.schema.json")
+fn types() -> [&'static str; 2] {
+    [
+        include_str!("../../../vendor/loj-spec/schemas/common/v1alpha3/types.schema.json"),
+        include_str!("../../../vendor/loj-spec/schemas/common/v1alpha4/types.schema.json"),
+    ]
 }
 
 fn report_schema(version: &str) -> jsonschema::Validator {
@@ -35,9 +38,12 @@ fn report_schema(version: &str) -> jsonschema::Validator {
         "v1alpha3" => {
             include_str!("../../../vendor/loj-spec/schemas/common/v1alpha3/report.schema.json")
         }
+        "v1alpha4" => {
+            include_str!("../../../vendor/loj-spec/schemas/common/v1alpha4/report.schema.json")
+        }
         _ => panic!("unknown report schema {version}"),
     };
-    law_semantic::common::validator(schema, &[types()])
+    law_semantic::common::validator(schema, &types())
 }
 
 fn error_schema() -> jsonschema::Validator {
@@ -51,6 +57,7 @@ fn error_schema() -> jsonschema::Validator {
 /// (the same choice as the conformance test of law-semantic).
 fn suite_report_version(suite: &str) -> &'static str {
     match suite {
+        "loj/v1alpha5" | "common/v1alpha4" | "loj-history/v1alpha3" => "v1alpha4",
         "loj/v1alpha4" | "common/v1alpha3" | "loj-collation/v1alpha1" | "loj-glyphs/v1alpha3" => {
             "v1alpha3"
         }
@@ -117,13 +124,13 @@ fn contract_problems(code: i32, value: &Value, suite_version: Option<&str>) -> V
     // rows of several common versions (a history-only repository fits rows
     // 1, 3, 4, 5 and 11) is read with the newest (docs/conformance-levels.md). A
     // change check reported so records its range in `target` (VAL-03), which
-    // only the common/v1alpha3 report schema has: such a report is not one of
+    // only the report schemas from common/v1alpha3 on have: such a report is not one of
     // the suite's version.
     let v3_report = ["base", "legacyBoundary"]
         .iter()
         .any(|key| value["target"].get(*key).is_some());
     let suite_version = suite_version.filter(|_| !v3_report);
-    for version in ["v1alpha3"].into_iter().chain(suite_version) {
+    for version in ["v1alpha3", "v1alpha4"].into_iter().chain(suite_version) {
         if let Some(e) = report_schema(version).iter_errors(value).next() {
             problems.push(format!(
                 "report does not match common/{version}/report.schema.json: {e} at {}",

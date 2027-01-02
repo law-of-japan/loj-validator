@@ -1,0 +1,391 @@
+{
+  "suite": "common/v1alpha4",
+  "cases": [
+    {
+      "id": "common-001",
+      "title": "組13から組14を経て組15へ移す",
+      "requirements": [
+        "AST-03",
+        "CHG-01",
+        "CHG-02",
+        "CHG-09"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha4/valid/common-001/repo.bundle",
+        "base": "237bf854d371caf9779fd824b0e191b584b9484e",
+        "head": "85f73622630bfb84f7aa11de6c5832d08086b6d9"
+      },
+      "expected": "conformance/common/v1alpha4/expected/common-001.json",
+      "success": true
+    },
+    {
+      "id": "common-002",
+      "title": "履歴マニフェストを先に移さず、途中の組が表にない",
+      "requirements": [
+        "AST-03",
+        "CHG-01",
+        "CHG-02",
+        "CHG-09"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha4/invalid/common-002/repo.bundle",
+        "base": "237bf854d371caf9779fd824b0e191b584b9484e",
+        "head": "21e83306a39bb03dd3415a2219ab10a6dfa14043"
+      },
+      "expected": "conformance/common/v1alpha4/expected/common-002.json",
+      "success": false
+    },
+    {
+      "id": "common-003",
+      "title": "migrationで履歴マニフェストの版も変える",
+      "requirements": [
+        "AST-03",
+        "CHG-01",
+        "CHG-02",
+        "CHG-09"
+      ],
+      "check": "change",
+      "normative": true,
+      "input": {
+        "kind": "change",
+        "bundle": "conformance/common/v1alpha4/invalid/common-003/repo.bundle",
+        "base": "237bf854d371caf9779fd824b0e191b584b9484e",
+        "head": "94a2a791599b22fe7411165fca0061ee194f4fba"
+      },
+      "expected": "conformance/common/v1alpha4/expected/common-003.json",
+      "success": false
+    },
+    {
+      "id": "common-004",
+      "title": "範囲の番号を持つ削除した号に含まれる一つの号を指す部分を判定不能とする",
+      "requirements": [
+        "TYPE-07",
+        "DISP-02"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha4/valid/common-004/repo"
+      },
+      "expected": "conformance/common/v1alpha4/expected/common-004.json",
+      "success": true
+    },
+    {
+      "id": "common-005",
+      "title": "施行時の削除した号",
+      "requirements": [
+        "XREF-04",
+        "CLREF-03",
+        "DISP-02"
+      ],
+      "check": "L4",
+      "category": "clauseReference",
+      "normative": true,
+      "input": {
+        "kind": "records",
+        "registry": "conformance/common/v1alpha4/valid/common-005/registry",
+        "repositories": [
+          "conformance/common/v1alpha4/valid/common-005/source",
+          "conformance/common/v1alpha4/valid/common-005/target"
+        ]
+      },
+      "expected": "conformance/common/v1alpha4/expected/common-005.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha4/valid/common-005/registry",
+          "from": "conformance/common/v1alpha3/valid/common-011/registry",
+          "edits": []
+        },
+        {
+          "path": "conformance/common/v1alpha4/valid/common-005/source",
+          "from": "conformance/common/v1alpha3/valid/common-011/source",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "\"schemaVersion\": \"loj-history/v1alpha1\"",
+              "new": "\"schemaVersion\": \"loj-history/v1alpha3\""
+            },
+            {
+              "file": "versions/6w3k9q2p/law.yaml",
+              "old": "\"schemaVersion\": \"loj/v1alpha4\"",
+              "new": "\"schemaVersion\": \"loj/v1alpha5\""
+            },
+            {
+              "file": "versions/6w3k9q2p/main.md",
+              "old": "[第四条](lojxref:7qx2m4d9ab#main/article/4)",
+              "new": "[第四条第三号](lojxref:7qx2m4d9ab#main/article/4/paragraph/1/item/3)"
+            },
+            {
+              "file": "versions/9c7jbw2a/law.yaml",
+              "old": "\"schemaVersion\": \"loj/v1alpha4\"",
+              "new": "\"schemaVersion\": \"loj/v1alpha5\""
+            }
+          ]
+        },
+        {
+          "path": "conformance/common/v1alpha4/valid/common-005/target",
+          "from": "conformance/common/v1alpha3/valid/common-011/target",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "\"schemaVersion\": \"loj-history/v1alpha1\"",
+              "new": "\"schemaVersion\": \"loj-history/v1alpha3\""
+            },
+            {
+              "file": "versions/98mj5vgx/law.yaml",
+              "old": "\"schemaVersion\": \"loj/v1alpha4\"",
+              "new": "\"schemaVersion\": \"loj/v1alpha5\""
+            },
+            {
+              "file": "versions/98mj5vgx/main.md",
+              "old": "# 第四条\n削除\n",
+              "new": "# 第四条\n<!-- loj:paragraph number=1 -->\n次に掲げる雲を保管する。\n<!-- loj:item number=1 -->\n一　白雲\n<!-- loj:end-item -->\n<!-- loj:item number=3 status=deleted -->\n三　削除\n<!-- loj:end-item -->\n<!-- loj:end-paragraph -->\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "common-006",
+      "title": "番号のない分類を名前で指す部分を判定不能とする",
+      "requirements": [
+        "TYPE-07",
+        "HEAD-06"
+      ],
+      "check": "L3",
+      "category": "evidence",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha4/valid/common-006/repo"
+      },
+      "expected": "conformance/common/v1alpha4/expected/common-006.json",
+      "success": true
+    },
+    {
+      "id": "common-007",
+      "title": "二度延期され、施行しない期間が過ぎて施行された法令の前の期日",
+      "requirements": [
+        "TIME-08",
+        "TIME-03"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha4/valid/common-007/repo"
+      },
+      "expected": "conformance/common/v1alpha4/expected/common-007.json",
+      "success": true
+    },
+    {
+      "id": "common-008",
+      "title": "定め方を後の法律が確定日に変えた改正の、変わる前の定め",
+      "requirements": [
+        "TIME-08",
+        "TIME-04",
+        "HIST-03",
+        "HIST-05"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha4/valid/common-008/repo"
+      },
+      "expected": "conformance/common/v1alpha4/expected/common-008.json",
+      "success": true
+    },
+    {
+      "id": "common-009",
+      "title": "前の定めを変えた法令（changedBy）の欠落",
+      "requirements": [
+        "TIME-08"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha4/invalid/common-009/repo"
+      },
+      "expected": "conformance/common/v1alpha4/expected/common-009.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha4/invalid/common-009/repo",
+          "from": "conformance/common/v1alpha4/valid/common-007/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "          changedBy: {record: {id: 3kq7w2x9pd, label: 架空の延期法}, evidence: [{source: src-fiction, locator: 延期法本則}]}\n",
+              "new": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "common-010",
+      "title": "前の定めの中のpreviousTerms",
+      "requirements": [
+        "TIME-08"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha4/invalid/common-010/repo"
+      },
+      "expected": "conformance/common/v1alpha4/expected/common-010.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha4/invalid/common-010/repo",
+          "from": "conformance/common/v1alpha4/valid/common-007/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "{state: date, value: \"2100-01-01\", raw: 西暦二千百年一月一日, precision: day, evidence: [{source: src-fiction, locator: 附則第一項}], verification: {state: unverified, reason: 架空の資料}}",
+              "new": "{state: date, value: \"2100-01-01\", raw: 西暦二千百年一月一日, precision: day, evidence: [{source: src-fiction, locator: 附則第一項}], verification: {state: unverified, reason: 架空の資料}, previousTerms: [{time: {state: date, value: \"2099-07-01\", raw: 西暦二千九十九年七月一日, precision: day, evidence: [{source: src-fiction, locator: 附則第一項}], verification: {state: unverified, reason: 架空の資料}}, changedBy: {record: {id: 3kq7w2x9pd}, evidence: [{source: src-fiction, locator: 附則第一項}]}}]}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "common-011",
+      "title": "空のpreviousTerms",
+      "requirements": [
+        "TIME-08"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha4/invalid/common-011/repo"
+      },
+      "expected": "conformance/common/v1alpha4/expected/common-011.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha4/invalid/common-011/repo",
+          "from": "conformance/common/v1alpha4/valid/common-007/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "      previousTerms:\n        - time: {state: date, value: \"2100-01-01\", raw: 西暦二千百年一月一日, precision: day, evidence: [{source: src-fiction, locator: 附則第一項}], verification: {state: unverified, reason: 架空の資料}}\n          changedBy: {record: {id: 3kq7w2x9pd, label: 架空の延期法}, evidence: [{source: src-fiction, locator: 延期法本則}]}\n        - time: {state: derived, value: \"2102-01-01\", raw: 西暦二千百一年十二月三十一日マテ其ノ施行ヲ延期ス, rule: 西暦二千百一年十二月三十一日マテ其ノ施行ヲ延期ス, calc: {op: nextDay}, base: {state: date, value: \"2101-12-31\", raw: 西暦二千百一年十二月三十一日, precision: day, evidence: [{source: src-fiction, locator: 延期法本則}], verification: {state: unverified, reason: 架空の資料}}, evidence: [{source: src-fiction, locator: 延期法本則}], verification: {state: unverified, reason: 架空の資料}}\n          changedBy: {record: {id: 9bc3n5e0df, label: 架空の延期法}, evidence: [{source: src-fiction, locator: 再延期法本則}]}\n",
+              "new": "      previousTerms: []\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "common-012",
+      "title": "notApplicableの前の定め",
+      "requirements": [
+        "TIME-08"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha4/invalid/common-012/repo"
+      },
+      "expected": "conformance/common/v1alpha4/expected/common-012.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha4/invalid/common-012/repo",
+          "from": "conformance/common/v1alpha4/valid/common-007/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "{state: date, value: \"2100-01-01\", raw: 西暦二千百年一月一日, precision: day, evidence: [{source: src-fiction, locator: 附則第一項}], verification: {state: unverified, reason: 架空の資料}}",
+              "new": "{state: notApplicable, reason: 架空の資料}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "common-013",
+      "title": "前の定めのcalcと計算結果の不一致",
+      "requirements": [
+        "TIME-03",
+        "TIME-08"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha4/invalid/common-013/repo"
+      },
+      "expected": "conformance/common/v1alpha4/expected/common-013.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha4/invalid/common-013/repo",
+          "from": "conformance/common/v1alpha4/valid/common-007/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "value: \"2102-01-01\"",
+              "new": "value: \"2101-12-31\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "common-014",
+      "title": "改正によるRevisionの施行時点に写した前の定め",
+      "requirements": [
+        "HIST-05",
+        "TIME-08"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha4/invalid/common-014/repo"
+      },
+      "expected": "conformance/common/v1alpha4/expected/common-014.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/common/v1alpha4/invalid/common-014/repo",
+          "from": "conformance/common/v1alpha4/valid/common-008/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "    effective: {state: date, value: \"2105-04-01\", raw: 西暦二千百五年四月一日, precision: day, evidence: [{source: src-fiction, locator: 整備法本則}], verification: {state: unverified, reason: 架空の資料}}\n",
+              "new": "    effective: {state: date, value: \"2105-04-01\", raw: 西暦二千百五年四月一日, precision: day, evidence: [{source: src-fiction, locator: 整備法本則}], verification: {state: unverified, reason: 架空の資料}, previousTerms: [{time: {state: pending, raw: 政令で定める日, delegation: {raw: 政令で定める日から施行する。, evidence: [{source: src-fiction, locator: 改正法附則第一項}]}, evidence: [{source: src-fiction, locator: 改正法附則第一項}], verification: {state: unverified, reason: 架空の資料}}, changedBy: {record: {id: 9bc3n5e0df}, evidence: [{source: src-fiction, locator: 整備法本則}]}}]}\n"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

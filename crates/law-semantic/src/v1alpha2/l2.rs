@@ -1,5 +1,5 @@
 //! REF-02..07. Resolution uses the complete package tree in document order.
-use super::{marks::Mark, SCHEMA_VERSION_V4};
+use super::{marks::Mark, Version};
 use crate::common::{Check, Class, Diagnostic, Report, ResultValue};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -12,7 +12,7 @@ fn appendix_paths_require_complete_steps() {
         "/table/1/row/k3v9",
         "/table/1/row/k3v9/cell/2",
     ] {
-        assert!(node_ref(&format!("appendix/a{tail}")));
+        assert!(node_ref(&format!("appendix/a{tail}"), Version::V1alpha3));
     }
     for tail in [
         "/table",
@@ -20,7 +20,35 @@ fn appendix_paths_require_complete_steps() {
         "/table/1/row",
         "/table/1/row/k3v9/cell/2/extra",
     ] {
-        assert!(!node_ref(&format!("appendix/a{tail}")));
+        assert!(!node_ref(&format!("appendix/a{tail}"), Version::V1alpha3));
+    }
+}
+
+/// grammar/v1alpha5/references.ebnf: a classification without a number
+/// (HEAD-06) and the range of items deleted together (DISP-02).
+#[test]
+fn unnumbered_divisions_and_item_ranges_are_targets_from_v1alpha5() {
+    for target in [
+        "main/part/unnumbered",
+        "main/part/1/chapter/6/section/unnumbered",
+        "main/article/1/paragraph/1/item/19:20",
+        "main/article/1/paragraph/1/item/2-2:2-4",
+    ] {
+        assert!(node_ref(target, Version::V1alpha5), "{target}");
+        for version in [Version::V1alpha3, Version::V1alpha4] {
+            assert!(!node_ref(target, version), "{target}");
+        }
+    }
+    for target in [
+        "main/article/unnumbered",
+        "main/part/Unnumbered",
+        "main/part/1:2",
+        "main/article/1/paragraph/1:2",
+        "main/article/1/paragraph/1/item/19:",
+        "main/article/1/paragraph/1/item/19:20:21",
+        "main/article/1/paragraph/1/item/1/subitem/1/1:2",
+    ] {
+        assert!(!node_ref(target, Version::V1alpha5), "{target}");
     }
 }
 
@@ -45,8 +73,14 @@ fn row_key(arg: &str) -> bool {
             .all(|b| b"0123456789abcdefghjkmnpqrstvwxyz".contains(&b))
 }
 
-// grammar/v1alpha3/references.ebnf. Structure is deliberately left to REF-04.
-fn node_ref(s: &str) -> bool {
+// grammar/v1alpha3/references.ebnf, and grammar/v1alpha5/references.ebnf from
+// loj/v1alpha5 on. Structure is deliberately left to REF-04.
+fn node_ref(s: &str, version: Version) -> bool {
+    let v5 = version >= Version::V1alpha5;
+    let numbers = |arg: &str| {
+        arg.split_once(':')
+            .map_or_else(|| number(arg), |(a, b)| number(a) && number(b))
+    };
     let mut parts = s.split('/');
     match parts.next() {
         Some("toc" | "preamble" | "enact-statement") => return parts.next().is_none(),
@@ -80,11 +114,12 @@ fn node_ref(s: &str) -> bool {
             return false;
         };
         let valid = match step {
-            "part" | "chapter" | "section" | "subsection" | "division" | "paragraph" | "item"
-            | "list" | "table" | "amendment" => number(arg),
-            "article" => arg
-                .split_once(':')
-                .map_or_else(|| number(arg), |(a, b)| number(a) && number(b)),
+            "part" | "chapter" | "section" | "subsection" | "division" => {
+                number(arg) || (v5 && arg == "unnumbered")
+            }
+            "item" if v5 => numbers(arg),
+            "paragraph" | "item" | "list" | "table" | "amendment" => number(arg),
+            "article" => numbers(arg),
             "subitem" => {
                 (arg == "10" || (arg.len() == 1 && position(arg)))
                     && parts.next().is_some_and(number)
@@ -136,7 +171,7 @@ fn index<'a>(node: &'a Value, parent: &'a str, inside: bool, nodes: &mut Index<'
 }
 
 fn resolve(
-    version: &str,
+    version: Version,
     mark: &Mark,
     law: Option<&str>,
     nodes: &Index,
@@ -150,7 +185,7 @@ fn resolve(
             ResultValue::Incomplete
         });
         report.diagnostics.push(
-            Diagnostic::error(rule, version, message)
+            Diagnostic::error(rule, version.schema_version(), message)
                 .with_class(class)
                 .at(&mark.path, Some((mark.span.start, mark.span.end))),
         );
@@ -159,8 +194,8 @@ fn resolve(
     let start = ends.next().unwrap_or_default();
     let end = ends.next();
     if !mark.form_ok
-        || !node_ref(start)
-        || end.is_some_and(|s| !node_ref(s))
+        || !node_ref(start, version)
+        || end.is_some_and(|s| !node_ref(s, version))
         || ends.next().is_some()
     {
         issue("REF-02", "Invalid reference mark syntax", Class::Error);
@@ -198,7 +233,7 @@ fn resolve(
     result
 }
 
-pub(super) fn check(version: &str, marks: &[Mark], ast: Option<&Value>, report: &mut Report) {
+pub(super) fn check(version: Version, marks: &[Mark], ast: Option<&Value>, report: &mut Report) {
     let mut nodes = Index::new();
     if let Some(tree) = ast.filter(|_| !marks.is_empty()) {
         index(&tree["root"], "", false, &mut nodes);
@@ -227,7 +262,7 @@ pub(super) fn check(version: &str, marks: &[Mark], ast: Option<&Value>, report: 
     report.set(Check::L2, overall);
 }
 
-fn clause_syntax(target: &str) -> bool {
+fn clause_syntax(target: &str, version: Version) -> bool {
     let (record, node) = target
         .split_once('#')
         .map_or((target, None), |(r, n)| (r, Some(n)));
@@ -238,12 +273,15 @@ fn clause_syntax(target: &str) -> bool {
         && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
         && revision.is_none_or(crate::repository::history::valid_revision_id)
         && node.is_none_or(|n| {
-            n.split_once("..")
-                .map_or_else(|| node_ref(n), |(a, b)| node_ref(a) && node_ref(b))
+            n.split_once("..").map_or_else(
+                || node_ref(n, version),
+                |(a, b)| node_ref(a, version) && node_ref(b, version),
+            )
         })
 }
 
 pub(super) fn validate_clauses(
+    version: Version,
     marks: &[Mark],
     ast: Option<&Value>,
     ds: &mut Vec<(Check, Diagnostic)>,
@@ -253,7 +291,7 @@ pub(super) fn validate_clauses(
         index(&tree["root"], "", false, &mut nodes);
     }
     for m in marks.iter().filter(|m| m.clause) {
-        let (rule, msg) = if !m.form_ok || !clause_syntax(&m.target) {
+        let (rule, msg) = if !m.form_ok || !clause_syntax(&m.target, version) {
             ("REF-09", "Invalid clause reference syntax")
         } else if nodes.get(m.node.as_str()).is_some_and(|n| n.amendment) {
             ("REF-10", "Clause reference inside an amendment")
@@ -262,7 +300,7 @@ pub(super) fn validate_clauses(
         };
         ds.push((
             Check::L1,
-            Diagnostic::error(rule, SCHEMA_VERSION_V4, msg)
+            Diagnostic::error(rule, version.schema_version(), msg)
                 .at(&m.path, Some((m.span.start, m.span.end))),
         ));
     }
@@ -316,7 +354,8 @@ pub(crate) fn clause_node(ast: &Value, target: &str, gaps: &[Value]) -> (&'stati
 #[test]
 fn clause_grammar() {
     assert!(clause_syntax(
-        "Law-42/6w3k9q2p#main/article/1..main/article/2"
+        "Law-42/6w3k9q2p#main/article/1..main/article/2",
+        Version::V1alpha4
     ));
     for bad in [
         "-law",
@@ -326,7 +365,7 @@ fn clause_grammar() {
         "space:law",
         "law/",
     ] {
-        assert!(!clause_syntax(bad));
+        assert!(!clause_syntax(bad, Version::V1alpha4));
     }
 }
 

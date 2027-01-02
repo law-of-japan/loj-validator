@@ -113,21 +113,22 @@ pub fn check_repository(
     r
 }
 
-/// VAL-03 (common/v1alpha3): a change check records the `base` and the legacy
+/// VAL-03 (from common/v1alpha3 on): a change check records the `base` and the legacy
 /// boundary it was given, as `base` and `legacyBoundary` of `target`, next to
-/// `commit` (its `head`). Only a report of common/v1alpha3 has them: the
+/// `commit` (its `head`). Only a report of those versions has them: the
 /// `target` of the common/v1alpha1 and v1alpha2 report schemas holds no
-/// other field. The report is of common/v1alpha3 on the same condition as
+/// other field. The report is of such a version on the same condition as
 /// its diagnostics: a commit was compared under its rules (a history
-/// manifest of loj-history/v1alpha2 on either side, see `Change::common`),
-/// or a diagnostic cites it (a migration, a `base` that fails CHG-03). A
+/// manifest of loj-history/v1alpha2 or later on either side, see
+/// `Change::common`), or a diagnostic cites it (a migration, a `base` that
+/// fails CHG-03). A
 /// value is recorded as given, and only when given and nonempty.
 fn record_range(report: &mut Report, range: &Range, compared_v3: bool) {
     let v3 = compared_v3
         || report
             .diagnostics
             .iter()
-            .any(|d| d.schema_version == migration::COMMON);
+            .any(|d| crate::common::combination::since_v3(&d.schema_version));
     if !v3 {
         return;
     }
@@ -164,15 +165,20 @@ fn base_problem(b: &Bundle, base: Option<&str>, head: &str) -> Result<Option<Str
     })
 }
 
-/// The common version of the CHG-07 findings on an unsuitable `base`, a
-/// rule of common/v1alpha3 (an unsuitable legacy boundary was already one of
-/// common/v1alpha1, CHG-03, and keeps that version).
-const BASE_COMMON: &str = "common/v1alpha3";
+/// The common version of the CHG-07 findings on an unsuitable `base`: that of
+/// the tree of `head`, but at least common/v1alpha3, which introduced the rule
+/// (an unsuitable legacy boundary was already one of common/v1alpha1, CHG-03,
+/// and keeps that version).
+fn base_common(b: &Bundle, head: &str, repository: RepositoryKind) -> &'static str {
+    Some(own_common(b, head, repository))
+        .filter(|common| crate::common::combination::since_v3(common))
+        .unwrap_or(migration::COMMON)
+}
 
 /// The rule of a requirement that common/v1alpha3 split out of CHG-02 and
 /// CHG-03 (CHG-06 to CHG-09): `v3` under the rules of `common`, else `earlier`.
 pub(super) fn split_rule(common: &str, v3: &'static str, earlier: &'static str) -> &'static str {
-    if common == migration::COMMON {
+    if crate::common::combination::since_v3(common) {
         v3
     } else {
         earlier
@@ -260,7 +266,10 @@ fn check_bundle(
     let mut range_problems = Vec::new();
     if let Some(base) = &base {
         match base_problem(b, base.as_deref(), &head) {
-            Ok(Some(problem)) => range_problems.push((problem, BASE_COMMON, "CHG-07", "base")),
+            Ok(Some(problem)) => {
+                let common = base_common(b, &head, repository);
+                range_problems.push((problem, common, "CHG-07", "base"));
+            }
             Ok(None) => {}
             Err(e) => return undetermined(f, report.target, e.to_string()),
         }
@@ -419,7 +428,7 @@ fn check_bundle(
                 common: policy::common_of(before, after),
                 ..change
             };
-            *compared_v3 |= change.common == migration::COMMON;
+            *compared_v3 |= crate::common::combination::since_v3(change.common);
             change.check_snapshots(
                 parent.map(String::as_str),
                 before,

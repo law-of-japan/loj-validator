@@ -1,6 +1,6 @@
-//! CHG-09 `migration` (common/v1alpha3): one commit moves every version
+//! CHG-09 `migration` (from common/v1alpha3 on): one commit moves every version
 //! package to one specification version along the AST mapping table of the
-//! target version (AST-03 of loj/v1alpha4), and changes no other canonical
+//! target version (AST-03 of loj/v1alpha4 and loj/v1alpha5), and changes no other canonical
 //! data file, except the `schemaVersion` of the rebuild report that the
 //! target combination requires. A change of a canonical data file outside
 //! that range is reported under CHG-02, as for every other change kind.
@@ -9,25 +9,36 @@ use crate::common::Class;
 use serde_json::Value;
 use std::collections::BTreeSet;
 
-/// The rule version of the migration requirements.
+/// The common version that introduced the migration requirements.
 pub(super) const COMMON: &str = "common/v1alpha3";
 const REBUILD_V1: &str = "loj-rebuild/v1alpha1";
 const REBUILD_V2: &str = "loj-rebuild/v1alpha2";
 
-/// The rows of the mapping table: (from, to, whether the source must hold
-/// no `lojref:`/`lojxref:` link). Under every row the source must hold no
-/// ruby tag. Every other pair, the reverse ones and those that keep the
-/// version included, has no mapping.
-const TABLE: [(&str, &str, bool); 2] = [
-    ("loj/v1alpha2", "loj/v1alpha4", true),
-    ("loj/v1alpha3", "loj/v1alpha4", false),
+/// What the source of a migration may not hold.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Forbidden {
+    /// Nothing is forbidden.
+    Nothing,
+    /// A ruby tag.
+    Ruby,
+    /// A ruby tag, or a `lojref:`/`lojxref:` link.
+    RubyAndLinks,
+}
+
+/// The rows of the mapping tables: (from, to, what the source may not hold).
+/// Every other pair, the reverse ones and those that keep the version
+/// included, has no mapping.
+const TABLE: [(&str, &str, Forbidden); 3] = [
+    ("loj/v1alpha2", "loj/v1alpha4", Forbidden::RubyAndLinks),
+    ("loj/v1alpha3", "loj/v1alpha4", Forbidden::Ruby),
+    ("loj/v1alpha4", "loj/v1alpha5", Forbidden::Nothing),
 ];
 
-fn mapping(from: &str, to: &str) -> Option<bool> {
+fn mapping(from: &str, to: &str) -> Option<Forbidden> {
     TABLE
         .iter()
         .find(|(f, t, _)| *f == from && *t == to)
-        .map(|(_, _, links)| *links)
+        .map(|(_, _, forbidden)| *forbidden)
 }
 
 /// The files of the version packages of `packages` in one snapshot: each
@@ -189,13 +200,15 @@ impl Change<'_> {
         f: &mut Findings,
     ) {
         let commit = self.commit;
-        let Some(no_links) = mapping(from, to) else {
+        let Some(forbidden) = mapping(from, to) else {
             return; // reported once per pair
         };
         // The precondition reads the package before the move only, so it is
         // checked whenever that package passes L1, whatever the other side.
-        if matches!(before.ast(id, self.common()), Some(Ast::Built(_))) {
-            match before.unmapped_notation(id, no_links) {
+        if forbidden != Forbidden::Nothing
+            && matches!(before.ast(id, self.common()), Some(Ast::Built(_)))
+        {
+            match before.unmapped_notation(id, forbidden == Forbidden::RubyAndLinks) {
                 Ok(None) => {}
                 Ok(Some(what)) => {
                     self.error(

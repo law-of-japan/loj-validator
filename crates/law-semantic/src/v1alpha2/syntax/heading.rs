@@ -109,13 +109,28 @@ pub(super) fn bare_article(label: &str) -> Option<String> {
     number(&format!("{}{}", &c[1], &c[3]), SEPARATORS, Digits::Any)
 }
 
+/// DISP-02 (loj/v1alpha5): the ends of the display number of items deleted
+/// together (`十九及び二十`, `四から七まで`), both in kanji or both in ASCII
+/// digits, branches included.
+pub(super) fn item_range(token: &str) -> Option<(String, String)> {
+    let (start, end) = range_endpoints(token)?;
+    let ascii = |s: &str| s.starts_with(|c: char| c.is_ascii_digit());
+    if ascii(start) != ascii(end) || token.chars().any(|c| ('０'..='９').contains(&c)) {
+        return None;
+    }
+    let one = |s: &str| number(s, SEPARATORS, Digits::Any);
+    Some((one(start)?, one(end)?))
+}
+
 /// Canonical components have no leading zeroes, so length then lexical order
 /// compares each component numerically.
 pub(super) fn compare_numbers(left: &str, right: &str) -> std::cmp::Ordering {
-    fn components(number: &str) -> impl Iterator<Item = (usize, &str)> {
-        number.split('-').map(|n| (n.len(), n))
-    }
     components(left).cmp(components(right))
+}
+
+/// The components of a canonical number, in the order of HEAD-04.
+pub(super) fn components(number: &str) -> impl Iterator<Item = (usize, &str)> {
+    number.split('-').map(|n| (n.len(), n))
 }
 
 /// HEAD-03: `附`, zero or more U+3000, `則`. Other spacing is reported, not ignored.

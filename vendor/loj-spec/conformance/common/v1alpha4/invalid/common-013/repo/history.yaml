@@ -1,0 +1,26 @@
+schemaVersion: loj-history/v1alpha3
+record: {id: 8ab2m4d9cd}
+sources:
+  - {id: src-fiction, kind: other, title: 架空の資料}
+relations: []
+revisions:
+  - id: c4f7h2k9
+    origin: enactment
+    effective:
+      state: derived
+      value: "2103-07-01"
+      raw: 西暦二千百三年六月三十日マテ之ヲ施行セス
+      rule: 西暦二千百三年六月三十日マテ之ヲ施行セス
+      calc: {op: nextDay}
+      base: {state: date, value: "2103-06-30", raw: 西暦二千百三年六月三十日, precision: day, evidence: [{source: src-fiction, locator: 再延期法本則}], verification: {state: unverified, reason: 架空の資料}}
+      evidence: [{source: src-fiction, locator: 再延期法本則}]
+      verification: {state: unverified, reason: 架空の資料}
+      previousTerms:
+        - time: {state: date, value: "2100-01-01", raw: 西暦二千百年一月一日, precision: day, evidence: [{source: src-fiction, locator: 附則第一項}], verification: {state: unverified, reason: 架空の資料}}
+          changedBy: {record: {id: 3kq7w2x9pd, label: 架空の延期法}, evidence: [{source: src-fiction, locator: 延期法本則}]}
+        - time: {state: derived, value: "2101-12-31", raw: 西暦二千百一年十二月三十一日マテ其ノ施行ヲ延期ス, rule: 西暦二千百一年十二月三十一日マテ其ノ施行ヲ延期ス, calc: {op: nextDay}, base: {state: date, value: "2101-12-31", raw: 西暦二千百一年十二月三十一日, precision: day, evidence: [{source: src-fiction, locator: 延期法本則}], verification: {state: unverified, reason: 架空の資料}}, evidence: [{source: src-fiction, locator: 延期法本則}], verification: {state: unverified, reason: 架空の資料}}
+          changedBy: {record: {id: 9bc3n5e0df, label: 架空の延期法}, evidence: [{source: src-fiction, locator: 再延期法本則}]}
+    applicability: {state: unsurveyed}
+    text: {status: absent}
+    status: active
+coverage: {state: unconfirmed}

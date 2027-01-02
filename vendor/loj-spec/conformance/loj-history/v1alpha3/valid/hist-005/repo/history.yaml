@@ -1,0 +1,34 @@
+schemaVersion: loj-history/v1alpha3
+record: {id: 8ab2m4d9cd}
+sources:
+  - {id: src-fiction, kind: other, title: 架空の資料}
+relations:
+  - id: rel-end
+    type: totallyRevises
+    from: {id: 9bc3n5e0df, label: 架空の新しい法令}
+    evidence: [{source: src-fiction, locator: 附則第二項}]
+    verification: {state: unverified, reason: 架空の資料}
+    status: active
+    items:
+      - id: i1
+        scope: {text: 全部}
+        effective: {state: date, value: "2105-04-01", raw: 西暦2105年四月一日, precision: day, evidence: [{source: src-fiction, locator: 附則第一項}], verification: {state: unverified, reason: 架空の資料}}
+        evidence: [{source: src-fiction, locator: 附則第二項}]
+        verification: {state: unverified, reason: 架空の資料}
+termination:
+  - {type: totallyRevised, relation: rel-end}
+revisions:
+  - id: c4f7h2k9
+    origin: enactment
+    effective: {state: date, value: "2099-04-01", raw: 西暦2099年四月一日, precision: day, evidence: [{source: src-fiction, locator: 附則第一項}], verification: {state: unverified, reason: 架空の資料}}
+    applicability:
+      state: conditions
+      conditions:
+        - scope: {text: この法律の施行前にした雲の保管}
+          text: 旧法は、この法律の施行前にした雲の保管については、なおその効力を有する。
+          afterTermination: true
+          evidence: [{source: src-fiction, locator: 附則第三項}]
+          verification: {state: unverified, reason: 架空の資料}
+    text: {status: absent}
+    status: active
+coverage: {state: unconfirmed}

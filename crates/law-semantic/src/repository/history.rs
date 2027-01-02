@@ -4,12 +4,14 @@ use super::{EVIDENCE as EV, HISTORY, HS};
 use crate::common::findings::{common_type_rule, Findings};
 use crate::common::time::{calc, fixed_day, Date};
 use crate::common::{Check, Class, COMMON};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 pub const SCHEMA: &str =
     include_str!("../../../../vendor/loj-spec/schemas/loj-history/v1alpha1/history.schema.json");
+const TYPES_V4: &str =
+    include_str!("../../../../vendor/loj-spec/schemas/common/v1alpha4/types.schema.json");
 pub const TYPES_V3: &str =
     include_str!("../../../../vendor/loj-spec/schemas/common/v1alpha3/types.schema.json");
 pub const TYPES: &str =
@@ -23,7 +25,7 @@ pub(crate) fn validator() -> &'static jsonschema::Validator {
 const FILE: &str = "history.yaml";
 
 /// Map a schema error of the history manifest to its rule.
-pub(crate) fn classify(schema_path: &str, _instance: &str) -> (Check, &'static str, &'static str) {
+pub(crate) fn classify(schema_path: &str, instance: &str) -> (Check, &'static str, &'static str) {
     for (path, rule) in [
         ("/properties/revisions/items/allOf/0/then", "HIST-05"),
         ("/properties/revisions/items/allOf/0/else", "HIST-04"),
@@ -41,6 +43,10 @@ pub(crate) fn classify(schema_path: &str, _instance: &str) -> (Check, &'static s
             "/properties/revisions/items/properties/applicability/properties/conditions/items/properties/provisions/type",
             "HIST-07",
         ),
+        (
+            "/properties/revisions/items/properties/applicability/properties/conditions/items/properties/afterTermination",
+            "HIST-07",
+        ),
         ("/properties/termination/items/allOf/0", "HIST-12"),
     ] {
         if schema_path.starts_with(path) {
@@ -51,6 +57,9 @@ pub(crate) fn classify(schema_path: &str, _instance: &str) -> (Check, &'static s
         return (HS, "REV-01", HISTORY);
     }
     if let Some((check, rule)) = common_type_rule(schema_path) {
+        if rule == "TIME-01" && previous_term(schema_path, instance) {
+            return (check, "TIME-08", COMMON);
+        }
         return (check, rule, COMMON);
     }
     if let Some(path) = schema_path.strip_prefix("/properties/revisions/items/properties/text/") {
@@ -67,7 +76,55 @@ pub(crate) fn classify(schema_path: &str, _instance: &str) -> (Check, &'static s
     (HS, "HIST-01", HISTORY)
 }
 
-/// Walk every TimePoint (`effective`, `base`) with its JSON pointer.
+/// TIME-08: whether a schema error on a TimePoint is one of the shape of its
+/// `previousTerms` that lies outside `PreviousTerm` itself: the list, its place
+/// in a `base`, and the fields of `changedBy`. The other fields of a `time` are those of every
+/// TimePoint (TIME-01).
+fn previous_term(schema_path: &str, instance: &str) -> bool {
+    let (_, def) = schema_path.rsplit_once("/$defs/").unwrap_or(("", ""));
+    match def.split('/').next() {
+        Some("TimePoint") => def.contains("/properties/previousTerms"),
+        Some("DeterminedBy") => instance
+            .rsplit('/')
+            .take(2)
+            .any(|segment| segment == "changedBy"),
+        _ => false,
+    }
+}
+
+/// TIME-08: the items of every `previousTerms` list with their pointers. The
+/// field is known from loj-history/v1alpha3 on, so an earlier manifest has none.
+pub(crate) fn previous_terms(h: &Value) -> Vec<(String, &Value)> {
+    fn walk<'a>(v: &'a Value, pointer: &str, out: &mut Vec<(String, &'a Value)>) {
+        match v {
+            Value::Object(m) => {
+                for (k, x) in m {
+                    let p = format!("{pointer}/{k}");
+                    if k == "previousTerms" {
+                        for (i, item) in list(x).iter().enumerate() {
+                            out.push((format!("{p}/{i}"), item));
+                        }
+                    }
+                    walk(x, &p, out);
+                }
+            }
+            Value::Array(a) => {
+                for (i, x) in a.iter().enumerate() {
+                    walk(x, &format!("{pointer}/{i}"), out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    if super::history_version(h) == Some(super::HISTORY_V3) {
+        walk(h, "", &mut out);
+    }
+    out
+}
+
+/// Walk every TimePoint (`effective`, `base`) with its JSON pointer. The `time`
+/// of an earlier term is given by [`previous_terms`].
 pub(crate) fn time_points<'a>(v: &'a Value, pointer: String, out: &mut Vec<(String, &'a Value)>) {
     match v {
         Value::Object(m) => {
@@ -233,16 +290,27 @@ type ById<'a> = HashMap<&'a str, &'a Value>;
 pub(crate) fn check(h: &Value, repo: &Path, f: &mut Findings) {
     f.applicable.insert(HS);
     f.applicable.insert(EV);
-    if h["schemaVersion"] == super::HISTORY_V2 {
+    if super::since_v2(h) {
         static V2: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
-        let schema = V2.get_or_init(|| {
-            crate::common::validator(
+        static V3: std::sync::OnceLock<jsonschema::Validator> = std::sync::OnceLock::new();
+        let (cell, schema, types) = if h["schemaVersion"] == super::HISTORY_V3 {
+            (
+                &V3,
+                include_str!(
+                    "../../../../vendor/loj-spec/schemas/loj-history/v1alpha3/history.schema.json"
+                ),
+                TYPES_V4,
+            )
+        } else {
+            (
+                &V2,
                 include_str!(
                     "../../../../vendor/loj-spec/schemas/loj-history/v1alpha2/history.schema.json"
                 ),
-                &[TYPES_V3],
+                TYPES_V3,
             )
-        });
+        };
+        let schema = cell.get_or_init(|| crate::common::validator(schema, &[types]));
         f.schema(schema, h, FILE, |p, i| {
             if i.starts_with("/sources/") && i.contains("/artifacts") {
                 (EV, "TYPE-02", super::collation::COMMON)
@@ -259,8 +327,8 @@ pub(crate) fn check(h: &Value, repo: &Path, f: &mut Findings) {
     let relations = relation_ids(h, f);
     let revisions = list(&h["revisions"]);
     let by_id = revision_ids(revisions, f);
-    // loj-history/v1alpha2 orders month and year dates as intervals.
-    let intervals = h["schemaVersion"] == super::HISTORY_V2;
+    // loj-history orders month and year dates as intervals from v1alpha2 on.
+    let intervals = super::since_v2(h);
     // HIST-04: origins, basedOn targets and cycles.
     if !revisions.iter().any(|r| r.get("origin").is_some()) {
         f.error(
@@ -290,13 +358,64 @@ pub(crate) fn check(h: &Value, repo: &Path, f: &mut Findings) {
         verified_sources(h, r, &p, f);
     }
     one_revision_per_time(revisions, f);
-    packages(revisions, &by_id, &h["schemaVersion"], repo, f);
+    packages(revisions, &by_id, intervals, repo, f);
     termination(h, &relations, revisions, intervals, f);
+    if h["schemaVersion"] == super::HISTORY_V3 {
+        current_terms(revisions, f);
+        after_termination(h, revisions, f);
+    }
     // TIME-02..04 on every TimePoint.
     let mut tps = Vec::new();
     time_points(h, String::new(), &mut tps);
+    for (p, item) in previous_terms(h) {
+        tps.push((format!("{p}/time"), &item["time"]));
+    }
     for (p, tp) in tps {
         check_time(tp, &p, FILE, f, HS);
+    }
+}
+
+/// HIST-05 (loj-history/v1alpha3): the earlier terms of a Revision based on
+/// items of a relation are those of the items, so its own `effective` has none.
+fn current_terms(revisions: &[Value], f: &mut Findings) {
+    for (i, r) in revisions.iter().enumerate() {
+        if list(&r["basis"])
+            .iter()
+            .any(|b| b.get("relation").is_some())
+            && r["effective"].get("previousTerms").is_some()
+        {
+            f.error(
+                HS,
+                "HIST-05",
+                HISTORY,
+                "a revision based on items of a relation takes previousTerms from the items",
+                FILE,
+                &format!("/revisions/{i}/effective/previousTerms"),
+            );
+        }
+    }
+}
+
+/// HIST-07 (loj-history/v1alpha3): a condition that applies after the end of
+/// the law needs that end in the manifest (HIST-12). An empty `termination`
+/// records no end.
+fn after_termination(h: &Value, revisions: &[Value], f: &mut Findings) {
+    if h.get("termination").is_some_and(|t| *t != json!([])) {
+        return;
+    }
+    for (i, r) in revisions.iter().enumerate() {
+        for (j, c) in list(&r["applicability"]["conditions"]).iter().enumerate() {
+            if c["afterTermination"] == true {
+                f.error(
+                    HS,
+                    "HIST-07",
+                    HISTORY,
+                    "afterTermination is true but the manifest has no termination",
+                    FILE,
+                    &format!("/revisions/{i}/applicability/conditions/{j}/afterTermination"),
+                );
+            }
+        }
     }
 }
 
@@ -344,10 +463,10 @@ fn verified_sources(h: &Value, r: &Value, p: &str, f: &mut Findings) {
 }
 
 /// Source ids are unique: HIST-02 of loj-history/v1alpha1, which
-/// loj-history/v1alpha2 leaves to TYPE-02 of the common types. The category
+/// loj-history leaves from v1alpha2 on to TYPE-02 of the common types. The category
 /// follows the rule (VAL-07: TYPE is evidence).
 fn source_ids<'a>(h: &'a Value, f: &mut Findings) -> HashSet<&'a str> {
-    let (check, rule, version) = if h["schemaVersion"] == super::HISTORY_V2 {
+    let (check, rule, version) = if super::since_v2(h) {
         (EV, "TYPE-02", super::collation::COMMON)
     } else {
         (HS, "HIST-02", HISTORY)
@@ -720,9 +839,9 @@ fn one_revision_per_time(revisions: &[Value], f: &mut Findings) {
 
 /// HIST-08 / REV-03: packages and version directories correspond one-to-one.
 /// Nothing is looked up at a path made from a malformed revision ID, which
-/// could lead out of the repository; the ID itself is a violation.
-fn packages(revisions: &[Value], by_id: &ById, version: &Value, repo: &Path, f: &mut Findings) {
-    let v2 = version == super::HISTORY_V2;
+/// could lead out of the repository; the ID itself is a violation. `v2`: the
+/// manifest is of loj-history/v1alpha2 or later (see [`glyph_notes`]).
+fn packages(revisions: &[Value], by_id: &ById, v2: bool, repo: &Path, f: &mut Findings) {
     let mut expected_dirs = HashSet::new();
     for (i, r) in revisions.iter().enumerate() {
         let Some(id) = r["id"].as_str() else { continue };
@@ -1020,7 +1139,6 @@ pub(crate) fn package_path(r: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn text_schema_errors_follow_the_requirement_owning_the_constraint() {
@@ -1160,7 +1278,7 @@ mod tests {
         std::fs::write(root.join("versions"), "not a directory").unwrap();
         let mut f = Findings::default();
         f.applicable.insert(HS);
-        packages(&[], &ById::new(), &Value::Null, &root, &mut f);
+        packages(&[], &ById::new(), false, &root, &mut f);
         std::fs::remove_dir_all(root).unwrap();
         assert_eq!(f.result(HS), crate::common::ResultValue::Incomplete);
         assert!(f

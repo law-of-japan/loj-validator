@@ -6,6 +6,7 @@ pub(crate) mod history;
 mod k0_only;
 const SM: Check = Check::SOURCE_MATCH;
 pub(crate) const HISTORY_V2: &str = "loj-history/v1alpha2";
+pub(crate) const HISTORY_V3: &str = "loj-history/v1alpha3";
 pub(crate) const GLYPHS_V3: &str = "loj-glyphs/v1alpha3";
 
 use crate::common::findings::Findings;
@@ -19,6 +20,39 @@ pub const GLYPHS: &str = "loj-glyphs/v1alpha1";
 pub const GLYPHS_V2: &str = "loj-glyphs/v1alpha2";
 pub(crate) const HS: Check = Check::HISTORY_STRUCTURE;
 pub(crate) const EVIDENCE: Check = Check::EVIDENCE;
+
+/// The version of a history manifest, when this checker processes it.
+pub(crate) fn history_version(h: &Value) -> Option<&'static str> {
+    [HISTORY, HISTORY_V2, HISTORY_V3]
+        .into_iter()
+        .find(|v| h["schemaVersion"] == *v)
+}
+
+/// Whether the rules that loj-history/v1alpha2 introduced apply to the
+/// manifest: interval comparison, conditions of application, collation
+/// records, ruby notes.
+pub(crate) fn since_v2(h: &Value) -> bool {
+    matches!(history_version(h), Some(HISTORY_V2 | HISTORY_V3))
+}
+
+/// CORE-05: the common version, from common/v1alpha3 on, whose rules judge the
+/// files of a Record, or `None` when an earlier one does. It is that of the
+/// Record's combination. Files that fit no combination still tell it when one
+/// of them is of a version that goes with a single common version: the
+/// history manifest (v1alpha2 or v1alpha3) or a loj/v1alpha5 package.
+pub(crate) fn rules_common(repo: &Path, h: &Value) -> Option<&'static str> {
+    use crate::common::combination::{since_v3, COMMON_V3, COMMON_V4};
+    let versions = versions(repo, h).unwrap_or_default();
+    if let Some(common) = versions.record_common() {
+        return Some(common).filter(|c| since_v3(c));
+    }
+    match history_version(h) {
+        Some(HISTORY_V3) => Some(COMMON_V4),
+        _ if versions.loj.contains(crate::v1alpha2::SCHEMA_VERSION_V5) => Some(COMMON_V4),
+        Some(HISTORY_V2) => Some(COMMON_V3),
+        _ => None,
+    }
+}
 
 /// CORE-05: the versions of the files of a law repository: the history
 /// manifest, every version package, every glyph-notes file and the rebuild
@@ -35,12 +69,7 @@ pub(crate) fn versions(
     h: &Value,
 ) -> Result<crate::common::combination::Versions, String> {
     let mut v = crate::common::combination::Versions::default();
-    if h["schemaVersion"] == HISTORY {
-        v.history.insert(HISTORY);
-    }
-    if h["schemaVersion"] == HISTORY_V2 {
-        v.history.insert(HISTORY_V2);
-    }
+    v.history.extend(history_version(h));
     let mut paths = crate::common::documents::DocumentPaths::new(&repo.join("history.yaml"))
         .map_err(|e| format!("repository paths cannot be resolved: {e}"))?;
     let mut read = |name: &str, kind: &str| match paths.resolve_yaml(name) {
@@ -110,7 +139,10 @@ fn unprocessable_combination(repo: &Path, h: &Value, checks: &[Check], f: &mut F
 /// readable `law.yaml` stays out of the results, and L2 does not apply. A
 /// Record that fits no row is not one of theirs.
 fn published_common(repo: &Path, h: &Value) -> bool {
-    versions(repo, h).is_ok_and(|v| v.record_common().is_some_and(|c| c != collation::COMMON))
+    versions(repo, h).is_ok_and(|v| {
+        v.record_common()
+            .is_some_and(|c| !crate::common::combination::since_v3(c))
+    })
 }
 
 /// VAL-04: whether L0..L2 are unprocessable because `history.yaml` gives no
@@ -188,6 +220,7 @@ fn package_id(r: &Value) -> Result<Option<&str>, &'static str> {
 
 /// Read `history.yaml`. `None` with an incomplete/fail finding on error.
 pub(crate) fn load_history(repo: &Path, f: &mut Findings) -> Option<Value> {
+    let newest = crate::common::combination::newest().history;
     match load_yaml(&repo.join("history.yaml")) {
         Loaded::Unreadable(e) => {
             f.unprocessable(
@@ -196,7 +229,7 @@ pub(crate) fn load_history(repo: &Path, f: &mut Findings) -> Option<Value> {
                     "HIST-01",
                     // VAL-04: the newest history version, as for an unknown
                     // one below.
-                    HISTORY_V2,
+                    newest,
                     format!("history.yaml unreadable: {e}"),
                 )
                 .at_pointer("history.yaml", ""),
@@ -210,19 +243,16 @@ pub(crate) fn load_history(repo: &Path, f: &mut Findings) -> Option<Value> {
             f.incomplete.insert(EVIDENCE);
             None
         }
-        Loaded::Ok(v, _) if v["schemaVersion"] != HISTORY && v["schemaVersion"] != HISTORY_V2 => {
+        Loaded::Ok(v, _) if history_version(&v).is_none() => {
             // VAL-04: unknown versions are unprocessable (incomplete), not read as this one.
             f.push(
                 HS,
                 // VAL-04: the newest history version of the combinations of
-                // common/v1alpha3, as the file's own version cannot be read.
-                crate::common::Diagnostic::error(
-                    "HIST-01",
-                    HISTORY_V2,
-                    "unsupported schemaVersion",
-                )
-                .with_code("loj-history/v1alpha2/unsupported-version")
-                .at_pointer("history.yaml", "/schemaVersion"),
+                // the newest common version, as the file's own version cannot
+                // be read.
+                crate::common::Diagnostic::error("HIST-01", newest, "unsupported schemaVersion")
+                    .with_code(&format!("{newest}/unsupported-version"))
+                    .at_pointer("history.yaml", "/schemaVersion"),
             );
             f.incomplete.insert(HS);
             f.incomplete.insert(EVIDENCE);
@@ -266,6 +296,13 @@ pub(crate) fn check_with_fetch(
         .filter(|c| wants(*c))
         .collect();
     let common_v3 = h.as_ref().filter(|h| !published_common(repo, h));
+    // VAL-04: the version of a package whose own one cannot be read.
+    let fallback = {
+        let common = h
+            .as_ref()
+            .and_then(|h| versions(repo, h).ok()?.record_common());
+        crate::common::combination::newest_with(common).loj
+    };
     let by_revision = !selected.is_empty() && common_v3.is_some();
     // The findings of a package belong to a level that is selected, if any.
     let level = selected.first().copied().unwrap_or(Check::L1);
@@ -289,7 +326,7 @@ pub(crate) fn check_with_fetch(
                         level,
                         crate::common::Diagnostic::error(
                             "HIST-01",
-                            h["schemaVersion"].as_str().unwrap_or(HISTORY_V2),
+                            history_version(h).unwrap_or(HISTORY),
                             format!("the package of a revision cannot be told: {why}"),
                         )
                         .at_pointer("history.yaml", &format!("/revisions/{i}")),
@@ -316,7 +353,7 @@ pub(crate) fn check_with_fetch(
                     package_results.extend(selected.iter().map(|c| (*c, ResultValue::Incomplete)));
                     let mut d = crate::common::Diagnostic::error(
                         "BASIC-01",
-                        crate::v1alpha2::SCHEMA_VERSION_V4,
+                        fallback,
                         format!("the package of a revision cannot be read: {why}"),
                     )
                     .at("law.yaml", Some((0, 0)));
@@ -347,15 +384,12 @@ pub(crate) fn check_with_fetch(
         if wants(Check::L2) && by_revision {
             levels.push(Check::L2);
         }
+        let version = crate::v1alpha2::Version::parse(fallback)
+            .unwrap_or_else(crate::v1alpha2::newest_version);
         let pkg = if wants(SM) {
-            crate::v1alpha2::check_with_budget(
-                &full,
-                &levels,
-                crate::v1alpha2::Version::V1alpha4,
-                &mut budget,
-            )
+            crate::v1alpha2::check_with_budget(&full, &levels, version, &mut budget)
         } else {
-            crate::v1alpha2::check(&full, &levels)
+            crate::v1alpha2::check_with_fallback(&full, &levels, version)
         };
         for c in levels {
             if let Some(v) = pkg.report.result(c) {
@@ -456,26 +490,19 @@ pub(crate) fn check_with_fetch(
     if wants(Check::REBUILD) && !unprocessable {
         crate::rebuild::check(repo, h.as_ref(), &asts, &mut f);
     }
-    let history_v2 = h
-        .as_ref()
-        .is_some_and(|doc| doc["schemaVersion"] == HISTORY_V2);
-    // CORE-05 (common/v1alpha3): the common rules of a Record whose
-    // combination has common/v1alpha3 (11 and 13) are judged and reported
-    // under that version, whichever common version its kinds' texts cite.
-    let common_v3 = history_v2
-        || (!unprocessable
-            && h.as_ref().is_some_and(|h| {
-                versions(repo, h).is_ok_and(|v| v.record_common() == Some(collation::COMMON))
-            }));
-    if common_v3 {
-        // History v2 retains the earlier rules but refers to common/v1alpha3.
+    // CORE-05 (from common/v1alpha3 on): the common rules of a Record are judged
+    // and reported under the common version of its combination, whichever
+    // common version its kinds' texts cite.
+    if let Some((h, common)) = h.as_ref().and_then(|h| Some((h, rules_common(repo, h)?))) {
+        // The later history versions retain the earlier rules. The source
+        // match is written with common/v1alpha3, which introduced it.
+        let manifest = history_version(h).filter(|_| since_v2(h));
         for (c, d) in &mut f.items {
-            if !matches!(*c, HS | EVIDENCE) {
-                continue;
-            }
-            let version = match d.schema_version.as_str() {
-                HISTORY if history_v2 => HISTORY_V2,
-                crate::common::COMMON => collation::COMMON,
+            let version = match (*c, d.schema_version.as_str()) {
+                (HS | EVIDENCE, HISTORY) => manifest.unwrap_or(HISTORY),
+                (HS | EVIDENCE, crate::common::COMMON) => common,
+                (HS | EVIDENCE | SM, collation::COMMON) => common,
+                (SM, crate::common::COMMON) if common != collation::COMMON => common,
                 _ => continue,
             };
             d.code = d.code.replacen(&d.schema_version, version, 1);
@@ -638,7 +665,7 @@ fn revision_scopes<'a>(
             }
         }
     }
-    if h["schemaVersion"] == HISTORY_V2 {
+    if since_v2(h) {
         for (j, c) in history::list(&r["applicability"]["conditions"])
             .iter()
             .enumerate()
@@ -704,11 +731,14 @@ fn scope_nodes(h: &Value, asts: &HashMap<String, Option<Value>>, draft: bool, f:
             let ids = texts.get_or_insert_with(|| glyphs::Texts::from_ast(ast));
             // TYPE-07 aligns labels from loj/v1alpha3 on; its diagnostics
             // carry the common version of the combination (CORE-05):
-            // common/v1alpha2 for loj/v1alpha3, common/v1alpha3 for
-            // loj/v1alpha4. Earlier versions only check that nodes exist.
+            // common/v1alpha2 for loj/v1alpha3, common/v1alpha3 or later (which
+            // replaces it when the findings are reported) for the later ones.
+            // Earlier versions only check that nodes exist.
             let aligned = match ast["schemaVersion"].as_str() {
                 Some(crate::v1alpha2::SCHEMA_VERSION_V3) => Some("common/v1alpha2"),
-                Some(crate::v1alpha2::SCHEMA_VERSION_V4) => Some("common/v1alpha3"),
+                Some(crate::v1alpha2::SCHEMA_VERSION_V4 | crate::v1alpha2::SCHEMA_VERSION_V5) => {
+                    Some(collation::COMMON)
+                }
                 _ => None,
             };
             let common = aligned.unwrap_or(crate::common::COMMON);

@@ -368,8 +368,9 @@ pub(crate) fn check(
     // GLYPH-11 / VAL-02: notes address L1 node IDs; without a valid AST they are not judged.
     let texts = Texts::from_ast(ast);
     let covered = located(entries, &texts, file, sv, f);
-    // Only combination 13 has loj-glyphs/v1alpha3, and its history version.
-    let rubies = history["schemaVersion"] == super::HISTORY_V2;
+    // Only the combinations of loj-history/v1alpha2 and later have
+    // loj-glyphs/v1alpha3, which notes rubies.
+    let rubies = super::since_v2(history);
     unnoted(&texts, &covered, rubies, file, sv, f);
 }
 
@@ -419,7 +420,7 @@ fn load(repo: &Path, n: &str, f: &mut Findings) -> Option<Value> {
                 f.unprocessable(
                     EV,
                     // VAL-04: the newest glyph-notes version of the
-                    // combinations of common/v1alpha3.
+                    // combinations of common/v1alpha3 and v1alpha4.
                     crate::common::Diagnostic::error(
                         "GLYPH-01",
                         super::GLYPHS_V3,

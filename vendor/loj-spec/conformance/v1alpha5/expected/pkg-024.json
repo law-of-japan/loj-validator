@@ -1,0 +1,128 @@
+{
+  "ast": {
+    "schemaVersion": "loj/v1alpha5",
+    "law": {
+      "id": "20990101-act-1",
+      "title": "架空の法令",
+      "type": "act",
+      "number": "架空法律第一号",
+      "promulgatedAt": "1940-01-01",
+      "language": "ja"
+    },
+    "root": {
+      "kind": "Law",
+      "id": "20990101-act-1",
+      "number": null,
+      "display": "架空の法令",
+      "content": [
+        {
+          "kind": "MainProvision",
+          "id": "20990101-act-1/main",
+          "number": null,
+          "display": "",
+          "content": [
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/1",
+              "number": "1",
+              "display": "第一条",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/1/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "架空雲法の一部を次のように改正する。\n"
+                    },
+                    {
+                      "kind": "Amendment",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/amendment/1",
+                      "number": "1",
+                      "display": "",
+                      "content": [
+                        {
+                          "text": "本則を次のように改める。\n"
+                        },
+                        {
+                          "kind": "AmendmentContent",
+                          "id": "20990101-act-1/main/article/1/paragraph/1/amendment/1/content",
+                          "number": null,
+                          "display": "",
+                          "content": [
+                            {
+                              "kind": "Chapter",
+                              "id": "20990101-act-1/main/article/1/paragraph/1/amendment/1/content/chapter/unnumbered",
+                              "number": null,
+                              "display": "総則",
+                              "content": [
+                                {
+                                  "kind": "Article",
+                                  "id": "20990101-act-1/main/article/1/paragraph/1/amendment/1/content/article/1",
+                                  "number": "1",
+                                  "display": "第一条",
+                                  "content": [
+                                    {
+                                      "kind": "Paragraph",
+                                      "id": "20990101-act-1/main/article/1/paragraph/1/amendment/1/content/article/1/paragraph/1",
+                                      "number": "1",
+                                      "display": "",
+                                      "content": [
+                                        {
+                                          "text": "雲は、棚に置く。\n"
+                                        }
+                                      ],
+                                      "numbering": "explicit"
+                                    }
+                                  ],
+                                  "status": "active"
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "Chapter",
+                              "id": "20990101-act-1/main/article/1/paragraph/1/amendment/1/content/chapter/1",
+                              "number": "1",
+                              "display": "第一章　保管",
+                              "content": [
+                                {
+                                  "kind": "Article",
+                                  "id": "20990101-act-1/main/article/1/paragraph/1/amendment/1/content/article/2",
+                                  "number": "2",
+                                  "display": "第二条",
+                                  "content": [
+                                    {
+                                      "kind": "Paragraph",
+                                      "id": "20990101-act-1/main/article/1/paragraph/1/amendment/1/content/article/2/paragraph/1",
+                                      "number": "1",
+                                      "display": "",
+                                      "content": [
+                                        {
+                                          "text": "雲は、毎日数える。\n"
+                                        }
+                                      ],
+                                      "numbering": "explicit"
+                                    }
+                                  ],
+                                  "status": "active"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "instruction": "explicit"
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

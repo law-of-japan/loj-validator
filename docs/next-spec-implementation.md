@@ -1,6 +1,6 @@
-# Next specification implementation (loj/v1alpha2, loj/v1alpha3 and the new kinds)
+# Next specification implementation (loj/v1alpha2 to loj/v1alpha5 and the new kinds)
 
-Target: loj-spec commit `e567abf3af3cc47817fbc0fc1f808b2ffe5ca8f8`, vendored as
+Target: loj-spec commit `f9d5057b491d63e1fe183948a6223034ce1cf8ef`, vendored as
 `spec`, `schemas`, `conformance`, `grammar` and `LICENSE` in `vendor/loj-spec` with `COMMIT` and
 `SHA256SUMS.json`. The v1alpha1 fixtures of `b704631` stay unchanged in
 `vendor/loj-spec-v1alpha1`; the v1alpha1 and legacy pipelines are unchanged.
@@ -10,10 +10,10 @@ Target: loj-spec commit `e567abf3af3cc47817fbc0fc1f808b2ffe5ca8f8`, vendored as
 | Module | Checks | Requirements |
 |---|---|---|
 | `common` | strict bytes, CORE-03 YAML, report, TimePoint arithmetic, schema-error mapping, version combinations | CORE-03, CORE-05, VAL-04, VAL-07, TIME-02/03 |
-| `v1alpha2` | L0, L1 of one `loj/v1alpha2` or `loj/v1alpha3` version package (built on the v1alpha1 pipeline) | BASIC, MAN, MD, HEAD, NUM, DIR, DISP, AST, SRC, ID, REF, PARA, TABLE, PRE, TOC, AMEND |
-| `v1alpha2/{marks,l2}` | L1 reserved scheme and opt-in L2 for one `loj/v1alpha3` package | AST-01, REF-02..08 |
-| `v1alpha2/ruby` | L1 ruby tags and `rubies` of one `loj/v1alpha4` package | RUBY-01, RUBY-02 |
-| `v1alpha2/{directives,syntax}` | L1 figure markers and `Figure` nodes of one `loj/v1alpha4` package | FIG-01, FIG-02 |
+| `v1alpha2` | L0, L1 of one `loj/v1alpha2` to `loj/v1alpha5` version package (built on the v1alpha1 pipeline) | BASIC, MAN, MD, HEAD, NUM, DIR, DISP, AST, SRC, ID, REF, PARA, TABLE, PRE, TOC, AMEND |
+| `v1alpha2/{marks,l2}` | L1 reserved scheme and opt-in L2 for one package of `loj/v1alpha3` or later | AST-01, REF-02..08 |
+| `v1alpha2/ruby` | L1 ruby tags and `rubies` of one package of `loj/v1alpha4` or later | RUBY-01, RUBY-02 |
+| `v1alpha2/{directives,syntax}` | L1 figure markers and `Figure` nodes of one package of `loj/v1alpha4` or later; deleted items and unnumbered divisions of `loj/v1alpha5` | FIG-01, FIG-02, DISP-02, HEAD-06 |
 | `repository` | L0/L1 of every version, L3 `historyStructure`, L3 `evidence` | HIST, REV, TIME, TYPE, GLYPH |
 | `registry` | registry check of `loj-registry/v1alpha1`, `v1alpha2` and `v1alpha3` Records; Record resolution | REG, RID |
 | `xref` | L4 `relationResolution`, `relationConsistency`, `timeConsistency`, `displayConsistency`, `clauseReference` | XREF-01..06, CLREF-01..03 |
@@ -22,25 +22,26 @@ Target: loj-spec commit `e567abf3af3cc47817fbc0fc1f808b2ffe5ca8f8`, vendored as
 | `fixref` | Record, fixed and Revision references; structured conversion | FIXREF-02..07 |
 | `checks` | input kinds and dispatch (`Input`, `run`, `run_with_space`) | |
 
-Explicit L4/clauseReference (row 11) uses common/v1alpha3 reports. REF-09/10
+Explicit L4/clauseReference (rows 11, 13, 14 and 15) reports under the common version
+of the referring Record. REF-09/10
 share CommonMark projection and code-point offsets with L2. XREF-04 and
 CLREF-01..03 resolve each mark through the registry (by the Record's `id`
 only, VAL-03), explicit revision or maximal active ancestors at the source
 date, then the target L1 tree. A target Record that fits no combination, or
 whose history manifest is unprocessable, makes a mark that reads its history
 `unprocessable` (its reason is that Record's `CORE-05` or `HIST-01`
-diagnostic); so does a candidate package whose version is not `loj/v1alpha4`,
-the `loj` of rows 11 and 13 (one `CORE-05` error per package). A mark that
+diagnostic); so does a candidate package whose version is not the `loj`
+version of the referring Record's row, that of its own packages (one `CORE-05` error per package). A mark that
 stops at the registry, or names another Record without revision and node, is
 `resolved` without reading the target. Later losses before the next source
 revision only warn; a later revision whose text is absent, overlaps a gap, or
 whose package is missing, unprocessable or fails L1 is a CLREF-03
 `undetermined` note that VAL-04 does not count (code
-`common/v1alpha3/clref-03/later-revision`). Directory inputs have no known snapshots.
+`<common version>/clref-03/later-revision`). Directory inputs have no known snapshots.
 All packages in this check share one 128 MiB read budget.
 Bare L4 keeps its published categories. Bare L3 also keeps its published categories.
 
-Explicit L3/sourceMatch (row 13) checks COLL-01 and SRCM-01. Node text comes
+Explicit L3/sourceMatch (rows 13, 14 and 15) checks COLL-01 and SRCM-01. Node text comes
 from the L1 tree and excludes children. Only CRLF folds to LF. Differences
 strip the longest common prefix and then suffix in code points. Reports
 group nodes by revision and count matches and human confirmations separately.
@@ -267,7 +268,8 @@ loj-validator check BUNDLE --registry DIR --reference REF
 ```
 
 Package reports for `loj/v1alpha3` use `schemas/common/v1alpha2/report.schema.json`
-(CORE-05 rows 3 and 5). Rows 1 and 4 retain `common/v1alpha1`.
+(CORE-05 rows 3 and 5), those for `loj/v1alpha4` that of common/v1alpha3 and those for
+`loj/v1alpha5` that of common/v1alpha4. Rows 1 and 4 retain `common/v1alpha1`.
 `law.yaml` and directories now default to the next specification; v1alpha1 is selected
 with `--profile v1alpha1`. Exit codes: 0 pass, 1 fail, 2 usage/tool error, 3 incomplete
 or nothing passed.
@@ -292,9 +294,12 @@ or nothing passed.
 | loj/v1alpha2 | 232 | 232 | 1 (pkg-026, L2) |
 | loj/v1alpha3 | 284 | 284 | 0 |
 | loj/v1alpha4 | 89 | 89 | 0 |
-| common/v1alpha3 | 131 | 131 | 0 |
+| loj/v1alpha5 | 33 | 33 | 0 |
+| common/v1alpha4 | 14 | 14 | 0 |
+| common/v1alpha3 | 132 | 132 | 0 |
 | common/v1alpha1 | 106 | 106 | 0 |
 | loj-history/v1alpha1 | 68 | 68 | 0 |
+| loj-history/v1alpha3 | 9 | 9 | 0 |
 | loj-glyphs/v1alpha1 | 34 | 34 | 0 |
 | loj-glyphs/v1alpha2 | 5 | 5 | 0 |
 | loj-glyphs/v1alpha3 | 13 | 13 | 0 |
@@ -322,7 +327,7 @@ checks each source file for GFM tables after all files in the scope have been
 read. Table and row IDs extend the appendix ID. Rows marked `role=header`
 must form a prefix of each table. Cells have their own text for GLYPH-04 and
 cannot be L2 targets. Appendix offsets concatenate only its own text.
-TYPE-07 aligns the scope label with its nodes in v1alpha3 and v1alpha4
+TYPE-07 aligns the scope label with its nodes from v1alpha3 on
 (`v1alpha2/syntax/scope.rs`). The label is split into parts at 及び, 並びに,
 their older forms and 、; a later part that starts below an earlier part's
 first unit is read within it (第三条第二項及び第三項). A part named by number
@@ -344,18 +349,19 @@ other units, captions, appendices (別表), the supplements of amending laws and
 content descriptions are undetermined; a part named by content may name any
 node. Each supplied ID is checked for existence first, and the label is
 aligned only when all exist. The Scopes are those of the items in a revision's
-`basis` and, in loj-history/v1alpha2, the `scope` and each `provisions` of its
+`basis` and, from loj-history/v1alpha2 on, the `scope` and each `provisions` of its
 conditions of application (HIST-07), compared with the package of the revision
 that has the condition (TYPE-08). An empty or mistyped `provisions` is HIST-07.
-With common/v1alpha3 they are also the `gaps` and the `scope` of each `variances`
+From common/v1alpha3 on they are also the `gaps` and the `scope` of each `variances`
 of the text (HIST-08); a numbered part of a gap also matches a `Figure` below its
 node (`align_gap`), as a figure has no words of its own. Repositories under the
 published common versions keep their results.
 Whether a provision is a condition of application, and whether the survey was
 complete, is not checked, as the specification says. Scope node diagnostics use
-the common version of the combination: common/v1alpha3 for a v1alpha4 AST,
+the common version of the combination: common/v1alpha3 or v1alpha4 for a v1alpha4 AST,
+common/v1alpha4 for a v1alpha5 AST,
 common/v1alpha2 for a v1alpha3 AST and common/v1alpha1 for a v1alpha2 AST.
-Under common/v1alpha3 the label is read by its own rules (`ScopeRules::V3`):
+From common/v1alpha3 on the label is read by its own rules (`ScopeRules::V3`):
 quoted text is opaque, more joiners split parts, the words of an amending
 instruction end the numbered part before them, and a later numbered run after
 such an instruction is opaque. 附則 is opaque when the version has two or more
@@ -363,23 +369,24 @@ supplements, and so are the later parts read below it. A range label
 (law-of-japan/loj-spec#465), including two whole articles joined by 及び in
 order, is one part and matches its range node or the nodes of both ends. An
 article inside a deleted range of the version, or a range that the version does
-not have with such an end, is undetermined whatever the nodes. A node
+not have with such an end, is undetermined whatever the nodes; so is an item inside a
+range of deleted items (DISP-02, loj/v1alpha5). A node
 named by no part is not an error, and a label can report both an error and an
 undetermined part. A part that does not start with a numbered run is opaque.
 
 Since loj-spec 3539c27 the following rules are also checked:
 
-- HEAD-05 (loj/v1alpha4): a heading marker `<!-- loj:heading kind=… number=… -->`
+- HEAD-05 (loj/v1alpha4 on): a heading marker `<!-- loj:heading kind=… number=… -->`
   gives the kind and number of the heading on the next line, which must follow
   after exactly one line terminator. A marker at the end of the file, before a
   line that is not a heading, or in an appendix is a violation.
-- DISP-01 (loj/v1alpha4): `display-length` on a paragraph, item or subitem
+- DISP-01 (loj/v1alpha4 on): `display-length` on a paragraph, item or subitem
   (1–99) reads a display number without a separator as its first N characters;
-  paragraph 1 is never omitted. Other versions refuse the attribute.
+  paragraph 1 is never omitted. Earlier versions refuse the attribute.
 - GLYPH-05 (loj-glyphs/v1alpha3): the evidence of a glyph read in another source
   gives each place a role; schema errors in those roles are GLYPH-05 and other
   errors in evidence entries TYPE-03.
-- HIST-06/HIST-12 (loj-history/v1alpha2): month and year dates are ordered by
+- HIST-06/HIST-12 (loj-history/v1alpha2 on): month and year dates are ordered by
   their day intervals; a comparison of overlapping intervals is undetermined.
 - CLREF-02 (XREF-08 until loj-spec 7d433b9): a clause reference without a
   revision takes its candidates by the six steps of CLREF-02.
@@ -401,15 +408,18 @@ Since loj-spec 50909a6 the following rules are also checked:
   the combination of the Record and whether a registry is mixed. common/v1alpha1 and
   v1alpha2 do not say how to read such a file: one whose line gives a version is a
   violation of that version as before, and one whose version cannot be read belongs to
-  neither, so common/v1alpha3 decides. An unknown version is reported under the newest
-  version of its kind (`loj/v1alpha4`, `loj-history/v1alpha2`, `loj-glyphs/v1alpha3`,
-  `loj-registry/v1alpha3`, `loj-rebuild/v1alpha2`). So is a missing `law.yaml`
+  neither, so a later common version decides. An unknown version is reported under the
+  newest version of its kind among the rows of the newest common version processed
+  (`loj/v1alpha5`, `loj-history/v1alpha3`, `loj-glyphs/v1alpha3`, `loj-registry/v1alpha3`,
+  `loj-rebuild/v1alpha2`; `combination::newest`). For a package of a law repository whose
+  other files fit a row, it is the newest `loj` version of that row's common version
+  (`loj/v1alpha4` with `loj-history/v1alpha2`). So is a missing `law.yaml`
   (BASIC-01) and a missing `glyphs.yaml` that `glyphNotes` names by the revision's own
   path (GLYPH-01, L3 evidence incomplete).
-- VAL-04 (common/v1alpha3): L0..L2 of a law repository cover every `complete` or
+- VAL-04 (common/v1alpha3 on): L0..L2 of a law repository cover every `complete` or
   `partial` revision. One whose `law.yaml` is missing, or is a path the checker does
   not read (a link, a directory), is unprocessable at each of these levels for a
-  BASIC-01 reason of loj/v1alpha4, whatever the history version (rows 11 and 13), so
+  BASIC-01 reason (of the version above), so
   the level is `fail` if another package fails it and `incomplete` otherwise. So is an
   element of `revisions` that does not tell whether it has a package or where: it is no
   mapping, its `text.status` is missing or unknown, or it has text and no well-formed
@@ -421,7 +431,7 @@ Since loj-spec 50909a6 the following rules are also checked:
   (DDR-016): there such a revision, or one with a malformed ID, is still left out of L0/L1, and L2 of a repository
   is still `notApplicable`. A Record whose only packages are missing has no `loj`
   version; it fits row 11 or 13 by its history manifest and is judged by them (CORE-05).
-- VAL-04 (common/v1alpha3): when `history.yaml` gives no list of revisions (it is
+- VAL-04 (common/v1alpha3 on): when `history.yaml` gives no list of revisions (it is
   missing or unreadable, has an unknown `schemaVersion`, violates CORE-03, or its
   `revisions` is missing, no array or empty), L0..L2 are unprocessable for a HIST-01 reason,
   never `notApplicable`. The reason carries the version read, else loj-history/v1alpha2;
@@ -430,7 +440,7 @@ Since loj-spec 50909a6 the following rules are also checked:
   report: with loj-rebuild/v1alpha1 only rows 1 and 4 fit, whose published common
   version keeps the earlier `notApplicable`. A directory with `versions/` and neither
   `history.yaml`, `records/` nor `law.yaml` is taken for such a repository.
-- VAL-04 (common/v1alpha3): the diagnostics of a package in a law repository carry its
+- VAL-04 (common/v1alpha3 on): the diagnostics of a package in a law repository carry its
   `revision`, and their `path` is relative to the directory of `law.yaml` (SRC-01), as
   for one package. HIST-01 reasons carry none. Reports of the published combinations,
   whose schemas have no `revision`, keep the path in the repository
@@ -457,21 +467,23 @@ Since loj-spec 50909a6 the following rules are also checked:
   collision.
 - COLL-01/SRCM-01: a node whose collation record cannot be processed (an unreadable
   `collation.yaml` or an unknown version) has the reason `unprocessableCollation`.
-- CHG-07 (common/v1alpha3; CHG-03 until loj-spec 7d433b9): a `base` that is not
+- CHG-07 (common/v1alpha3, or the version the tree of `head` is read by if later;
+  CHG-03 until loj-spec 7d433b9): a `base` that is not
   in the bundle, equals `head` or is not an ancestor of `head` fails the check
   without checking any commit; a bad boundary keeps its common/v1alpha1 CHG-03
   diagnostic, as the combination of the Record is not read before any commit is. A `head` missing from the bundle
   is undetermined.
 - CHG-04: a package whose `schemaVersion` is unknown before or after a change makes
-  the change check unprocessable (BASIC-01 of loj/v1alpha4, `/unprocessable`)
+  the change check unprocessable (BASIC-01 of the newest `loj` version read with the common version of the
+  commit, `/unprocessable`)
   instead of a CHG-04 note. So does a package without its `law.yaml`
   (in a `migration`, without it on both sides; on one side it is a package added or removed,
   CHG-09).
 
 Since loj-spec 7d433b9 the following rules are also checked:
 
-- CHG-06..09 (common/v1alpha3) split CHG-02 and CHG-03 for the commits read by
-  common/v1alpha3: a merge commit and a first commit declaring another kind are
+- CHG-06..09 (common/v1alpha3 on) split CHG-02 and CHG-03 for the commits read by
+  those versions: a merge commit and a first commit declaring another kind are
   CHG-06, an unsuitable `base` CHG-07, the file mode of canonical data CHG-08,
   and the checks of `migration` CHG-09 (a change outside its range stays
   CHG-02). Commits read by common/v1alpha1 keep CHG-02 and CHG-03.
@@ -481,7 +493,7 @@ Since loj-spec 7d433b9 the following rules are also checked:
   one of its descendants (either end, for a range); a target that is only an
   ancestor of a listed node, or a listed node strictly between the two ends of
   a range, does not.
-- VAL-03 (common/v1alpha3): a RecordRef, a clause reference's Record ID and a
+- VAL-03 (common/v1alpha3 on): a RecordRef, a clause reference's Record ID and a
   `replacedBy` of a `loj-registry/v1alpha3` Record resolve by the `id` of a
   Record, compared code point by code point. An alias, a value differing only
   in case, and the file name of a Record whose file name is not its `id`
@@ -493,10 +505,38 @@ Since loj-spec 7d433b9 the following rules are also checked:
   (`change/policy.rs`, `mappings`) is not a reference resolution and is
   unchanged.
 
+Since loj-spec f9d5057 the drafts loj/v1alpha5, common/v1alpha4 and
+loj-history/v1alpha3 are also checked:
+
+- DISP-02 (loj/v1alpha5): `status=deleted` on a paragraph, item or subitem makes a node
+  with `status: deleted` and no content. Its display is followed by exactly `削除` up to
+  the end of the line; any other text, a child, a missing display, `numbering=implicit`
+  or `caption=present` is one DISP-02 finding at the opening marker. An item may have a
+  range `N:M`, read from the two numbers and the word between them. The word alone
+  is no declaration: `三　削除` without the attribute is an item with that text.
+- DIR-02/HEAD-02: an item range or a range of deleted articles holds every number in
+  it. Overlaps are reported at the definition that is later in the text (SRC-01), once.
+- HEAD-06 (loj/v1alpha5): a heading marker with `numbering=none` makes a division with a
+  null `number` and the ID segment `unnumbered`. A marker with both or neither of
+  `number` and `numbering`, or with `kind=article`, is DIR-01; the kind and number of its
+  heading are then unknown, so no finding is made from them (`undecided`). The kind is
+  compared with the next numbered division of the same parent, or the last one before.
+  A later file of a scope still must start with a heading (MAN-03), so a marker cannot
+  start it.
+- TIME-08 (loj-history/v1alpha3): the shape of `previousTerms` has its own rule, and the
+  time points in it are checked as any other (TIME-01..04). No comparison reads them:
+  not HIST-05/06/12, and not XREF-03. XREF-01 looks up `changedBy.record` as it does
+  `determinedBy.record`, never as a violation.
+- HIST-05 (loj-history/v1alpha3): `effective.previousTerms` on a revision whose basis is
+  a relation is a violation. HIST-07: so is `afterTermination: true` in a manifest
+  without a `termination`; an empty list is none. A `true` on another revision than the
+  last is not reported, as the specification says.
+- CLREF-03 warns of deleted paragraphs, items and subitems as of deleted articles.
+
 REF-08 rejects CommonMark links with a case-insensitive `lojxref:` prefix at
 L1, including references and autolinks. They are never counted as L2 marks.
 
-For `loj/v1alpha4`, `v1alpha2/ruby.rs` finds the tags named `ruby`, `rt` or `rp`
+From `loj/v1alpha4` on, `v1alpha2/ruby.rs` finds the tags named `ruby`, `rt` or `rp`
 (any ASCII case, with attributes) that CommonMark reads as raw HTML. In an HTML
 block of any type it takes the earliest string of a raw HTML form each time, so
 tags in comments and attribute values do not count. Four inline tags with plain
@@ -508,7 +548,7 @@ a heading are HEAD-01 (HEAD-03 in a supplement heading), except that the title o
 appendix and a heading with a `heading` marker are RUBY-01; tags in a caption line
 are PARA-02, judged on the original line. Earlier versions keep the tags as text.
 
-For `loj/v1alpha4`, a `figure` marker (FIG-01) is a child without a closing marker:
+From `loj/v1alpha4` on, a `figure` marker (FIG-01) is a child without a closing marker:
 `Builder::container` adds the node and leaves the stack as it is, so the text of
 the parent goes on after the line. Its parent is a paragraph, item, subitem or
 appended material; anywhere in an amendment content it is DIR-02, whatever its
@@ -517,7 +557,7 @@ A number out of the order 1..n, and a repeated one, is one FIG-01 finding per
 figure. References cannot name a figure (REF-02). Whether a figure was left out,
 or its content has an artifact, is not checked, as the specification says.
 
-For `loj/v1alpha3`, CommonMark link events identify marks. Inline marks
+From `loj/v1alpha3` on, CommonMark link events identify marks. Inline marks
 contribute only raw label Markdown to L1 text, including for CHG-02 and
 GLYPH-04. Source fragments retain original byte ranges. L2 counts code
 points in each node's own text. An empty label (pkg-025) has no reportable
@@ -528,7 +568,7 @@ To bound memory, a package may have at most 20,000 CommonMark links with
 either the lojref or lojxref scheme and 16 MiB of destinations after reference expansion.
 Exceeding either limit makes L1 and L2 incomplete (VAL-04).
 Packages default to L0 and L1. Selecting L2 on `loj/v1alpha2` is incomplete.
-L2 of a law repository of common/v1alpha3 combines the L2 of its packages. Each
+L2 of a law repository of common/v1alpha3 or later combines the L2 of its packages. Each
 entry of `nodeReferences` then has the `revision` of its package (VAL-04); the report of
 one package has none.
 
@@ -543,8 +583,8 @@ never used to resolve references (RID-03).
 Each glyph-notes file is checked under the version it declares, and its diagnostics
 carry that version; without a notes file, GLYPH-02/03/11 cite v1alpha1, where they are
 the same. A note of `loj-glyphs/v1alpha3` can name a ruby (`field: ruby` and its index,
-GLYPH-04). GLYPH-02/03/11 read the rubies only in combination 13, told by
-`loj-history/v1alpha2`, and cite v1alpha3 for them even without a notes file. The CHG-02
+GLYPH-04). GLYPH-02/03/11 read the rubies only in combinations 13, 14 and 15, told by
+`loj-history/v1alpha2` or later, and cite v1alpha3 for them even without a notes file. The CHG-02
 warning about shifted notes leaves out notes on rubies. `loj-glyphs/v1alpha2` adds the K0-only exception of GLYPH-06: a note whose
 `recorded` text holds a K0-only compatibility ideograph must not be `selected`. A
 K0-only ideograph is one whose own IRG sources in the Unicode 15.1 Unihan data
@@ -558,7 +598,7 @@ version, regenerate it from that version's Unihan archive and update the recorde
 
 ### Version combinations (CORE-05)
 
-`common/combination.rs` supports rows 1, 3, 4, 5, 11 and 13 of the table in
+`common/combination.rs` supports rows 1, 3, 4, 5, 11, 13, 14 and 15 of the table in
 `spec/README.md` (rows 2, 6–10 and 12 are retired: they differed from rows 1, 5, 4, 3,
 5, 5 and 11 only in the registry or the rebuild report, which are no columns). A check
 is run only when the versions of the files it reads fit one row; otherwise it is
@@ -570,13 +610,13 @@ row. So has the registry ("登録台帳の版"): each common version lists the r
 versions read with it, now all three for each, and a registry whose Records are of
 several versions fits no row. A row's rules follow its common version. The CLI processes every row; when a
 Record fits several, it takes the one of the newest common version, then the smallest
-number. CONF-05 (common/v1alpha3) judges each conformance case as the result of a
+number. CONF-05 (common/v1alpha3 on) judges each conformance case as the result of a
 checker that processes only the rows its suite assumes (spec/README.md,
 "適合ケースが前提とする組"): `checks::with_combinations` limits the rows, and
 `next_conformance.rs` runs every suite with its rows, checked against the table of the
 vendored `spec/README.md`. So a history-only repository of `loj-history/v1alpha1`
 (rows 1, 3, 4, 5 and 11) takes row 1 in that suite (rows 1 and 4) and row 11 in
-common/v1alpha3 (rows 11 and 13). Every case runs with its suite's rows. For a `loj-rebuild/v1alpha2`
+common/v1alpha3 (rows 11 and 13). One of `loj-history/v1alpha3` takes row 14. Every case runs with its suite's rows. For a `loj-rebuild/v1alpha2`
 report, the rebuild check states the reason with an error-class `REBR-01`
 diagnostic of that version (coded `/unprocessable`, so still `incomplete`)
 instead of `CORE-05`, as its REBR-01 requires. Files that cannot be read or declare an unknown version
@@ -591,7 +631,7 @@ are left out; their own checks report them as unprocessable.
   L0/L1 but is incomplete at L3 and for the rebuild check (CLI exit code 3).
 - A registry's versions are those of its Record files: the registry check is
   unprocessable when Records of two versions are present, whichever they are. It then
-  has one `CORE-05` error of common/v1alpha3 without a location (coded
+  has one `CORE-05` error of the newest common version processed without a location (coded
   `/unprocessable`, VAL-04), and no violation of its files, in `records/` or against
   CORE-03, is reported. A file whose version cannot be read does not take part and
   keeps its own `REG-01` reason.
@@ -600,44 +640,49 @@ are left out; their own checks report them as unprocessable.
   Reference resolution (FIXREF) through such a registry is `notFetched`.
 - L4 reads the registry and every input repository together: their versions are
   combined. A registry of mixed versions leaves every given Record without a row:
-  one unprocessable `CORE-05` error of common/v1alpha3 each, and nothing is judged.
-- When the inputs of L4 fit no row together but some Record fits row 11 or 13, or
+  one unprocessable `CORE-05` error each, and nothing is judged.
+- When the inputs of L4 fit no row together but some Record fits row 11, 13, 14 or 15, or
   none fits any, each Record takes its own row (the newest common version, then the
   smallest row). A Record that fits none is left out, every category is incomplete
-  and the Record gets one unprocessable `CORE-05` error of common/v1alpha3. A Record
+  and the Record gets one unprocessable `CORE-05` error: of common/v1alpha4 when it
+  has a file of loj-history/v1alpha3 or loj/v1alpha5, else of common/v1alpha3
+  (`repository::rules_common`). A Record
   whose row is of an earlier common version (1, 3, 4 or 5; for example `loj/v1alpha3`
   packages next to `loj/v1alpha4` ones) is not judged itself, since those versions do
   not decide per Record: every category is incomplete with one undetermined `CORE-05`
-  note. It has a row, so the Records of rows 11 and 13 still read it as a counterpart
+  note. It has a row, so the Records of rows 11, 13, 14 and 15 still read it as a counterpart
   and as a target, where its packages are `unprocessable` for their `loj` version.
-- VAL-03 (common/v1alpha3) asks a change check to record its `base` and legacy
+- VAL-03 (common/v1alpha3 on) asks a change check to record its `base` and legacy
   boundary with its target, as `base` and `legacyBoundary` of `target` next to
   `commit` (the `head`). They are recorded as given, each only when given, and
-  only in a report of common/v1alpha3, since the `target` of the common/v1alpha1
+  only in a report of those versions, since the `target` of the common/v1alpha1
   and v1alpha2 report schemas allows nothing else. The condition is the one of
   the change check's diagnostics: a commit compared with a tree read by
-  common/v1alpha3 on either side, or a diagnostic of common/v1alpha3 (a
+  those versions on either side, or a diagnostic of them (a
   migration, an unsuitable `base`, CHG-06..09). A check that ends with only
   common/v1alpha1 findings (an unsuitable boundary alone), or whose commits are
   all compared under common/v1alpha1, does not record them. `Report::merge`
   keeps the first report's values.
 - Change checks are not combined: they compare snapshots package by package and
-  Record by Record. Their diagnostics use common/v1alpha3 when either
-  snapshot is read by it: its history manifest is `loj-history/v1alpha2`, or the
+  Record by Record. Their diagnostics use the later of the common versions that
+  the two snapshots are read by (`repository::rules_common`). It is common/v1alpha4 for
+  a history manifest of `loj-history/v1alpha3` or a `loj/v1alpha5` package, and
+  common/v1alpha3 when the history manifest is `loj-history/v1alpha2`, or the
   versions of its files take a row of common/v1alpha3 among the rows processed
   (a Record with `loj/v1alpha4` packages, or a history-only Record when every
   row is processed, takes row 11). A merge commit and a first commit declaring
   another kind are not compared, so their own tree decides (common/v1alpha1
-  when it cannot be read). `migration` is always common/v1alpha3.
+  when it cannot be read). `migration` is at least common/v1alpha3.
 - L4 judges every Record by the common version of the one row all inputs fit,
   or, when they fit none together, by each Record's own row (above). So the
-  diagnostics of inputs that fit row 11 or 13 together carry common/v1alpha3.
+  diagnostics of inputs that fit row 11 or 13 together carry common/v1alpha3, and
+  those of row 14 or 15 common/v1alpha4.
 
 Passing the fixed cases is a necessary condition only (CONF-02).
 
 ## Normative boundaries
 
-- There are 1,068 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
+- There are 1,125 normative cases in the supported suites and one informative L2 case. `derivedFrom` and
   `rejectedBy` are audit metadata, never instructions to regenerate or skip inputs.
 - MD-04 emptiness uses the 25 Unicode 15.1 White_Space code points. Paragraph
   captions require `caption=present`; Toc placement and mixed number scripts are
@@ -685,8 +730,8 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   or `LoJ-Revisions` trailers are rejected without comparison, for every kind.
   CHG-04 reports each uncomparable AST, even when a format violation also exists.
   A review trailer removes only the automatic-format violation, not incompleteness.
-  A revision cannot build an AST when its package fails L0 or L1. Under
-  common/v1alpha3 a partial text that passes L1 is compared like any other;
+  A revision cannot build an AST when its package fails L0 or L1. From
+  common/v1alpha3 on a partial text that passes L1 is compared like any other;
   under the earlier versions it counts as one that cannot build an AST. A
   snapshot is shared by commits that may differ in the common version, so it
   keeps the AST and `Snapshot::ast` decides for each comparison. A package whose check is incomplete (L0 incomplete: an unreadable
@@ -698,15 +743,15 @@ Passing the fixed cases is a necessary condition only (CONF-02).
   reference `notFetched`, explained by BASIC-01 (VAL-04). Snapshots borrow the
   bundle whose exports they read (`Snapshot<'b>`), so ASTs built on demand
   cannot outlive those exports.
-  `migration` (`change/migration.rs`) follows common/v1alpha3, and its
+  `migration` (`change/migration.rs`) follows common/v1alpha3 or v1alpha4, and its
   diagnostics carry that version and CHG-09 (a change of a canonical data file
   outside its range is CHG-02); the other kinds follow the version of their
   trees (above). The
-  mapping table is that of loj/v1alpha4: from loj/v1alpha2 (no link whose
+  mapping tables are those of loj/v1alpha4 and loj/v1alpha5: to loj/v1alpha4 from loj/v1alpha2 (no link whose
   destination starts with `lojref:`/`lojxref:` in any ASCII case, found with
   CommonMark so code spans, images and unused definitions do not count) or
-  loj/v1alpha3, replacing the top-level AST `schemaVersion` only. From either
-  version, a ruby tag (RUBY-01), also in a heading, fails the precondition. Each
+  loj/v1alpha3, and to loj/v1alpha5 from loj/v1alpha4, replacing the top-level AST `schemaVersion` only. To
+  loj/v1alpha4, a ruby tag (RUBY-01), also in a heading, fails the precondition; the move to loj/v1alpha5 has none. Each
   package must exist before and after, all must come from one version and go
   to one version along a table row, and the mapped AST must equal the new AST.
   The precondition is checked whenever the old package passes L1; when either

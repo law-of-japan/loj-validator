@@ -1,10 +1,10 @@
 //! Checks on the completed syntax tree.
-use super::heading::{compare_numbers, subitem_number};
-use super::{white_space, Content, Context, Kind, Node};
+use super::heading::{components, subitem_number};
+use super::{white_space, Content, Context, Kind, Node, ARTICLE_RANK};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// TABLE-04 uses intervals, never a grid proportional to untrusted span values.
 pub(super) fn rectangular_table(nodes: &[Node], table: usize) -> bool {
-    use std::collections::BTreeMap;
     let rows: Vec<_> = nodes[table].children(nodes, Kind::Row).collect();
     let mut occupied: BTreeMap<u64, u64> = BTreeMap::new();
     let mut expires: BTreeMap<usize, Vec<u64>> = BTreeMap::new();
@@ -54,47 +54,103 @@ pub(super) fn rectangular_table(nodes: &[Node], table: usize) -> bool {
     true
 }
 
-/// Sort by scope and numeric start so a single sweep detects overlaps,
-/// including branches within a range, without expanding the range.
-pub(super) fn check_article_overlaps(nodes: &[Node], ctx: &mut Context) {
-    if !nodes
-        .iter()
-        .any(|n| n.kind == Kind::Article && n.number.as_deref().is_some_and(|v| v.contains(':')))
-    {
-        return;
-    }
-    let mut intervals = Vec::new();
-    for node in nodes.iter().filter(|n| n.kind == Kind::Article) {
-        let Some(number) = node.number.as_deref() else {
+/// HEAD-02, DIR-02: a range of deleted articles, or of deleted items
+/// (loj/v1alpha5), holds every number from its start to its end, branches
+/// included. The later definition of an overlap is reported (SRC-01), without
+/// expanding a range: the numbers read so far in a scope are kept as disjoint
+/// intervals, in which two intervals that overlap are one.
+pub(super) fn check_overlaps(nodes: &[Node], ctx: &mut Context) {
+    for (kind, rule) in [(Kind::Article, "HEAD-02"), (Kind::Item, "DIR-02")] {
+        if !nodes
+            .iter()
+            .any(|n| n.kind == kind && n.number.as_deref().is_some_and(|v| v.contains(':')))
+        {
             continue;
-        };
-        let (start, end) = number.split_once(':').unwrap_or((number, number));
-        let scope = node.id.rsplit_once('/').map(|(scope, _)| scope);
-        intervals.push((scope, start, end, node));
-    }
-    intervals.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| compare_numbers(a.1, b.1)));
-    let mut sorted = intervals.into_iter();
-    let Some(mut furthest) = sorted.next() else {
-        return;
-    };
-    for current in sorted {
-        let (scope, start, end, node) = current;
-        if scope == furthest.0 && !compare_numbers(start, furthest.2).is_gt() {
-            // Equal IDs are diagnosed when the node is inserted.
-            if node.id != furthest.3.id {
-                ctx.diag(
-                    "HEAD-02",
-                    "Overlapping scoped article numbers",
-                    &node.path,
-                    node.span.start,
-                    node.span.end,
-                );
-            }
-            if !compare_numbers(end, furthest.2).is_gt() {
+        }
+        type Key<'a> = Vec<(usize, &'a str)>;
+        let mut scopes: HashMap<&str, BTreeMap<Key, Key>> = HashMap::new();
+        let mut ids = HashSet::new();
+        for node in nodes.iter().filter(|n| n.kind == kind) {
+            let (Some(number), Some((scope, _))) =
+                (node.number.as_deref(), node.id.rsplit_once('/'))
+            else {
+                continue;
+            };
+            let (start, end) = number.split_once(':').unwrap_or((number, number));
+            let (mut start, mut end): (Key, Key) =
+                (components(start).collect(), components(end).collect());
+            if start > end {
+                // Reported as a range that does not increase.
                 continue;
             }
+            let read = scopes.entry(scope).or_default();
+            let mut overlaps = false;
+            while let Some((a, b)) = read.range(..=end.clone()).next_back() {
+                if *b < start {
+                    break;
+                }
+                overlaps = true;
+                let a = a.clone();
+                if let Some(b) = read.remove(&a) {
+                    end = end.max(b);
+                }
+                start = start.min(a);
+            }
+            read.insert(start, end);
+            // Equal IDs are diagnosed when the node is inserted.
+            if ids.insert(&node.id) && overlaps {
+                ctx.diag(
+                    rule,
+                    "Overlapping scoped numbers",
+                    &node.path,
+                    node.marker.start,
+                    node.marker.end,
+                );
+            }
         }
-        furthest = current;
+    }
+}
+
+/// HEAD-06 (loj/v1alpha5): a classification without a number has the kind of
+/// the next numbered classification of its parent, or of the last one before
+/// it when none follows. A parent without one is not supported.
+fn unnumbered_kinds(nodes: &[Node], parent: usize, ctx: &mut Context) {
+    if ctx.version < crate::v1alpha2::Version::V1alpha5 {
+        return;
+    }
+    let groups: Vec<&Node> = nodes[parent]
+        .content
+        .iter()
+        .filter_map(|c| match c {
+            Content::Node(i) => Some(&nodes[*i]),
+            Content::Text(..) => None,
+        })
+        .filter(|n| n.undecided || (1..ARTICLE_RANK).contains(&n.rank))
+        .collect();
+    // A heading whose kind and number are not decided may be the numbered one.
+    if groups.iter().any(|n| n.undecided) {
+        return;
+    }
+    let mut next = vec![None; groups.len()];
+    let mut numbered = None;
+    for (i, n) in groups.iter().enumerate().rev() {
+        next[i] = numbered;
+        if n.number.is_some() {
+            numbered = Some(n.kind);
+        }
+    }
+    let mut previous = None;
+    for (n, next) in groups.iter().zip(next) {
+        if n.number.is_some() {
+            previous = Some(n.kind);
+            continue;
+        }
+        let message = match next.or(previous) {
+            Some(kind) if kind == n.kind => continue,
+            Some(_) => "The kind of an unnumbered classification is that of the numbered ones it stands among",
+            None => "An unnumbered classification without a numbered one of the same parent",
+        };
+        ctx.diag("HEAD-06", message, &n.path, n.marker.start, n.marker.end);
     }
 }
 
@@ -107,6 +163,7 @@ pub(super) fn structure(
     ctx: &mut Context,
 ) {
     let n = &nodes[i];
+    unnumbered_kinds(nodes, i, ctx);
     if n.kind == Kind::Table {
         let mut body = false;
         for row in n.children(nodes, Kind::Row) {
@@ -158,7 +215,7 @@ pub(super) fn structure(
             n.span.start,
             n.span.end,
         );
-    } else if n.kind == Kind::Article && !n.deleted && n.content.is_empty() {
+    } else if n.kind == Kind::Article && !n.deleted && !n.undecided && n.content.is_empty() {
         ctx.diag(
             "HEAD-04",
             "Active article requires a paragraph",
@@ -192,7 +249,7 @@ pub(super) fn structure(
         let files = documents.iter().filter(|d| d.2 == "main").count();
         // loj/v1alpha4 reports the split of a scope that must be one file
         // under MAN-03; the earlier versions under the form's own rule.
-        let split = if ctx.version == crate::v1alpha2::Version::V1alpha4 {
+        let split = if ctx.version >= crate::v1alpha2::Version::V1alpha4 {
             "MAN-03"
         } else {
             "PARA-03"
@@ -240,7 +297,7 @@ pub(super) fn structure(
             );
         } else if direct && files > 1 {
             ctx.diag(
-                if ctx.version == crate::v1alpha2::Version::V1alpha4 {
+                if ctx.version >= crate::v1alpha2::Version::V1alpha4 {
                     "MAN-03"
                 } else {
                     "HEAD-03"

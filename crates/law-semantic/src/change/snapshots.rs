@@ -61,9 +61,9 @@ pub(crate) struct Snapshot<'b> {
     /// `packages` are then empty, while the file lists are complete, which
     /// is all `auxiliary` compares (CHG-02).
     pub manifest_error: Option<String>,
-    /// Whether the files of the commit are read by the rules of
-    /// common/v1alpha3 (CORE-05), once known (see `policy::common_of`).
-    pub(super) v3: std::cell::OnceCell<bool>,
+    /// The common version, from common/v1alpha3 on, whose rules read the files
+    /// of the commit (CORE-05), once known (see `policy::common_of`).
+    pub(super) common: std::cell::OnceCell<Option<&'static str>>,
     /// The export of the commit, kept by the bundle until it is dropped.
     pub(super) directory: PathBuf,
     pub(super) bundle: PhantomData<&'b Bundle>,
@@ -171,7 +171,7 @@ pub(super) fn read_snapshot<'b>(
         documents,
         invalid,
         manifest_error: None,
-        v3: std::cell::OnceCell::new(),
+        common: std::cell::OnceCell::new(),
         directory: dir,
         bundle: PhantomData,
     };
@@ -191,12 +191,7 @@ type Packages = BTreeMap<String, String>;
 /// with text, or why the manifest cannot be used.
 fn read_manifest(dir: &Path, present: bool) -> Result<(Option<Value>, Packages), String> {
     let history = match load_yaml(&dir.join("history.yaml")) {
-        Loaded::Ok(v, _)
-            if v["schemaVersion"] == crate::repository::HISTORY
-                || v["schemaVersion"] == crate::repository::HISTORY_V2 =>
-        {
-            Some(v)
-        }
+        Loaded::Ok(v, _) if crate::repository::history_version(&v).is_some() => Some(v),
         _ if present => {
             return Err("history manifest is unreadable or has an unsupported schemaVersion".into())
         }
@@ -224,8 +219,8 @@ fn read_manifest(dir: &Path, present: bool) -> Result<(Option<Value>, Packages),
 
 impl Snapshot<'_> {
     /// CHG-04: the AST of revision `id` for a comparison under the common
-    /// version `common`. common/v1alpha3 compares the AST of a partial text
-    /// like any other; the earlier versions take a partial text as one that
+    /// version `common`. From common/v1alpha3 on, the AST of a partial text
+    /// is compared like any other; the earlier versions take a partial text as one that
     /// cannot build an AST.
     pub(super) fn ast(&self, id: &str, common: &str) -> Option<&Ast> {
         static PARTIAL: std::sync::LazyLock<Ast> =
@@ -239,11 +234,13 @@ impl Snapshot<'_> {
                 .flatten()
                 .any(|r| r["id"] == id && r["text"]["status"] == "partial")
         };
-        Some(if common != super::migration::COMMON && partial() {
-            &PARTIAL
-        } else {
-            ast
-        })
+        Some(
+            if !crate::common::combination::since_v3(common) && partial() {
+                &PARTIAL
+            } else {
+                ast
+            },
+        )
     }
 
     /// CHG-02: declared corrections/restorations do not build an AST. A cached

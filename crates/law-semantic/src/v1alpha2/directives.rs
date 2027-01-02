@@ -13,9 +13,11 @@ pub(super) enum Marker {
     Open(Container),
     /// HEAD-05 (loj/v1alpha4): the kind and canonical number of the heading
     /// on the next line, whose label is not read. It has no closing marker.
+    /// Without a `number` (`numbering=none`, loj/v1alpha5 HEAD-06), the
+    /// heading is a classification that has no number.
     Heading {
         kind: Kind,
-        number: String,
+        number: Option<String>,
     },
 }
 
@@ -28,15 +30,19 @@ pub(super) enum Container {
         implicit: bool,
         caption: bool,
         display_length: Option<usize>,
+        deleted: bool,
     },
+    /// The `number` of a deleted item may be a range (`19:20`, DISP-02).
     Item {
         number: String,
         display_length: Option<usize>,
+        deleted: bool,
     },
     Subitem {
         number: String,
         level: usize,
         display_length: Option<usize>,
+        deleted: bool,
     },
     /// LIST-01: one line of an unnumbered enumeration.
     List {
@@ -88,10 +94,25 @@ impl Container {
 /// A lexical error: DIR-01 plus any rule that constrains the offending value.
 pub(super) struct Invalid {
     pub(super) also: Option<&'static str>,
+    /// HEAD-06 (loj/v1alpha5): a `heading` marker with both of `number` and
+    /// `numbering`, with neither, or with `kind=article numbering=none`. It
+    /// still marks the heading on the next line, whose kind and number are
+    /// not decided; this is the kind that the marker gives.
+    pub(super) heading: Option<Kind>,
 }
 
 fn invalid() -> Invalid {
-    Invalid { also: None }
+    Invalid {
+        also: None,
+        heading: None,
+    }
+}
+
+fn invalid_as(rule: &'static str) -> Invalid {
+    Invalid {
+        also: Some(rule),
+        heading: None,
+    }
 }
 
 fn span(v: &str) -> Result<u64, Invalid> {
@@ -102,9 +123,7 @@ fn span(v: &str) -> Result<u64, Invalid> {
         .ok_or_else(invalid)?;
     if n < 2 {
         // TABLE-03: an explicit span is at least two, including no explicit default.
-        return Err(Invalid {
-            also: Some("TABLE-03"),
-        });
+        return Err(invalid_as("TABLE-03"));
     }
     Ok(n)
 }
@@ -130,16 +149,16 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
         return Err(invalid());
     }
     if let Some(attributes) = inner.strip_prefix("heading ") {
-        if version != super::Version::V1alpha4 {
+        if version < super::Version::V1alpha4 {
             return Err(invalid());
         }
-        return heading(attributes);
+        return heading(attributes, version);
     }
     // FIG-01: `number` is the only attribute. A bare `figure`, `end-figure`
     // and every figure before loj/v1alpha4 are unknown markers.
     if let Some(attributes) = inner
         .strip_prefix("figure ")
-        .filter(|_| version == super::Version::V1alpha4)
+        .filter(|_| version >= super::Version::V1alpha4)
     {
         let number = attributes
             .strip_prefix("number=")
@@ -149,8 +168,12 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
     }
     let mut words = inner.split(' ').filter(|s| !s.is_empty());
     let kind = Kind::from_marker(words.next().ok_or_else(invalid)?).ok_or_else(invalid)?;
-    let v4 = version == super::Version::V1alpha4;
+    let v4 = version >= super::Version::V1alpha4;
+    let v5 = version >= super::Version::V1alpha5;
     let allowed: &[&str] = match kind {
+        Kind::Paragraph if v5 => &["number", "numbering", "caption", "display-length", "status"],
+        Kind::Item if v5 => &["number", "display-length", "status"],
+        Kind::Subitem if v5 => &["number", "level", "display-length", "status"],
         Kind::Paragraph if v4 => &["number", "numbering", "caption", "display-length"],
         Kind::Paragraph => &["number", "numbering", "caption"],
         Kind::Item if v4 => &["number", "display-length"],
@@ -169,6 +192,8 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
     let mut caption = false;
     let mut instruction_implicit = false;
     let mut display_length = None;
+    let mut deleted = false;
+    let mut range = false;
     let mut error: Option<Invalid> = None;
     let mut seen = std::collections::HashSet::new();
     for word in words {
@@ -184,6 +209,20 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
             // AMEND-01: `implicit` is the only value; `explicit` is never written.
             "instruction" if v == "implicit" => instruction_implicit = true,
             "instruction" => return Err(invalid()),
+            // DISP-02 (loj/v1alpha5): `deleted` is the only value.
+            "status" if v == "deleted" => deleted = true,
+            "status" => return Err(invalid()),
+            // DISP-02: the items deleted under one display number.
+            "number" if v5 && kind == Kind::Item && v.contains(':') => {
+                let end = |n: &str| number(n, &['-'], Digits::Ascii);
+                let (a, b) = v.split_once(':').ok_or_else(invalid)?;
+                num = Some(format!(
+                    "{}:{}",
+                    end(a).ok_or_else(invalid)?,
+                    end(b).ok_or_else(invalid)?
+                ));
+                range = true;
+            }
             "number" => num = Some(number(v, &['-'], Digits::Ascii).ok_or_else(invalid)?),
             "level" => {
                 let n = v.parse::<usize>().ok().ok_or_else(invalid)?;
@@ -206,9 +245,7 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
                         .bytes()
                         .all(|b| b.is_ascii_digit() || b"abcdefghjkmnpqrstvwxyz".contains(&b))
                 {
-                    return Err(Invalid {
-                        also: Some("TABLE-02"),
-                    });
+                    return Err(invalid_as("TABLE-02"));
                 }
                 key = Some(v.to_owned());
             }
@@ -231,6 +268,10 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
     if let Some(e) = error {
         return Err(e);
     }
+    // DISP-02: only deleted items have a range of numbers.
+    if range && !deleted {
+        return Err(invalid());
+    }
     // A required attribute that is missing is a lexical error (DIR-01).
     let number = num.ok_or_else(invalid);
     Ok(match kind {
@@ -242,10 +283,12 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
             implicit: numbering.unwrap_or(false),
             caption,
             display_length,
+            deleted,
         }),
         Kind::Item => Marker::Open(Container::Item {
             number: number?,
             display_length,
+            deleted,
         }),
         Kind::List => Marker::Open(Container::List { number: number? }),
         Kind::Table => Marker::Open(Container::Table { number: number? }),
@@ -253,12 +296,11 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
             number: number?,
             level: level.ok_or_else(invalid)?,
             display_length,
+            deleted,
         }),
         Kind::Row => Marker::Open(Container::Row {
             header,
-            key: key.ok_or(Invalid {
-                also: Some("TABLE-02"),
-            })?,
+            key: key.ok_or(invalid_as("TABLE-02"))?,
         }),
         Kind::Cell => Marker::Open(Container::Cell { rowspan, colspan }),
         Kind::Amendment => Marker::Open(Container::Amendment {
@@ -271,9 +313,10 @@ pub(super) fn parse_marker(s: &str, version: super::Version) -> Result<Marker, I
     })
 }
 
-/// The attributes of a `heading` marker: `kind` and `number`, each once.
-fn heading(attributes: &str) -> Result<Marker, Invalid> {
-    let (mut kind, mut num) = (None, None);
+/// The attributes of a `heading` marker: `kind`, and one of `number`
+/// (HEAD-05) and `numbering=none` (loj/v1alpha5 HEAD-06), each once.
+fn heading(attributes: &str, version: super::Version) -> Result<Marker, Invalid> {
+    let (mut kind, mut num, mut unnumbered) = (None, None, false);
     for word in attributes.split(' ') {
         let (k, v) = word.split_once('=').ok_or_else(invalid)?;
         match k {
@@ -288,15 +331,27 @@ fn heading(attributes: &str) -> Result<Marker, Invalid> {
                     _ => return Err(invalid()),
                 });
             }
-            "number" if num.is_none() => {
-                num = Some(number(v, &['-'], Digits::Ascii).ok_or_else(invalid)?);
+            "number" if num.is_none() => num = Some(number(v, &['-'], Digits::Ascii)),
+            "numbering" if version >= super::Version::V1alpha5 && v == "none" && !unnumbered => {
+                unnumbered = true;
             }
             _ => return Err(invalid()),
         }
     }
-    Ok(Marker::Heading {
-        kind: kind.ok_or_else(invalid)?,
-        number: num.ok_or_else(invalid)?,
+    let kind = kind.ok_or_else(invalid)?;
+    match num {
+        Some(number) if !unnumbered => {
+            let number = Some(number.ok_or_else(invalid)?);
+            return Ok(Marker::Heading { kind, number });
+        }
+        None if unnumbered && kind != Kind::Article => {
+            return Ok(Marker::Heading { kind, number: None });
+        }
+        _ => {}
+    }
+    Err(Invalid {
+        also: None,
+        heading: (version >= super::Version::V1alpha5).then_some(kind),
     })
 }
 
@@ -311,11 +366,11 @@ mod tests {
         let v4 = |s: &str| parse_marker(s, super::super::Version::V1alpha4);
         assert!(matches!(
             v4("<!-- loj:heading kind=section number=4 -->"),
-            Ok(Marker::Heading { kind: Kind::Section, number }) if number == "4"
+            Ok(Marker::Heading { kind: Kind::Section, number }) if number.as_deref() == Some("4")
         ));
         assert!(matches!(
             v4("<!-- loj:heading number=12-2 kind=article -->"),
-            Ok(Marker::Heading { kind: Kind::Article, number }) if number == "12-2"
+            Ok(Marker::Heading { kind: Kind::Article, number }) if number.as_deref() == Some("12-2")
         ));
         for bad in [
             "<!-- loj:heading -->",

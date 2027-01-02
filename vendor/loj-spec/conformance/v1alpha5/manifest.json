@@ -1,0 +1,622 @@
+{
+  "suite": "loj/v1alpha5",
+  "cases": [
+    {
+      "id": "pkg-001",
+      "title": "法令全体とL2の併記",
+      "requirements": [
+        "REF-09",
+        "AST-01"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/valid/pkg-001/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-001.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha5/valid/pkg-001",
+          "from": "conformance/v1alpha4/valid/pkg-004",
+          "edits": [
+            {
+              "file": "law.yaml",
+              "old": "\"schemaVersion\": \"loj/v1alpha4\"",
+              "new": "\"schemaVersion\": \"loj/v1alpha5\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-002",
+      "title": "表示番号と本文の間に区切りのない号",
+      "requirements": [
+        "DISP-01",
+        "AST-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/valid/pkg-002/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-002.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha5/valid/pkg-002",
+          "from": "conformance/v1alpha4/valid/pkg-015",
+          "edits": [
+            {
+              "file": "law.yaml",
+              "old": "\"schemaVersion\": \"loj/v1alpha4\"",
+              "new": "\"schemaVersion\": \"loj/v1alpha5\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-003",
+      "title": "底本の誤植で形に当たらない節の見出し",
+      "requirements": [
+        "HEAD-05",
+        "AST-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/valid/pkg-003/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-003.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha5/valid/pkg-003",
+          "from": "conformance/v1alpha4/valid/pkg-022",
+          "edits": [
+            {
+              "file": "law.yaml",
+              "old": "\"schemaVersion\": \"loj/v1alpha4\"",
+              "new": "\"schemaVersion\": \"loj/v1alpha5\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-004",
+      "title": "項の二つのルビと、コードの中のルビの字列",
+      "requirements": [
+        "RUBY-01",
+        "RUBY-02",
+        "AST-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/valid/pkg-004/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-004.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha5/valid/pkg-004",
+          "from": "conformance/v1alpha4/valid/pkg-055",
+          "edits": [
+            {
+              "file": "law.yaml",
+              "old": "\"schemaVersion\": \"loj/v1alpha4\"",
+              "new": "\"schemaVersion\": \"loj/v1alpha5\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-005",
+      "title": "字の後に図のある附属資料と、図だけの附属資料",
+      "requirements": [
+        "FIG-01",
+        "FIG-02",
+        "AST-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/valid/pkg-005/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-005.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha5/valid/pkg-005",
+          "from": "conformance/v1alpha4/valid/pkg-073",
+          "edits": [
+            {
+              "file": "law.yaml",
+              "old": "\"schemaVersion\": \"loj/v1alpha4\"",
+              "new": "\"schemaVersion\": \"loj/v1alpha5\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-006",
+      "title": "形に当たらない見出しのheadingの欠落",
+      "requirements": [
+        "HEAD-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-006/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-006.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha5/invalid/pkg-006",
+          "from": "conformance/v1alpha4/invalid/pkg-024",
+          "edits": [
+            {
+              "file": "law.yaml",
+              "old": "\"schemaVersion\": \"loj/v1alpha4\"",
+              "new": "\"schemaVersion\": \"loj/v1alpha5\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-007",
+      "title": "Manifest未知フィールド",
+      "requirements": [
+        "MAN-01"
+      ],
+      "check": "L0",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-007/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-007.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/v1alpha5/invalid/pkg-007",
+          "from": "conformance/v1alpha4/invalid/pkg-046",
+          "edits": [
+            {
+              "file": "law.yaml",
+              "old": "\"schemaVersion\": \"loj/v1alpha4\"",
+              "new": "\"schemaVersion\": \"loj/v1alpha5\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-008",
+      "title": "削除した項・号・細分と、範囲の番号を持つ削除した号",
+      "requirements": [
+        "DISP-02",
+        "AST-01",
+        "ID-01",
+        "REF-04"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/valid/pkg-008/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-008.json",
+      "success": true
+    },
+    {
+      "id": "pkg-009",
+      "title": "区切りのない削除した号と、本文が「削除」の削除していない号",
+      "requirements": [
+        "DISP-02",
+        "DISP-01",
+        "AST-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/valid/pkg-009/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-009.json",
+      "success": true
+    },
+    {
+      "id": "pkg-010",
+      "title": "改正内容の中の削除した号",
+      "requirements": [
+        "DISP-02",
+        "AMEND-02",
+        "AST-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/valid/pkg-010/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-010.json",
+      "success": true
+    },
+    {
+      "id": "pkg-011",
+      "title": "削除した号の「削除」の後に続く本文",
+      "requirements": [
+        "DISP-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-011/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-011.json",
+      "success": false
+    },
+    {
+      "id": "pkg-012",
+      "title": "表示番号だけの削除した号",
+      "requirements": [
+        "DISP-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-012/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-012.json",
+      "success": false
+    },
+    {
+      "id": "pkg-013",
+      "title": "子を持つ削除した号",
+      "requirements": [
+        "DISP-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-013/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-013.json",
+      "success": false
+    },
+    {
+      "id": "pkg-014",
+      "title": "範囲の番号に含まれる番号の号",
+      "requirements": [
+        "DIR-02",
+        "DISP-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-014/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-014.json",
+      "success": false
+    },
+    {
+      "id": "pkg-015",
+      "title": "始めの番号が終わりの番号より後の削除した号",
+      "requirements": [
+        "DISP-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-015/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-015.json",
+      "success": false
+    },
+    {
+      "id": "pkg-016",
+      "title": "範囲の番号と表示番号の不一致",
+      "requirements": [
+        "DISP-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-016/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-016.json",
+      "success": false
+    },
+    {
+      "id": "pkg-017",
+      "title": "「まで」の欠けた範囲の削除した号",
+      "requirements": [
+        "DISP-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-017/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-017.json",
+      "success": false
+    },
+    {
+      "id": "pkg-018",
+      "title": "statusのない範囲の番号の号",
+      "requirements": [
+        "DIR-01",
+        "DISP-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-018/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-018.json",
+      "success": false
+    },
+    {
+      "id": "pkg-019",
+      "title": "範囲の番号を持つ削除した細分",
+      "requirements": [
+        "DIR-01",
+        "DISP-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-019/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-019.json",
+      "success": false
+    },
+    {
+      "id": "pkg-020",
+      "title": "numbering=implicitの項のstatus",
+      "requirements": [
+        "DISP-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-020/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-020.json",
+      "success": false
+    },
+    {
+      "id": "pkg-021",
+      "title": "表示番号のない第1項のstatus",
+      "requirements": [
+        "DISP-02"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-021/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-021.json",
+      "success": false
+    },
+    {
+      "id": "pkg-022",
+      "title": "範囲の番号に含まれる一つの号のIDを指す印",
+      "requirements": [
+        "REF-04",
+        "DISP-02"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-022/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-022.json",
+      "success": false
+    },
+    {
+      "id": "pkg-023",
+      "title": "番号のない分類の見出しと、それを指す印",
+      "requirements": [
+        "HEAD-06",
+        "HEAD-02",
+        "ID-01",
+        "AST-01",
+        "REF-04"
+      ],
+      "check": "L2",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/valid/pkg-023/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-023.json",
+      "success": true
+    },
+    {
+      "id": "pkg-024",
+      "title": "改正内容の中の番号のない分類の見出し",
+      "requirements": [
+        "HEAD-06",
+        "AMEND-02",
+        "AST-01"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/valid/pkg-024/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-024.json",
+      "success": true
+    },
+    {
+      "id": "pkg-025",
+      "title": "numberとnumberingを併記したheading",
+      "requirements": [
+        "DIR-01",
+        "HEAD-06"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-025/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-025.json",
+      "success": false
+    },
+    {
+      "id": "pkg-026",
+      "title": "numberもnumberingもないheading",
+      "requirements": [
+        "DIR-01",
+        "HEAD-06"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-026/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-026.json",
+      "success": false
+    },
+    {
+      "id": "pkg-027",
+      "title": "番号のない条のheading",
+      "requirements": [
+        "DIR-01",
+        "HEAD-06"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-027/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-027.json",
+      "success": false
+    },
+    {
+      "id": "pkg-028",
+      "title": "番号のある形のラベルに付けたnumbering=none",
+      "requirements": [
+        "HEAD-06"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-028/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-028.json",
+      "success": false
+    },
+    {
+      "id": "pkg-029",
+      "title": "次の番号のある分類と種類の違う番号のない分類",
+      "requirements": [
+        "HEAD-06"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-029/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-029.json",
+      "success": false
+    },
+    {
+      "id": "pkg-030",
+      "title": "並びに番号のある分類のない番号のない分類",
+      "requirements": [
+        "HEAD-06"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-030/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-030.json",
+      "success": false
+    },
+    {
+      "id": "pkg-031",
+      "title": "同じ親の二つ目の番号のない分類",
+      "requirements": [
+        "HEAD-02",
+        "HEAD-06"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-031/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-031.json",
+      "success": false
+    },
+    {
+      "id": "pkg-032",
+      "title": "マーカーのない番号のない見出し",
+      "requirements": [
+        "HEAD-01",
+        "HEAD-06"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-032/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-032.json",
+      "success": false
+    },
+    {
+      "id": "pkg-033",
+      "title": "numbering=noneのheadingと見出しの間の空行",
+      "requirements": [
+        "HEAD-05",
+        "HEAD-01",
+        "HEAD-06"
+      ],
+      "check": "L1",
+      "normative": true,
+      "input": {
+        "kind": "package",
+        "path": "conformance/v1alpha5/invalid/pkg-033/law.yaml"
+      },
+      "expected": "conformance/v1alpha5/expected/pkg-033.json",
+      "success": false
+    }
+  ]
+}

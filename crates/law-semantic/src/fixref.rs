@@ -500,7 +500,7 @@ fn resolve_in(
                     RF,
                     crate::common::Diagnostic::error(
                         "BASIC-01",
-                        crate::v1alpha2::SCHEMA_VERSION_V4,
+                        crate::common::combination::newest().loj,
                         format!("{commit}: {why}"),
                     )
                     .at_pointer(&path, "/schemaVersion"),

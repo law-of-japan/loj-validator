@@ -488,6 +488,47 @@ fn v3_article_inside_a_deleted_range_is_undetermined() {
     assert_eq!(v3("第七条及び第八条", &["article/5:6"]), [Error]);
 }
 
+/// common/v1alpha4: an item inside a range of deleted items cannot be compared
+/// by number either, below the same paragraph or named without its parents.
+#[test]
+fn v3_item_inside_a_deleted_range_is_undetermined() {
+    let ids = [
+        "law/main/article/1/paragraph/1/item/3",
+        "law/main/article/1/paragraph/1/item/4:7",
+        "law/main/article/1/paragraph/2",
+    ];
+    let check = |label: &str, node: usize| {
+        align(
+            label,
+            &[ids[node]],
+            &|| ids.iter().map(|s| (*s).to_owned()).collect(),
+            Rules::V3,
+        )
+    };
+    for label in [
+        "第一条第一項第四号",
+        "第一条第一項第五号の二",
+        "第七号",
+        "第一条第一項第三号及び第四号",
+        "第一条第一項第四号中の字句",
+    ] {
+        assert_eq!(check(label, 0), [Undetermined], "{label}");
+    }
+    // The other parts are still compared.
+    assert_eq!(check("第三号", 0), []);
+    assert_eq!(
+        check("第一条第一項第三号及び第四号", 1),
+        [Error, Undetermined]
+    );
+    for label in [
+        "第一条第一項第八号",
+        "第一条第二項第四号",
+        "第二条第一項第四号",
+    ] {
+        assert_eq!(check(label, 1), [Error], "{label}");
+    }
+}
+
 /// common/v1alpha3: the parts that `附則` is carried to are as undetermined
 /// as the first one when the version has two or more supplements.
 #[test]

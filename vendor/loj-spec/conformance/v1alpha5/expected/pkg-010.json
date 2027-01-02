@@ -1,0 +1,86 @@
+{
+  "ast": {
+    "schemaVersion": "loj/v1alpha5",
+    "law": {
+      "id": "20990101-act-1",
+      "title": "架空の法令",
+      "type": "act",
+      "number": "架空法律第一号",
+      "promulgatedAt": "1940-01-01",
+      "language": "ja"
+    },
+    "root": {
+      "kind": "Law",
+      "id": "20990101-act-1",
+      "number": null,
+      "display": "架空の法令",
+      "content": [
+        {
+          "kind": "MainProvision",
+          "id": "20990101-act-1/main",
+          "number": null,
+          "display": "",
+          "content": [
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/1",
+              "number": "1",
+              "display": "第一条",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/1/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "架空雲法の一部を次のように改正する。\n"
+                    },
+                    {
+                      "kind": "Amendment",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/amendment/1",
+                      "number": "1",
+                      "display": "",
+                      "content": [
+                        {
+                          "text": "第三条第二号から第四号までを次のように改める。\n"
+                        },
+                        {
+                          "kind": "AmendmentContent",
+                          "id": "20990101-act-1/main/article/1/paragraph/1/amendment/1/content",
+                          "number": null,
+                          "display": "",
+                          "content": [
+                            {
+                              "kind": "Item",
+                              "id": "20990101-act-1/main/article/1/paragraph/1/amendment/1/content/item/2",
+                              "number": "2",
+                              "display": "二",
+                              "content": [],
+                              "status": "deleted"
+                            },
+                            {
+                              "kind": "Item",
+                              "id": "20990101-act-1/main/article/1/paragraph/1/amendment/1/content/item/3:4",
+                              "number": "3:4",
+                              "display": "三及び四",
+                              "content": [],
+                              "status": "deleted"
+                            }
+                          ]
+                        }
+                      ],
+                      "instruction": "explicit"
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

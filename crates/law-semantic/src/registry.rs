@@ -292,10 +292,10 @@ impl Registry {
 }
 
 /// Whether the rules of the common version `common` let a Record ID resolve
-/// by the aliases of the Records (VAL-03 of common/v1alpha3 does not,
+/// by the aliases of the Records (VAL-03 from common/v1alpha3 on does not,
 /// whatever the registry version).
 pub(crate) fn aliases_resolve(common: &str) -> bool {
-    common != "common/v1alpha3"
+    !crate::common::combination::since_v3(common)
 }
 
 /// Load (and, with findings, check) the registry repository. A registry of
@@ -444,7 +444,7 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
                 R,
                 // VAL-04: the version of the file cannot be read, so the
                 // reason carries the newest registry version read with
-                // common/v1alpha3.
+                // the newest common version.
                 crate::common::Diagnostic::error(
                     "REG-01",
                     REGISTRY_V3,
@@ -460,7 +460,7 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
         loaded.push((rel, stem.to_owned(), sv, rec));
     }
     if reg.is_mixed() {
-        // VAL-04 (common/v1alpha3): the registry as a whole is unprocessable,
+        // VAL-04 (from common/v1alpha3 on): the registry as a whole is unprocessable,
         // whichever versions are mixed and whatever rows of the table are
         // processed. One diagnostic without a location gives the reason, and
         // no violation is reported. Files without a readable version do not
@@ -472,7 +472,11 @@ pub fn load_with_space(dir: &Path, space: Option<&str>, f: &mut Findings) -> Opt
         );
         f.unprocessable(
             R,
-            crate::common::Diagnostic::error("CORE-05", "common/v1alpha3", why),
+            crate::common::Diagnostic::error(
+                "CORE-05",
+                crate::common::combination::newest().common,
+                why,
+            ),
         );
         return Some(reg);
     }

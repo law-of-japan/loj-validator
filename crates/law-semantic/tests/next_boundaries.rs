@@ -1522,7 +1522,7 @@ fn ranked_displays_are_items_only() {
 #[test]
 fn other_package_versions_stay_unprocessable() {
     let dir = Scratch::new();
-    for version in ["loj/v1alpha5", "loj/v1alpha", "LOJ/v1alpha3"] {
+    for version in ["loj/v1alpha6", "loj/v1alpha", "LOJ/v1alpha3"] {
         let result = package_version(&dir, version, &ranked_items(&["第一"], &[1]));
         assert_eq!(
             result.report.result(Check::L0),
@@ -2248,7 +2248,7 @@ fn a_mixed_registry_reports_its_reason_alone() {
             .collect();
         (report.result(Check::REGISTRY), found)
     };
-    let reason = || ("CORE-05".into(), "common/v1alpha3".into(), false);
+    let reason = || ("CORE-05".into(), "common/v1alpha4".into(), false);
     let unread = || ("REG-01".into(), "loj-registry/v1alpha3".into(), true);
     let v = |n: u8| format!("schemaVersion: loj-registry/v1alpha{n}\n");
     let (v1, v2, v3) = (v(1), v(2), v(3));
@@ -2313,7 +2313,7 @@ fn a_yaml_violation_is_judged_under_the_version_of_its_line() {
             "history.yaml",
             "loj-history",
             "v1alpha1",
-            "v1alpha2",
+            "v1alpha3",
             "HIST-01",
             Check::HISTORY_STRUCTURE,
         ),
@@ -2855,8 +2855,8 @@ fn a_missing_manifest_is_unprocessable_under_basic_01() {
         ResultValue::Incomplete,
         vec![(
             "BASIC-01".to_owned(),
-            "loj/v1alpha4/unprocessable".to_owned(),
-            "loj/v1alpha4".to_owned(),
+            "loj/v1alpha5/unprocessable".to_owned(),
+            "loj/v1alpha5".to_owned(),
         )],
     );
     std::fs::remove_file(dir.0.join("law.yaml")).unwrap();
@@ -3152,23 +3152,26 @@ fn a_revision_with_a_malformed_id_is_unprocessable_at_every_package_level() {
 fn a_history_without_a_list_of_revisions_is_unprocessable_at_every_package_level() {
     const V1: &str = "loj-history/v1alpha1";
     const V2: &str = "loj-history/v1alpha2";
+    const V3: &str = "loj-history/v1alpha3";
     let bad_yaml = "coverage: [\n";
     // (history.yaml, version of the reason, whether L3 reports a violation)
     let cases: Vec<(Option<String>, &str, bool)> = vec![
-        (None, V2, false),
-        (Some(String::new()), V2, false),
+        (None, V3, false),
+        (Some(String::new()), V3, false),
         (
             Some("schemaVersion: loj-history/v9\nrevisions: []\n".into()),
-            V2,
+            V3,
             false,
         ),
-        (Some("revisions: []\n".into()), V2, false),
+        (Some("revisions: []\n".into()), V3, false),
         // CORE-03: by the schemaVersion line, or by none.
         (Some(format!("schemaVersion: {V1}\n{bad_yaml}")), V1, true),
         (Some(format!("schemaVersion: {V2}\n{bad_yaml}")), V2, true),
+        (Some(format!("schemaVersion: {V3}\n{bad_yaml}")), V3, true),
+        (Some(format!("schemaVersion: {V3}\n")), V3, true),
         (
             Some(format!("schemaVersion: {V1} # note\n{bad_yaml}")),
-            V2,
+            V3,
             false,
         ),
         (
@@ -3487,5 +3490,71 @@ fn package_diagnostics_name_their_revision_only_in_a_law_repository() {
         assert!(d.revision.is_none());
         let path = d.location.as_ref().unwrap()["path"].as_str().unwrap();
         assert!(path.starts_with("versions/98mj5vgx/"), "{path}");
+    }
+}
+
+/// CORE-05 (common/v1alpha4): Records of several of the later combinations are
+/// each judged by their own one. A candidate package of another `loj` version
+/// than the referring Record's is unprocessable, in either direction, and the
+/// reason has the common version of the referring Record.
+#[test]
+fn records_of_the_later_combinations_are_judged_each_by_their_own() {
+    const COMMON_005: &str = "conformance/common/v1alpha4/valid/common-005";
+    const H2: &str = "loj-history/v1alpha2";
+    const H3: &str = "loj-history/v1alpha3";
+    const V4: &str = "loj/v1alpha4";
+    const V5: &str = "loj/v1alpha5";
+    let both = ["source", "target"];
+    for (source, target, common, same) in [
+        ((H3, V5), (H3, V5), "common/v1alpha4", true),
+        ((H3, V4), (H3, V5), "common/v1alpha4", false),
+        ((H2, V4), (H3, V5), "common/v1alpha3", false),
+        ((H3, V5), (H2, V4), "common/v1alpha4", false),
+        ((H3, V4), (H2, V4), "common/v1alpha4", true),
+        ((H2, V4), (H3, V4), "common/v1alpha3", true),
+    ] {
+        let dir = fixture(COMMON_005);
+        for (name, (history, loj)) in [("source", source), ("target", target)] {
+            let repo = dir.0.join(name);
+            assert!(history == H3 || redeclare(&repo, "history.yaml", H3, history) > 0);
+            assert!(loj == V5 || redeclare(&repo, "law.yaml", V5, loj) > 0);
+        }
+        if target.1 == V4 {
+            // The item is deleted in loj/v1alpha5 only.
+            for entry in std::fs::read_dir(dir.0.join("target/versions")).unwrap() {
+                edit(
+                    &entry.unwrap().path().join("main.md"),
+                    " status=deleted",
+                    "",
+                );
+            }
+        }
+        let report = cross_records(&dir, &both, Check::CLAUSE_REFERENCE);
+        let at = format!("{source:?} {target:?}: {:?}", report.diagnostics);
+        let expected = if same {
+            (ResultValue::Pass, "resolved")
+        } else {
+            (ResultValue::Incomplete, "unprocessable")
+        };
+        assert_eq!(
+            report.result(Check::CLAUSE_REFERENCE),
+            Some(expected.0),
+            "{at}"
+        );
+        assert_eq!(report.clause_references.len(), 1, "{at}");
+        assert_eq!(report.clause_references[0]["result"], expected.1, "{at}");
+        let reasons: Vec<_> = cited(&report)
+            .into_iter()
+            .filter(|(rule, ..)| *rule == "CORE-05")
+            .collect();
+        let reason = ("CORE-05", common, Class::Error);
+        assert_eq!(reasons, vec![reason; usize::from(!same)], "{at}");
+        // The source Record is judged under its own common version.
+        assert!(
+            cited(&report)
+                .iter()
+                .all(|(_, version, _)| *version == common),
+            "{at}"
+        );
     }
 }

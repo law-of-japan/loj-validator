@@ -1572,3 +1572,111 @@ fn uncompared_commits_follow_the_combination_of_their_tree() {
     assert_eq!(result(&r), ResultValue::Fail);
     assert_eq!(errors(&r), expected("CHG-03", COMMON));
 }
+
+/// The bundle and the two commits of a law repository of one revision, moved
+/// from `(history, loj)` and main text to another by a commit of `kind`.
+fn moved(
+    kind: &str,
+    from: (&str, &str, &str),
+    to: (&str, &str, &str),
+) -> (Scratch, std::path::PathBuf, String, String) {
+    let s = Scratch::new();
+    let blob = |text: &str| s.run(&["hash-object", "-w", "--stdin"], Some(text.as_bytes()));
+    let tree = |(history, loj, main): (&str, &str, &str)| {
+        let history = blob(&format!(
+            "schemaVersion: {history}\nrecord: {{id: 8ab2m4d9cd}}\nrevisions:\n  - {{id: c4f7h2k9, origin: enactment, status: active, text: {{status: complete}}}}\n"
+        ));
+        let law = blob(&format!(
+            "schemaVersion: {loj}\nlaw: {{id: 8ab2m4d9cd, title: 架空法, type: act, number: null, promulgatedAt: null, language: ja}}\ndocuments:\n  - {{path: main.md, parent: main}}\n"
+        ));
+        let main = blob(main);
+        let package = format!("100644 blob {law}\tlaw.yaml\n100644 blob {main}\tmain.md\n");
+        let package = s.run(&["mktree"], Some(package.as_bytes()));
+        let versions = format!("040000 tree {package}\tc4f7h2k9\n");
+        let versions = s.run(&["mktree"], Some(versions.as_bytes()));
+        let root =
+            format!("100644 blob {history}\thistory.yaml\n040000 tree {versions}\tversions\n");
+        s.run(&["mktree"], Some(root.as_bytes()))
+    };
+    let base = commit_of(&s, &tree(from), &[], "base");
+    let message = format!("Move\n\nLoJ-Change: {kind}\n");
+    let head = commit_of(&s, &tree(to), &[&base], &message);
+    let bundle = s.bundle_head(&head);
+    (s, bundle, base, head)
+}
+
+/// CHG-09 (common/v1alpha4): packages move from loj/v1alpha4 to v1alpha5 with
+/// their ruby tags and links, below a manifest of loj-history/v1alpha3 that
+/// stays as it is. The rules are those of the later common version.
+#[test]
+fn packages_move_to_v1alpha5_below_the_later_manifest() {
+    const H2: &str = "loj-history/v1alpha2";
+    const H3: &str = "loj-history/v1alpha3";
+    const V3: &str = "loj/v1alpha3";
+    const V4: &str = "loj/v1alpha4";
+    const V5: &str = "loj/v1alpha5";
+    let text = |body: &str| {
+        format!("# 第一条\n<!-- loj:paragraph number=1 -->\n{body}\n<!-- loj:end-paragraph -->\n")
+    };
+    let plain = text("<ruby>雲<rt>くも</rt></ruby>は[第一条](lojref:main/article/1)による。");
+    let other = text("雨は第一条による。");
+    // The text that the next version reads as another AST: a deleted item.
+    let item = |attribute: &str| {
+        text(&format!(
+            "本文。\n<!-- loj:item number=1{attribute} -->\n一　削除\n<!-- loj:end-item -->"
+        ))
+    };
+    let (live, deleted) = (item(""), item(" status=deleted"));
+    let found = |kind: &str, from: (&str, &str, &String), to: (&str, &str, &String)| {
+        let (_s, bundle, base, head) = moved(kind, (from.0, from.1, from.2), (to.0, to.1, to.2));
+        let r = check(&bundle, Some(&base), &head);
+        let mut found: Vec<_> = r
+            .diagnostics
+            .iter()
+            .filter(|d| d.is_error())
+            .map(|d| (d.rule.clone(), d.schema_version.clone()))
+            .collect();
+        found.sort();
+        found.dedup();
+        (result(&r), found)
+    };
+    let v4 = |rule: &str| (rule.to_owned(), "common/v1alpha4".to_owned());
+    let pass = (ResultValue::Pass, vec![]);
+    let fail = |rules: &[&str]| (ResultValue::Fail, rules.iter().map(|r| v4(r)).collect());
+    assert_eq!(found("migration", (H3, V4, &plain), (H3, V5, &plain)), pass);
+    // The manifest moves first, by `metadata`.
+    assert_eq!(found("metadata", (H2, V4, &plain), (H3, V4, &plain)), pass);
+    for (from, to, rules) in [
+        // Another text, or a text that the new version reads otherwise.
+        ((H3, V4, &plain), (H3, V5, &other), &["CHG-09"][..]),
+        ((H3, V4, &live), (H3, V5, &deleted), &["CHG-09"]),
+        // No table for the way back, nor for a step over a version.
+        ((H3, V5, &plain), (H3, V4, &plain), &["CHG-09"]),
+        ((H3, V3, &other), (H3, V5, &other), &["CHG-09"]),
+        // The manifest moves with the packages, or not at all.
+        ((H2, V4, &plain), (H3, V5, &plain), &["CHG-02"]),
+        ((H2, V4, &plain), (H2, V5, &plain), &["CHG-09"]),
+    ] {
+        assert_eq!(found("migration", from, to), fail(rules), "{from:?} {to:?}");
+    }
+}
+
+/// CHG-07: an unsuitable `base` is reported under the common version of the
+/// tree of `head`, when that is common/v1alpha3 or later.
+#[test]
+fn an_unsuitable_base_is_reported_under_the_version_of_head() {
+    for (history, loj, common) in [
+        ("loj-history/v1alpha2", "loj/v1alpha4", "common/v1alpha3"),
+        ("loj-history/v1alpha3", "loj/v1alpha5", "common/v1alpha4"),
+    ] {
+        let (_s, bundle, _, head) = moved("format", (history, loj, ""), (history, loj, "\n"));
+        let r = check(&bundle, Some(&head), &head);
+        let found: Vec<_> = r
+            .diagnostics
+            .iter()
+            .map(|d| (d.rule.as_str(), d.schema_version.as_str()))
+            .collect();
+        assert_eq!(found, [("CHG-07", common)]);
+        assert_eq!(r.target["base"], json!(head));
+    }
+}
