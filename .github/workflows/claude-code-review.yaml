@@ -64,7 +64,8 @@ jobs:
             - v1alpha1 と legacy の公開API・JSON出力・終了コードを、次期仕様の作業で変えていないか。
             - 依存の完全固定（`schematter-lib =0.2.0`、`pulldown-cmark =0.13.4`、`yaml-rust2 =0.10.4` など）を、理由なく変えていないか。
               `Cargo.lock` を変えたなら、依存の変更があり、その理由がコミットに書かれているか。
-            - `.github/workflows` のActionをコミットSHAではなくタグで指定していないか。
+            - `uses:` を変えたなら、`gh actions-lock` で更新した `.github/workflows/actions.lock` が同じPRに含まれ、手で編集されていないか。
+              コミットは `actions.lock` で固定しているので、`uses:` がコミットSHAでなくタグ等であることは指摘しない。
             - Rust 1.88 で使えない言語機能・標準ライブラリAPIを使っていないか。パスの区切りや改行をOSに依存させていないか。
 
             仕様のコピー（`vendor/loj-spec`、`vendor/loj-spec-v1alpha1`）:
