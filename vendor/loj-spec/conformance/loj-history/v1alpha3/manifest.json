@@ -1,0 +1,257 @@
+{
+  "suite": "loj-history/v1alpha3",
+  "cases": [
+    {
+      "id": "hist-001",
+      "title": "改正の後に残りの対象への施行が続く三つの版",
+      "requirements": [
+        "HIST-04",
+        "HIST-05",
+        "HIST-07"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-history/v1alpha3/valid/hist-001/repo"
+      },
+      "expected": "conformance/loj-history/v1alpha3/expected/hist-001.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-history/v1alpha3/valid/hist-001/repo",
+          "from": "conformance/common/v1alpha3/valid/common-132/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "schemaVersion: loj-history/v1alpha2\n",
+              "new": "schemaVersion: loj-history/v1alpha3\n"
+            },
+            {
+              "file": "versions/b3e6g9k2/law.yaml",
+              "old": "schemaVersion: loj/v1alpha4\n",
+              "new": "schemaVersion: loj/v1alpha5\n"
+            },
+            {
+              "file": "versions/c4f7h2k9/law.yaml",
+              "old": "schemaVersion: loj/v1alpha4\n",
+              "new": "schemaVersion: loj/v1alpha5\n"
+            },
+            {
+              "file": "versions/d5g8j3m6/law.yaml",
+              "old": "schemaVersion: loj/v1alpha4\n",
+              "new": "schemaVersion: loj/v1alpha5\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hist-002",
+      "title": "Revisionの未知のフィールド",
+      "requirements": [
+        "HIST-01"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-history/v1alpha3/invalid/hist-002/repo"
+      },
+      "expected": "conformance/loj-history/v1alpha3/expected/hist-002.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-history/v1alpha3/invalid/hist-002/repo",
+          "from": "conformance/loj-history/v1alpha3/valid/hist-001/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "    origin: enactment\n",
+              "new": "    origin: enactment\n    current: true\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hist-003",
+      "title": "law.idとRecord IDの不一致",
+      "requirements": [
+        "HIST-02"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-history/v1alpha3/invalid/hist-003/repo"
+      },
+      "expected": "conformance/loj-history/v1alpha3/expected/hist-003.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-history/v1alpha3/invalid/hist-003/repo",
+          "from": "conformance/loj-history/v1alpha3/valid/hist-001/repo",
+          "edits": [
+            {
+              "file": "versions/c4f7h2k9/law.yaml",
+              "old": "id: 8ab2m4d9cd",
+              "new": "id: 9bc3n5e0df"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hist-004",
+      "title": "廃止された法令の版の条件のうち、効力の終了の後の適用を定めるものを示す",
+      "requirements": [
+        "HIST-07",
+        "HIST-12"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-history/v1alpha3/valid/hist-004/repo"
+      },
+      "expected": "conformance/loj-history/v1alpha3/expected/hist-004.json",
+      "success": true
+    },
+    {
+      "id": "hist-005",
+      "title": "全部改正された法令の最後の版の、効力の終了の後の適用を定める条件",
+      "requirements": [
+        "HIST-07",
+        "HIST-12"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-history/v1alpha3/valid/hist-005/repo"
+      },
+      "expected": "conformance/loj-history/v1alpha3/expected/hist-005.json",
+      "success": true
+    },
+    {
+      "id": "hist-006",
+      "title": "全部改正による新しい法令の起点にも書いた同じ条件",
+      "requirements": [
+        "HIST-07",
+        "HIST-12"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-history/v1alpha3/valid/hist-006/repo"
+      },
+      "expected": "conformance/loj-history/v1alpha3/expected/hist-006.json",
+      "success": true
+    },
+    {
+      "id": "hist-007",
+      "title": "効力の終了のない法令のafterTerminationのtrue",
+      "requirements": [
+        "HIST-07",
+        "HIST-12"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-history/v1alpha3/invalid/hist-007/repo"
+      },
+      "expected": "conformance/loj-history/v1alpha3/expected/hist-007.json",
+      "success": false,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-history/v1alpha3/invalid/hist-007/repo",
+          "from": "conformance/loj-history/v1alpha3/valid/hist-004/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "termination:\n  - {type: repealed, relation: rel-end}\n",
+              "new": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hist-008",
+      "title": "効力の終了のない法令のafterTerminationのfalse",
+      "requirements": [
+        "HIST-07",
+        "HIST-12"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-history/v1alpha3/valid/hist-008/repo"
+      },
+      "expected": "conformance/loj-history/v1alpha3/expected/hist-008.json",
+      "success": true,
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-history/v1alpha3/valid/hist-008/repo",
+          "from": "conformance/loj-history/v1alpha3/valid/hist-004/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "termination:\n  - {type: repealed, relation: rel-end}\n",
+              "new": ""
+            },
+            {
+              "file": "history.yaml",
+              "old": "          afterTermination: true\n",
+              "new": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hist-009",
+      "title": "真偽値でないafterTermination",
+      "requirements": [
+        "HIST-07",
+        "HIST-12"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/loj-history/v1alpha3/invalid/hist-009/repo"
+      },
+      "expected": "conformance/loj-history/v1alpha3/expected/hist-009.json",
+      "success": false,
+      "rejectedBy": "schema",
+      "derivedFrom": [
+        {
+          "path": "conformance/loj-history/v1alpha3/invalid/hist-009/repo",
+          "from": "conformance/loj-history/v1alpha3/valid/hist-004/repo",
+          "edits": [
+            {
+              "file": "history.yaml",
+              "old": "afterTermination: true",
+              "new": "afterTermination: unknown"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

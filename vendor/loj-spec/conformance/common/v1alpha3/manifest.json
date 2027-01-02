@@ -2612,6 +2612,24 @@
           ]
         }
       ]
+    },
+    {
+      "id": "common-132",
+      "title": "特定の対象についてだけ施行した規定を、後で残りの対象に施行する",
+      "requirements": [
+        "HIST-04",
+        "HIST-05",
+        "HIST-07"
+      ],
+      "check": "L3",
+      "category": "historyStructure",
+      "normative": true,
+      "input": {
+        "kind": "repository",
+        "path": "conformance/common/v1alpha3/valid/common-132/repo"
+      },
+      "expected": "conformance/common/v1alpha3/expected/common-132.json",
+      "success": true
     }
   ]
 }

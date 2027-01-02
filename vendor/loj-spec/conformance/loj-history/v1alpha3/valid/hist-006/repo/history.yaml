@@ -1,0 +1,20 @@
+schemaVersion: loj-history/v1alpha3
+record: {id: 9bc3n5e0df}
+sources:
+  - {id: src-fiction, kind: other, title: 架空の資料}
+relations: []
+revisions:
+  - id: d5g8j3m6
+    origin: totalRevision
+    totallyRevises: {record: {id: 8ab2m4d9cd, label: 架空の旧法}, relation: rel-end}
+    effective: {state: date, value: "2105-04-01", raw: 西暦2105年四月一日, precision: day, evidence: [{source: src-fiction, locator: 附則第一項}], verification: {state: unverified, reason: 架空の資料}}
+    applicability:
+      state: conditions
+      conditions:
+        - scope: {text: この法律の施行前にした雲の保管}
+          text: 旧法は、この法律の施行前にした雲の保管については、なおその効力を有する。
+          evidence: [{source: src-fiction, locator: 附則第三項}]
+          verification: {state: unverified, reason: 架空の資料}
+    text: {status: absent}
+    status: active
+coverage: {state: unconfirmed}

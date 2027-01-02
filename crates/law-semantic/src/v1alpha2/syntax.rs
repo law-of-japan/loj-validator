@@ -21,10 +21,13 @@ mod validation;
 pub(crate) use scope::{align as align_scope, align_gap, Rules as ScopeRules};
 
 use heading::{
-    bare_article, caption_ok, compare_numbers, number, range_endpoints, subitem_number,
+    bare_article, caption_ok, compare_numbers, item_range, number, range_endpoints, subitem_number,
     supplement_label, tail_ok, Supplement, HEADING, SEPARATORS,
 };
-use validation::{check_article_overlaps, structure};
+use validation::{check_overlaps, structure};
+
+/// ID-01 (loj/v1alpha5): the segment of a classification without a number.
+const UNNUMBERED: &str = "unnumbered";
 
 /// Open containers at once; the deepest valid nesting is under 20.
 const MAX_DEPTH: usize = 64;
@@ -107,7 +110,16 @@ struct Node {
     number: Option<String>,
     display: String,
     level: usize,
+    /// HEAD-04: a deleted article. DISP-02 (loj/v1alpha5): a paragraph, item
+    /// or subitem with `status=deleted`.
     deleted: bool,
+    /// The line of the opening marker, or for a heading with `numbering=none`
+    /// the line of its `heading` marker (SRC-01).
+    marker: Range<usize>,
+    /// HEAD-06 (loj/v1alpha5): a marked heading whose kind and number are not
+    /// decided (DIR-01), and the article that holds what follows it. Neither
+    /// is a finding of its own.
+    undecided: bool,
     rank: usize,
     implicit: bool,
     caption_present: bool,
@@ -145,6 +157,8 @@ impl Node {
             display,
             level: 0,
             deleted: false,
+            marker: span.clone(),
+            undecided: false,
             rank: 0,
             implicit: false,
             caption_present: false,
@@ -208,6 +222,10 @@ fn export(nodes: &[Node], index: usize) -> Value {
             }
         }
         _ => {}
+    }
+    // DISP-02: only a deleted paragraph, item or subitem has a status.
+    if n.deleted && matches!(n.kind, Kind::Paragraph | Kind::Item | Kind::Subitem) {
+        v["status"] = json!("deleted");
     }
     if !n.rubies.is_empty() {
         v["rubies"] = json!(n.rubies);
@@ -440,6 +458,9 @@ fn close(nodes: &mut [Node], index: usize, ctx: &mut Context) {
         return;
     }
     let n = &mut nodes[index];
+    if n.deleted {
+        return close_deleted(n, ctx);
+    }
     let first = n
         .content
         .iter()
@@ -523,41 +544,11 @@ fn close(nodes: &mut [Node], index: usize, ctx: &mut Context) {
         }
         return;
     }
-    let token = match n.display_length {
-        Some(length) => {
-            let end = first_line
-                .char_indices()
-                .nth(length)
-                .map_or(first_line.len(), |(i, _)| i);
-            if first_line[end..].starts_with([' ', '　']) {
-                line_at(
-                    ctx,
-                    "display-length on a display number followed by a separator",
-                );
-            }
-            &first_line[..end]
-        }
-        None => first_line.split([' ', '　']).next().unwrap_or(""),
-    };
-    let digits = match kind {
-        Kind::Paragraph => Digits::Arabic,
-        Kind::Subitem => Digits::Ascii,
-        _ => Digits::Any,
-    };
-    let parsed = if kind == Kind::Subitem {
-        subitem_number(token).0
-    } else if let Some(rank) = token
-        .strip_prefix('第')
-        .filter(|_| kind == Kind::Item && ctx.version.ranked_items())
-    {
-        // loj/v1alpha3 DISP-01: `第` and exactly one kanji component, no
-        // branch. The display keeps `第`; only the number drops it.
-        number(rank, &[], Digits::Kanji)
-    } else if kind == Kind::Item && token.chars().any(|c| ('０'..='９').contains(&c)) {
-        None
-    } else {
-        number(token, SEPARATORS, digits)
-    };
+    let (token, separated) = display_token(first_line, n.display_length);
+    if separated && n.display_length.is_some() {
+        line_at(ctx, SEPARATOR_AFTER_LENGTH);
+    }
+    let parsed = display_number(kind, token, ctx.version);
     // A first paragraph with `display-length` places its display number.
     let omitted = kind == Kind::Paragraph
         && n.number.as_deref() == Some("1")
@@ -581,6 +572,145 @@ fn close(nodes: &mut [Node], index: usize, ctx: &mut Context) {
             pos.start,
             pos.end,
         );
+    }
+}
+
+const SEPARATOR_AFTER_LENGTH: &str = "display-length on a display number followed by a separator";
+
+/// DISP-01: the display token at the start of a line, which ends at a
+/// separator or has the given `display-length`, and whether a separator
+/// follows it.
+fn display_token(line: &str, length: Option<usize>) -> (&str, bool) {
+    let end = match length {
+        Some(length) => line.char_indices().nth(length).map(|(i, _)| i),
+        None => line.find([' ', '　']),
+    };
+    let (token, rest) = line.split_at(end.unwrap_or(line.len()));
+    (token, rest.starts_with([' ', '　']))
+}
+
+/// DISP-01: the canonical number of the display token of a paragraph, item
+/// or subitem.
+fn display_number(kind: Kind, token: &str, version: super::Version) -> Option<String> {
+    let digits = match kind {
+        Kind::Paragraph => Digits::Arabic,
+        Kind::Subitem => Digits::Ascii,
+        _ => Digits::Any,
+    };
+    if kind == Kind::Subitem {
+        subitem_number(token).0
+    } else if let Some(rank) = token
+        .strip_prefix('第')
+        .filter(|_| kind == Kind::Item && version.ranked_items())
+    {
+        // loj/v1alpha3 DISP-01: `第` and exactly one kanji component, no
+        // branch. The display keeps `第`; only the number drops it.
+        number(rank, &[], Digits::Kanji)
+    } else if kind == Kind::Item && token.chars().any(|c| ('０'..='９').contains(&c)) {
+        None
+    } else {
+        number(token, SEPARATORS, digits)
+    }
+}
+
+/// DISP-02 (loj/v1alpha5): a paragraph, item or subitem with `status=deleted`
+/// has one line, its display number and `削除`, and no children. The node
+/// keeps the display number only. Violations are located at the opening
+/// marker, except a display number that does not fit DISP-01, which is
+/// located at its line.
+fn close_deleted(n: &mut Node, ctx: &mut Context) {
+    let path = n.path.clone();
+    let marker = n.marker.clone();
+    let invalid = |ctx: &mut Context, message: &str| {
+        ctx.diag("DISP-02", message, &path, marker.start, marker.end);
+    };
+    if n.implicit || n.caption_present {
+        return invalid(
+            ctx,
+            "A deleted paragraph has an explicit number and no caption",
+        );
+    }
+    let children = n.content.iter().any(|c| matches!(c, Content::Node(_)));
+    if children {
+        return invalid(ctx, "Deleted text has no children");
+    }
+    // `text` appends adjacent fragments to one run, so without children there
+    // is at most one.
+    let Some(Content::Text(t, positions)) = n.content.first() else {
+        return invalid(ctx, "Deleted text is a display number and 削除");
+    };
+    let mut offset = 0;
+    let mut lines = Vec::new();
+    for line in t.split_inclusive('\n') {
+        if !line.trim_matches(white_space).is_empty() {
+            lines.push((offset, line));
+        }
+        offset += line.len();
+    }
+    let Some(&(offset, line)) = lines.first() else {
+        return invalid(ctx, "Deleted text is a display number and 削除");
+    };
+    let text = bare(line);
+    let (token, separated) = display_token(text, n.display_length);
+    let declared = n.number.as_deref();
+    let range = declared.is_some_and(|v| v.contains(':'));
+    let parsed = if range {
+        item_range(token).map(|(a, b)| format!("{a}:{b}"))
+    } else {
+        display_number(n.kind, token, ctx.version)
+    };
+    // DISP-01: a first paragraph may have no display number, but not a
+    // deleted one.
+    if n.kind == Kind::Paragraph
+        && declared == Some("1")
+        && parsed.is_none()
+        && n.display_length.is_none()
+    {
+        return invalid(ctx, "A deleted paragraph has a display number");
+    }
+    let mismatch = if separated && n.display_length.is_some() {
+        Some(SEPARATOR_AFTER_LENGTH)
+    } else if !range && parsed.as_deref() != declared {
+        Some("Display number missing or inconsistent")
+    } else {
+        None
+    };
+    if let Some(message) = mismatch {
+        let p = positions.locate(offset, line.len());
+        ctx.diag("DISP-01", message, &p.path, p.start, p.end);
+    }
+    let rest = &text[token.len()..];
+    let rest = if n.display_length.is_some() {
+        rest
+    } else {
+        rest.trim_start_matches([' ', '　'])
+    };
+    let message = if range && parsed.as_deref() != declared {
+        Some("The display number of deleted items is not their range")
+    } else if range
+        && declared
+            .and_then(|v| v.split_once(':'))
+            .is_some_and(|(a, b)| !compare_numbers(a, b).is_lt())
+    {
+        Some("The range of deleted items must increase")
+    } else if rest != "削除" || lines.len() > 1 {
+        Some("Deleted text is exactly 削除 after the display number")
+    } else if !n.rubies.is_empty()
+        // The marks of a container are the last ones while it is closed.
+        || ctx.marks.iter().rev().take_while(|m| m.node == n.id).next().is_some()
+    {
+        // The notation would be lost with the text.
+        Some("Deleted text holds no ruby or reference mark")
+    } else {
+        None
+    };
+    n.display = token.into();
+    if let Some(message) = message {
+        return invalid(ctx, message);
+    }
+    if mismatch.is_none() {
+        n.content.clear();
+        n.own_length = 0;
     }
 }
 
@@ -648,13 +778,39 @@ struct Document<'a> {
 /// HEAD-05: the kind and number that a `heading` marker gives, and its line.
 struct HeadingMarker {
     kind: Kind,
-    number: String,
+    number: MarkedNumber,
     span: Range<usize>,
 }
 
+enum MarkedNumber {
+    /// HEAD-05: `number`.
+    Given(String),
+    /// HEAD-06 (loj/v1alpha5): `numbering=none`.
+    None,
+    /// HEAD-06: the attributes do not decide the kind and number, which has
+    /// been reported under DIR-01.
+    Undecided,
+}
+
 impl HeadingMarker {
-    fn violation(&self, message: &str, path: &str, ctx: &mut Context) {
-        ctx.diag("HEAD-05", message, path, self.span.start, self.span.end);
+    /// HEAD-05: where a marker stands and what it is attached to, or HEAD-06
+    /// for a heading that `numbering=none` cannot mark.
+    fn violation(&self, rule: &str, message: &str, path: &str, ctx: &mut Context) {
+        if !matches!(self.number, MarkedNumber::Undecided) {
+            ctx.diag(rule, message, path, self.span.start, self.span.end);
+        }
+    }
+}
+
+/// The depth of a classification, or of an article.
+fn heading_rank(kind: Kind) -> usize {
+    match kind {
+        Kind::Part => 1,
+        Kind::Chapter => 2,
+        Kind::Section => 3,
+        Kind::Subsection => 4,
+        Kind::Division => 5,
+        _ => ARTICLE_RANK,
     }
 }
 
@@ -891,12 +1047,12 @@ impl<'a> Builder<'a> {
             // HEAD-05: a `heading` marker applies only to a heading on the
             // very next line.
             if let Some(marker) = doc.heading_marker.take() {
-                // The marker's span is its line without the terminator.
-                let gap = &source[marker.span.end..span.start];
-                if token.heading && matches!(gap, "\n" | "\r\n" | "\r") {
+                // The marker's span is its line with the terminator.
+                if token.heading && marker.span.end == span.start {
                     doc.heading_marker = Some(marker);
                 } else {
                     marker.violation(
+                        "HEAD-05",
                         "heading marker must be followed by a heading on the next line",
                         path,
                         ctx,
@@ -958,6 +1114,7 @@ impl<'a> Builder<'a> {
         let (path, source) = (doc.path, doc.source);
         if let Some(marker) = &doc.heading_marker {
             marker.violation(
+                "HEAD-05",
                 "heading marker must be followed by a heading on the next line",
                 path,
                 ctx,
@@ -997,7 +1154,7 @@ impl<'a> Builder<'a> {
         let marker = doc.heading_marker.take();
         let unattached = |marker: Option<HeadingMarker>, why: &str, ctx: &mut Context| {
             if let Some(m) = marker {
-                m.violation(why, path, ctx);
+                m.violation("HEAD-05", why, path, ctx);
             }
         };
         if doc.appendix && (!doc.first || doc.special_heading) {
@@ -1084,6 +1241,27 @@ impl<'a> Builder<'a> {
             return;
         };
         let supplement = supplement_label(label);
+        let first_of_supplement = doc.supplementary && !doc.special_heading && !in_content;
+        if !doc.appendix && !matches!(supplement, Supplement::No) && !first_of_supplement {
+            // HEAD-06: the heading is a marked one, so only the marker is in
+            // error.
+            if let Some(m) = marker
+                .as_ref()
+                .filter(|m| !matches!(m.number, MarkedNumber::Given(_)))
+            {
+                m.violation(
+                    "HEAD-06",
+                    "numbering=none on a supplement heading",
+                    path,
+                    ctx,
+                );
+                let kind = m.kind;
+                self.in_scope(doc, |this, doc| {
+                    this.undecided_heading(doc, kind, label, span);
+                });
+                return;
+            }
+        }
         if doc.appendix || !matches!(supplement, Supplement::No) {
             unattached(
                 marker,
@@ -1191,25 +1369,78 @@ impl<'a> Builder<'a> {
         marker: Option<HeadingMarker>,
         ctx: &mut Context,
     ) {
-        let Some(mut frame) = doc.frames.pop() else {
-            // Unreachable: the caller found an open content. Never drop the heading silently.
-            ctx.diag(
-                "AMEND-02",
-                "Heading in an amendment content without its context",
-                doc.path,
-                span.start,
-                span.end,
-            );
-            return;
+        self.in_scope(doc, |this, doc| {
+            this.structural_heading(doc, label, span, marker, ctx);
+        });
+    }
+
+    /// Run `f` with the scope and the classifications that a heading here
+    /// belongs to: those of the open amendment content (AMEND-02) when it is
+    /// the innermost container, else those of the document.
+    fn in_scope(&mut self, doc: &mut Document, f: impl FnOnce(&mut Self, &mut Document)) {
+        let content = doc.content_frame(&self.nodes).is_some();
+        let Some(mut frame) = content.then(|| doc.frames.pop()).flatten() else {
+            return f(self, doc);
         };
         let scope = std::mem::replace(&mut doc.scope, frame.content);
         std::mem::swap(&mut doc.article, &mut frame.article);
         std::mem::swap(&mut self.groups, &mut frame.groups);
-        self.structural_heading(doc, label, span, marker, ctx);
+        f(self, doc);
         std::mem::swap(&mut self.groups, &mut frame.groups);
         std::mem::swap(&mut doc.article, &mut frame.article);
         doc.scope = scope;
         doc.frames.push(frame);
+    }
+
+    /// Close the open classifications that a heading of this rank ends.
+    fn close_groups(&mut self, rank: usize) {
+        while rank < ARTICLE_RANK
+            && self
+                .groups
+                .last()
+                .is_some_and(|i| self.nodes[*i].rank >= rank)
+        {
+            self.groups.pop();
+        }
+    }
+
+    /// HEAD-06 (loj/v1alpha5): a marked heading whose kind and number are not
+    /// decided. It and an article below it take in what follows, so that no
+    /// finding about belonging, numbers or kinds comes from it.
+    fn undecided_heading(
+        &mut self,
+        doc: &mut Document,
+        kind: Kind,
+        label: &str,
+        span: &Range<usize>,
+    ) {
+        self.close_groups(heading_rank(kind));
+        let kinds: &[Kind] = if kind == Kind::Article {
+            &[Kind::Article]
+        } else {
+            &[kind, Kind::Article]
+        };
+        for &kind in kinds {
+            let parent = self.groups.last().copied().unwrap_or(doc.scope);
+            let i = self.nodes.len();
+            let mut node = Node::new(
+                kind,
+                format!("{}/undecided/{i}", self.nodes[parent].id),
+                None,
+                label.into(),
+                doc.path,
+                span.clone(),
+            );
+            node.rank = heading_rank(kind);
+            node.undecided = true;
+            self.nodes.push(node);
+            self.nodes[parent].content.push(Content::Node(i));
+            if kind == Kind::Article {
+                doc.article = Some(i);
+            } else {
+                self.groups.push(i);
+            }
+        }
     }
 
     /// PARA-03: the main provision has paragraphs directly under it.
@@ -1270,14 +1501,34 @@ impl<'a> Builder<'a> {
         ctx: &mut Context,
     ) {
         let path = doc.path;
+        if let Some(m) = marker
+            .as_ref()
+            .filter(|m| matches!(m.number, MarkedNumber::Undecided))
+        {
+            return self.undecided_heading(doc, m.kind, label, span);
+        }
         let parsed = Self::label(label);
+        // HEAD-06: the line of a marker with `numbering=none`.
+        let mut unnumbered = None;
         let (kind, rank, num, range) = match (marker, parsed) {
-            (Some(m), Ok(p)) if p.3.is_some() => {
-                m.violation("heading marker on an article range", path, ctx);
+            (Some(m), Ok(p)) if matches!(m.number, MarkedNumber::None) => {
+                m.violation(
+                    "HEAD-06",
+                    "numbering=none on a label that has a kind and number",
+                    path,
+                    ctx,
+                );
                 p
             }
-            (Some(m), Ok(p)) if p.0 == m.kind && p.2 == m.number => {
+            (Some(m), Ok(p)) if p.3.is_some() => {
+                m.violation("HEAD-05", "heading marker on an article range", path, ctx);
+                p
+            }
+            (Some(m), Ok(p))
+                if p.0 == m.kind && matches!(&m.number, MarkedNumber::Given(n) if *n == p.2) =>
+            {
                 m.violation(
+                    "HEAD-05",
                     "heading marker on a label that already has its kind and number",
                     path,
                     ctx,
@@ -1285,15 +1536,14 @@ impl<'a> Builder<'a> {
                 p
             }
             (Some(m), _) => {
-                let rank = match m.kind {
-                    Kind::Part => 1,
-                    Kind::Chapter => 2,
-                    Kind::Section => 3,
-                    Kind::Subsection => 4,
-                    Kind::Division => 5,
-                    _ => ARTICLE_RANK,
+                let number = match m.number {
+                    MarkedNumber::Given(n) => n,
+                    MarkedNumber::None | MarkedNumber::Undecided => {
+                        unnumbered = Some(m.span);
+                        UNNUMBERED.to_owned()
+                    }
                 };
-                (m.kind, rank, m.number, None)
+                (m.kind, heading_rank(m.kind), number, None)
             }
             (None, Ok(p)) => p,
             (None, Err((rule, message))) => {
@@ -1301,15 +1551,7 @@ impl<'a> Builder<'a> {
                 return;
             }
         };
-        if rank < ARTICLE_RANK {
-            while self
-                .groups
-                .last()
-                .is_some_and(|i| self.nodes[*i].rank >= rank)
-            {
-                self.groups.pop();
-            }
-        }
+        self.close_groups(rank);
         let parent = self.groups.last().copied().unwrap_or(doc.scope);
         let id_parent = if rank == ARTICLE_RANK {
             doc.scope
@@ -1330,12 +1572,15 @@ impl<'a> Builder<'a> {
         let mut node = Node::new(
             kind,
             format!("{}/{}/{}", self.nodes[id_parent].id, kind.id_segment(), num),
-            Some(num),
+            unnumbered.is_none().then_some(num),
             label.into(),
             path,
             span.clone(),
         );
         node.rank = rank;
+        if let Some(line) = unnumbered {
+            node.marker = line;
+        }
         let index = add(&mut self.nodes, parent, node, ctx, &mut self.ids);
         if rank == ARTICLE_RANK {
             doc.article = Some(index);
@@ -1359,7 +1604,7 @@ impl<'a> Builder<'a> {
             if v3 && name == Some("table") {
                 self.structured_appendices.insert(doc.scope);
             }
-            if name == Some("heading") && ctx.version == super::Version::V1alpha4 {
+            if name == Some("heading") && ctx.version >= super::Version::V1alpha4 {
                 ctx.diag(
                     "HEAD-05",
                     "heading marker in an appendix",
@@ -1372,7 +1617,7 @@ impl<'a> Builder<'a> {
                 || !matches!(
                     name,
                     Some("table" | "row" | "cell" | "end-table" | "end-row" | "end-cell")
-                ) && !(name == Some("figure") && ctx.version == super::Version::V1alpha4)
+                ) && !(name == Some("figure") && ctx.version >= super::Version::V1alpha4)
             {
                 ctx.diag(
                     "HEAD-03",
@@ -1397,6 +1642,9 @@ impl<'a> Builder<'a> {
                 if let Some(rule) = e.also {
                     ctx.diag(rule, "Invalid attribute value", path, span.start, span.end);
                 }
+                if let Some(kind) = e.heading {
+                    self.heading_marker(doc, kind, MarkedNumber::Undecided, span, ctx);
+                }
                 return;
             }
         };
@@ -1407,23 +1655,39 @@ impl<'a> Builder<'a> {
             Marker::Toc => self.front_matter(doc, Kind::Toc, span, ctx),
             Marker::Open(open) => self.container(doc, open, span, ctx),
             Marker::Heading { kind, number } => {
-                // The marker's own line: a block may take in the lines
-                // after it, which must not count as the next line.
-                let line = &doc.source[span.clone()];
-                let end = span.start + line.find(['\r', '\n']).unwrap_or(line.len());
-                let marker = HeadingMarker {
-                    kind,
-                    number,
-                    span: span.start..end,
-                };
-                // HEAD-05: where a structural heading may stand: not in an
-                // open container other than an amendment content.
-                if doc.stack.is_empty() || doc.content_frame(&self.nodes).is_some() {
-                    doc.heading_marker = Some(marker);
-                } else {
-                    marker.violation("heading marker inside an open container", path, ctx);
-                }
+                let number = number.map_or(MarkedNumber::None, MarkedNumber::Given);
+                self.heading_marker(doc, kind, number, span, ctx);
             }
+        }
+    }
+
+    /// HEAD-05: a `heading` marker waits for the heading on its next line.
+    fn heading_marker(
+        &self,
+        doc: &mut Document,
+        kind: Kind,
+        number: MarkedNumber,
+        span: &Range<usize>,
+        ctx: &mut Context,
+    ) {
+        let marker = HeadingMarker {
+            kind,
+            number,
+            // The marker's own line: a block may take in the lines after it,
+            // which must not count as the next line.
+            span: span.start..line_end(doc.source, span.start),
+        };
+        // HEAD-05: where a structural heading may stand: not in an open
+        // container other than an amendment content.
+        if doc.stack.is_empty() || doc.content_frame(&self.nodes).is_some() {
+            doc.heading_marker = Some(marker);
+        } else {
+            marker.violation(
+                "HEAD-05",
+                "heading marker inside an open container",
+                doc.path,
+                ctx,
+            );
         }
     }
 
@@ -1587,7 +1851,8 @@ impl<'a> Builder<'a> {
             }
             return;
         }
-        if p.deleted {
+        // A child of deleted text is DISP-02, reported when that is closed.
+        if p.deleted && p.kind == Kind::Article {
             ctx.diag(
                 "HEAD-04",
                 "Deleted article cannot contain paragraphs",
@@ -1626,13 +1891,16 @@ impl<'a> Builder<'a> {
             path,
             span.clone(),
         );
+        node.marker = span.start..line_end(doc.source, span.start);
         match open {
             Container::Paragraph {
                 implicit,
                 caption,
                 display_length,
+                deleted,
                 ..
             } => {
+                node.deleted = deleted;
                 node.implicit = implicit;
                 node.caption_present = caption;
                 node.display_length = display_length;
@@ -1640,12 +1908,21 @@ impl<'a> Builder<'a> {
             Container::Subitem {
                 level,
                 display_length,
+                deleted,
                 ..
             } => {
+                node.deleted = deleted;
                 node.level = level;
                 node.display_length = display_length;
             }
-            Container::Item { display_length, .. } => node.display_length = display_length,
+            Container::Item {
+                display_length,
+                deleted,
+                ..
+            } => {
+                node.deleted = deleted;
+                node.display_length = display_length;
+            }
             Container::Row { key, header } => {
                 node.key = Some(key);
                 node.header = header;
@@ -1683,7 +1960,7 @@ impl<'a> Builder<'a> {
         ctx: &mut Context,
     ) -> Value {
         let nodes = &self.nodes;
-        check_article_overlaps(nodes, ctx);
+        check_overlaps(nodes, ctx);
         // Detect GFM in the original Markdown of each file, including cells and files
         // preceding the first table. Never join separate files into one Markdown block.
         if ctx.version != super::Version::V1alpha2 {
@@ -1716,7 +1993,7 @@ impl<'a> Builder<'a> {
             }
             structure(nodes, i, documents, self.law, ctx);
         }
-        for n in nodes {
+        for n in nodes.iter().filter(|n| !n.undecided) {
             if !n.path.is_empty() {
                 ctx.position(&n.id, &n.path, n.span.start, n.span.end);
             } else {
@@ -1753,7 +2030,7 @@ pub(super) fn build(
             match super::marks::scan(
                 source,
                 &mut budget,
-                ctx.version == super::Version::V1alpha4,
+                ctx.version >= super::Version::V1alpha4,
                 |span| {
                     ctx.diag(
                         "REF-08",
@@ -1780,7 +2057,7 @@ pub(super) fn build(
                 }
             }
         }
-        if ctx.version == super::Version::V1alpha4 {
+        if ctx.version >= super::Version::V1alpha4 {
             ctx.rubies = super::ruby::scan(&documents[index].1);
         }
         builder.read(documents, index, ctx);
@@ -1997,11 +2274,11 @@ mod tests {
             article("main", "9-1"),
         ];
         let mut ctx = Context::default();
-        check_article_overlaps(&nodes, &mut ctx);
+        check_overlaps(&nodes, &mut ctx);
         assert!(ctx.diagnostics.is_empty());
         for number in ["9-2-1:9-3", "9-2:9-4", "10", "10:10-1"] {
             nodes.push(article("main", number));
-            check_article_overlaps(&nodes, &mut ctx);
+            check_overlaps(&nodes, &mut ctx);
             assert_eq!(ctx.diagnostics.len(), 1, "{number}");
             assert_eq!(ctx.diagnostics[0].1.rule, "HEAD-02");
             ctx.diagnostics.clear();

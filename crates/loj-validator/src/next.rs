@@ -1,13 +1,12 @@
-//! `loj-validator check` for the next specification (loj/v1alpha2, loj/v1alpha3 and the
-//! loj-history, loj-glyphs, loj-registry, loj-rebuild kinds). Package reports for loj/v1alpha3
-//! follow `schemas/common/v1alpha2/report.schema.json`. Other reports follow
-//! `schemas/common/v1alpha1/report.schema.json`.
+//! `loj-validator check` for the next specification (loj/v1alpha2 to loj/v1alpha5 and the
+//! loj-history, loj-glyphs, loj-registry, loj-rebuild kinds). A report follows the
+//! `report.schema.json` of the common version its input is read with (docs/output-contract.md).
 use law_semantic::checks::{run_with_fetch, Input, RepositoryKind};
 use law_semantic::common::{Check, Report};
 use std::path::PathBuf;
 
 pub const USAGE: &str =
-    "next specification (loj/v1alpha2, loj/v1alpha3 and history, glyphs, registry, rebuild):
+    "next specification (loj/v1alpha2 to loj/v1alpha5 and history, glyphs, registry, rebuild):
   loj-validator check PATH [--level L0|L1|L2|L3|L4]... [--category NAME]... [--check NAME]...
                      [--format json|text] [--ast FILE] [--registration-space SPACE] [--record ID]
   loj-validator check --registry DIR --repository DIR... [--level L4] [--category NAME]...
@@ -26,15 +25,16 @@ pub const USAGE: &str =
   branch started on a legacy repository commit: it and its ancestors are not
   checked, and its children are checked as first commits. It is never inferred;
   one that is not an ancestor of --head (or is given for a registry) fails CHG-03.
-  A change report of common/v1alpha3 records the given --base and
+  A change report of common/v1alpha3 or later records the given --base and
   --legacy-boundary as target.base and target.legacyBoundary (VAL-03).
   --registration-space SPACE supplies the registry space ([a-z][a-z0-9-]*);
   no default is inferred from space.yaml. --record ID selects a repository/records report.
   --ast is package-only; --registration-space requires a registry input.
-  Checks: L0, L1, L2 (loj/v1alpha3 or loj/v1alpha4 package, or law repository of common/v1alpha3), L3[/category], L4[/category], registry, rebuild, change, reference.
+  Checks: L0, L1, L2 (package of loj/v1alpha3 or later, or law repository of common/v1alpha3 or later), L3[/category], L4[/category], registry, rebuild, change, reference.
   rebuild reads loj-rebuild/v1alpha1 and loj-rebuild/v1alpha2. A migration commit is
-  checked by common/v1alpha3 (loj/v1alpha2 or loj/v1alpha3 packages to loj/v1alpha4).
-  Select --check L4/clauseReference explicitly for loj/v1alpha4 (clauseReferences).
+  checked by common/v1alpha3 or v1alpha4 (packages of loj/v1alpha2 or loj/v1alpha3
+  to loj/v1alpha4, or of loj/v1alpha4 to loj/v1alpha5).
+  Select --check L4/clauseReference explicitly for loj/v1alpha4 or later (clauseReferences).
   Select --check L3/sourceMatch for collation.yaml and artifacts/<sha256>.bin.
   --artifact-base HTTPS_URL enables fetching missing artifacts with curl (default offline).
   sourceMatch reports nodes, matched, confirmed and networkUsed. Differences appear in diagnostics.
@@ -315,7 +315,7 @@ pub fn execute(args: &Args) -> (String, i32) {
         );
     }
     let mut s = String::new();
-    // VAL-03: the range a change check recorded (common/v1alpha3 reports).
+    // VAL-03: the range a change check recorded (reports of common/v1alpha3 or later).
     let range: Vec<String> = ["base", "legacyBoundary"]
         .iter()
         .filter_map(|k| Some(format!("{k} {}", report.target.get(*k)?.as_str()?)))

@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "rule": "HEAD-05",
+      "schemaVersion": "loj/v1alpha5",
+      "class": "error",
+      "location": {
+        "path": "main.md",
+        "start": 0,
+        "end": 46
+      }
+    },
+    {
+      "rule": "HEAD-01",
+      "schemaVersion": "loj/v1alpha5",
+      "class": "error",
+      "location": {
+        "path": "main.md",
+        "start": 47,
+        "end": 56
+      }
+    }
+  ]
+}

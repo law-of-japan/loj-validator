@@ -1,0 +1,182 @@
+{
+  "ast": {
+    "schemaVersion": "loj/v1alpha5",
+    "law": {
+      "id": "20990101-act-1",
+      "title": "架空の法令",
+      "type": "act",
+      "number": "架空法律第一号",
+      "promulgatedAt": "1940-01-01",
+      "language": "ja"
+    },
+    "root": {
+      "kind": "Law",
+      "id": "20990101-act-1",
+      "number": null,
+      "display": "架空の法令",
+      "content": [
+        {
+          "kind": "MainProvision",
+          "id": "20990101-act-1/main",
+          "number": null,
+          "display": "",
+          "content": [
+            {
+              "kind": "Article",
+              "id": "20990101-act-1/main/article/1",
+              "number": "1",
+              "display": "第一条",
+              "content": [
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/1/paragraph/1",
+                  "number": "1",
+                  "display": "",
+                  "content": [
+                    {
+                      "text": "次に掲げる雲を保管する。ただし、第三号並びに第十九号及び第二十号を除く。\n"
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/item/1",
+                      "number": "1",
+                      "display": "一",
+                      "content": [
+                        {
+                          "text": "一　白雲\n"
+                        },
+                        {
+                          "kind": "Subitem",
+                          "id": "20990101-act-1/main/article/1/paragraph/1/item/1/subitem/1/1",
+                          "number": "1",
+                          "display": "イ",
+                          "content": [
+                            {
+                              "text": "イ　朝の雲\n"
+                            }
+                          ],
+                          "level": 1
+                        },
+                        {
+                          "kind": "Subitem",
+                          "id": "20990101-act-1/main/article/1/paragraph/1/item/1/subitem/1/2",
+                          "number": "2",
+                          "display": "ロ",
+                          "content": [],
+                          "status": "deleted",
+                          "level": 1
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/item/2-2",
+                      "number": "2-2",
+                      "display": "二の二",
+                      "content": [],
+                      "status": "deleted"
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/item/3",
+                      "number": "3",
+                      "display": "三",
+                      "content": [],
+                      "status": "deleted"
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/item/4:7",
+                      "number": "4:7",
+                      "display": "四から七まで",
+                      "content": [],
+                      "status": "deleted"
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/item/8",
+                      "number": "8",
+                      "display": "八",
+                      "content": [
+                        {
+                          "text": "八　黒雲\n"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/item/9:10",
+                      "number": "9:10",
+                      "display": "九乃至十",
+                      "content": [],
+                      "status": "deleted"
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/item/12-2:12-4",
+                      "number": "12-2:12-4",
+                      "display": "十二ノ二及ヒ十二ノ四",
+                      "content": [],
+                      "status": "deleted"
+                    },
+                    {
+                      "kind": "Item",
+                      "id": "20990101-act-1/main/article/1/paragraph/1/item/19:20",
+                      "number": "19:20",
+                      "display": "十九及び二十",
+                      "content": [],
+                      "status": "deleted"
+                    }
+                  ],
+                  "numbering": "explicit"
+                },
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/1/paragraph/2",
+                  "number": "2",
+                  "display": "２",
+                  "content": [],
+                  "status": "deleted",
+                  "numbering": "explicit"
+                },
+                {
+                  "kind": "Paragraph",
+                  "id": "20990101-act-1/main/article/1/paragraph/3",
+                  "number": "3",
+                  "display": "３",
+                  "content": [
+                    {
+                      "text": "３　雲は、毎日数える。\n"
+                    }
+                  ],
+                  "numbering": "explicit"
+                }
+              ],
+              "status": "active"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "nodeReferences": [
+    {
+      "from": {
+        "node": "20990101-act-1/main/article/1/paragraph/1",
+        "offset": 16,
+        "length": 3
+      },
+      "target": "main/article/1/paragraph/1/item/3",
+      "result": "resolved"
+    },
+    {
+      "from": {
+        "node": "20990101-act-1/main/article/1/paragraph/1",
+        "offset": 22,
+        "length": 10
+      },
+      "target": "main/article/1/paragraph/1/item/19:20",
+      "result": "resolved"
+    }
+  ]
+}

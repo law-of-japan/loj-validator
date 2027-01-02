@@ -1,0 +1,630 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://law-of-japan.github.io/loj-spec/schemas/v1alpha5/ast.schema.json",
+  "$comment": "Canonical identifier only; publication at this URI is not required.",
+  "title": "LoJ semantic AST loj/v1alpha5",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "loj/v1alpha5"
+    },
+    "law": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "constitution",
+            "act",
+            "cabinetOrder",
+            "imperialOrder",
+            "ministerialOrdinance",
+            "rule",
+            "ordinance",
+            "other"
+          ]
+        },
+        "number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "promulgatedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "language": {
+          "const": "ja"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "type",
+        "number",
+        "promulgatedAt",
+        "language"
+      ],
+      "additionalProperties": false
+    },
+    "root": {
+      "$ref": "#/$defs/node"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "law",
+    "root"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "node": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "Law",
+            "MainProvision",
+            "Part",
+            "Chapter",
+            "Section",
+            "Subsection",
+            "Division",
+            "Article",
+            "Paragraph",
+            "Item",
+            "Subitem",
+            "List",
+            "SupplementaryProvision",
+            "AppendedMaterial",
+            "EnactStatement",
+            "Toc",
+            "Preamble",
+            "Table",
+            "Row",
+            "Cell",
+            "Amendment",
+            "AmendmentContent",
+            "Figure"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,3}(-[1-9][0-9]{0,3})*(:[1-9][0-9]{0,3}(-[1-9][0-9]{0,3})*)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "display": {
+          "type": "string"
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "$comment": "AST-01: the original Markdown, with each inline-link L2 reference mark (REF-02) replaced by its link text, and each ruby (RUBY-01) by its base characters.",
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "$ref": "#/$defs/node"
+              }
+            ]
+          },
+          "minItems": 0
+        },
+        "status": {
+          "enum": [
+            "active",
+            "deleted"
+          ]
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "numbering": {
+          "enum": [
+            "explicit",
+            "implicit"
+          ]
+        },
+        "instruction": {
+          "enum": [
+            "explicit",
+            "implicit"
+          ]
+        },
+        "role": {
+          "const": "header"
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[0-9a-hjkmnp-tv-z]{4}$"
+        },
+        "rowspan": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "colspan": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "caption": {
+          "type": "string",
+          "pattern": "^（[^\\r\\n]+）$",
+          "not": {
+            "pattern": "[\\r\\n]"
+          },
+          "description": "PARA-02: the caption line of a paragraph marked caption=present, as written (with the fullwidth parentheses, without the line ending). Present only on such paragraphs. The separate 'not' rejects a line ending even where '$' matches before a final newline (as in Python); JSON Schema has no end-of-string anchor, so do not remove it. The pattern does not check that the parentheses balance; that is the semantic check of PARA-02."
+        },
+        "rubies": {
+          "$comment": "RUBY-02: the rubies on the node's own text, in order. That base is the text at offset is a semantic check.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "base": {
+                "type": "string",
+                "minLength": 1,
+                "not": {
+                  "pattern": "[\\r\\n]"
+                }
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "not": {
+                  "pattern": "[\\r\\n]"
+                }
+              }
+            },
+            "required": [
+              "offset",
+              "base",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "number",
+        "display",
+        "content"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$comment": "HEAD-04, DISP-02: an article always has a status; a paragraph, item or subitem has one only when deleted.",
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Article"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "status"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "Article",
+                  "Paragraph",
+                  "Item",
+                  "Subitem"
+                ]
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "required": [
+                "status"
+              ]
+            }
+          }
+        },
+        {
+          "$comment": "DISP-02: a deleted paragraph, item or subitem has a display number and no content.",
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "Paragraph",
+                  "Item",
+                  "Subitem"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "const": "deleted"
+              },
+              "display": {
+                "minLength": 1
+              },
+              "numbering": {
+                "const": "explicit"
+              },
+              "content": {
+                "maxItems": 0
+              },
+              "caption": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Subitem"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "level"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "level"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "Law",
+                  "MainProvision",
+                  "SupplementaryProvision",
+                  "AppendedMaterial",
+                  "AmendmentContent",
+                  "EnactStatement",
+                  "Toc",
+                  "Preamble",
+                  "Row"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "number": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "if": {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "Part",
+                    "Chapter",
+                    "Section",
+                    "Subsection",
+                    "Division"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "$comment": "HEAD-06: null for a division without a number.",
+              "properties": {
+                "number": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,3}(-[1-9][0-9]{0,3})*(:[1-9][0-9]{0,3}(-[1-9][0-9]{0,3})*)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "number": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,3}(-[1-9][0-9]{0,3})*(:[1-9][0-9]{0,3}(-[1-9][0-9]{0,3})*)?$"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Paragraph"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "numbering"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "numbering"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Row"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "key"
+            ]
+          },
+          "else": {
+            "properties": {
+              "key": false,
+              "role": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Cell"
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "rowspan"
+                  ]
+                },
+                {
+                  "required": [
+                    "colspan"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "List",
+                  "Table",
+                  "Row",
+                  "Cell",
+                  "Amendment",
+                  "AmendmentContent",
+                  "EnactStatement",
+                  "Toc",
+                  "Preamble",
+                  "Figure"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "display": {
+                "const": ""
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Paragraph"
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "required": [
+                "caption"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "numbering": {
+                "const": "implicit"
+              }
+            },
+            "required": [
+              "numbering"
+            ]
+          },
+          "then": {
+            "properties": {
+              "display": {
+                "const": ""
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Amendment"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "instruction"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "instruction"
+              ]
+            }
+          }
+        },
+        {
+          "$comment": "HEAD-04, DISP-02: only a deleted article with a range label, or deleted items under one range, have a range number (start:end). That the start precedes the end is the semantic check of HEAD-04 and DISP-02.",
+          "if": {
+            "properties": {
+              "number": {
+                "type": "string",
+                "pattern": ":"
+              }
+            },
+            "required": [
+              "number"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "Article",
+                  "Item"
+                ]
+              },
+              "status": {
+                "const": "deleted"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        {
+          "$comment": "RUBY-02: only a kind that may hold text (AST-01) has rubies.",
+          "if": {
+            "required": [
+              "rubies"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "Paragraph",
+                  "Item",
+                  "Subitem",
+                  "List",
+                  "Cell",
+                  "Amendment",
+                  "AmendmentContent",
+                  "EnactStatement",
+                  "Toc",
+                  "Preamble",
+                  "AppendedMaterial"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "$comment": "FIG-02: a figure has neither text nor children; its content is not in the AST.",
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Figure"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "content": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

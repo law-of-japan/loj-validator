@@ -22,7 +22,7 @@ struct Combination {
     common: u8,
 }
 
-const TABLE: [Combination; 6] = [
+const TABLE: [Combination; 8] = [
     row(1, "loj/v1alpha2", "loj-glyphs/v1alpha1"),
     row(3, "loj/v1alpha3", "loj-glyphs/v1alpha1"),
     row(4, "loj/v1alpha2", "loj-glyphs/v1alpha2"),
@@ -35,8 +35,24 @@ const TABLE: [Combination; 6] = [
         glyphs: "loj-glyphs/v1alpha3",
         common: 3,
     },
+    Combination {
+        number: 14,
+        loj: "loj/v1alpha4",
+        history: "loj-history/v1alpha3",
+        glyphs: "loj-glyphs/v1alpha3",
+        common: 4,
+    },
+    Combination {
+        number: 15,
+        loj: "loj/v1alpha5",
+        history: "loj-history/v1alpha3",
+        glyphs: "loj-glyphs/v1alpha3",
+        common: 4,
+    },
 ];
 const HISTORY: &str = "loj-history/v1alpha1";
+pub(crate) const COMMON_V3: &str = "common/v1alpha3";
+pub(crate) const COMMON_V4: &str = "common/v1alpha4";
 const REBUILD: &str = crate::rebuild::REBUILD;
 const REBUILD_V2: &str = crate::rebuild::REBUILD_V2;
 
@@ -73,7 +89,7 @@ const fn rebuild_version(number: u8) -> &'static str {
 const fn registry_versions(common: u8) -> &'static [&'static str] {
     use crate::registry::{REGISTRY, REGISTRY_V2, REGISTRY_V3};
     match common {
-        1..=3 => &[REGISTRY, REGISTRY_V2, REGISTRY_V3],
+        1..=4 => &[REGISTRY, REGISTRY_V2, REGISTRY_V3],
         _ => &[],
     }
 }
@@ -90,7 +106,7 @@ pub(crate) fn row_numbers() -> impl Iterator<Item = u8> {
 }
 
 /// Run `f` processing only the rows numbered in `rows`, as CONF-05
-/// (common/v1alpha3) requires when a conformance case is run: a Record's
+/// (from common/v1alpha3 on) requires when a conformance case is run: a Record's
 /// combination (CORE-05) is chosen among those rows only, and a Record that
 /// fits only rows left out is unprocessable (VAL-04). Numbers that are no row
 /// of the table are ignored. Every other caller processes the whole table.
@@ -122,13 +138,65 @@ pub(crate) fn common_version(number: u8) -> Option<&'static str> {
         .map(|c| match c.common {
             1 => "common/v1alpha1",
             2 => "common/v1alpha2",
-            _ => "common/v1alpha3",
+            3 => COMMON_V3,
+            _ => COMMON_V4,
         })
 }
 
+/// Whether the rules that common/v1alpha3 introduced apply to a Record of
+/// this common version: a combination per Record, Record IDs resolved by
+/// `id` only, clause references, source match (CORE-05, VAL-03).
+pub(crate) fn since_v3(common: &str) -> bool {
+    matches!(common, COMMON_V3 | COMMON_V4)
+}
+
+/// The versions that the reason for a file whose version cannot be read is
+/// reported under (VAL-04).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Newest {
+    pub loj: &'static str,
+    pub history: &'static str,
+    pub glyphs: &'static str,
+    pub common: &'static str,
+}
+
+const NEWEST_V3: Newest = Newest {
+    loj: "loj/v1alpha4",
+    history: "loj-history/v1alpha2",
+    glyphs: "loj-glyphs/v1alpha3",
+    common: COMMON_V3,
+};
+const NEWEST_V4: Newest = Newest {
+    loj: "loj/v1alpha5",
+    history: "loj-history/v1alpha3",
+    glyphs: "loj-glyphs/v1alpha3",
+    common: COMMON_V4,
+};
+
+/// VAL-04: the newest version of each kind among the rows of the newest
+/// common version this thread processes. The common versions before
+/// common/v1alpha3 do not state the version, so its rows are the floor.
+pub(crate) fn newest() -> Newest {
+    if TABLE.iter().any(|c| c.common == 4 && processed(c.number)) {
+        NEWEST_V4
+    } else {
+        NEWEST_V3
+    }
+}
+
+/// VAL-04: as [`newest`], for a file of a Record whose combination has the
+/// common version `common`, if the other files of the Record give one.
+pub(crate) fn newest_with(common: Option<&str>) -> Newest {
+    match common {
+        Some(COMMON_V4) => NEWEST_V4,
+        Some(_) => NEWEST_V3,
+        None => newest(),
+    }
+}
+
 /// The glyph-notes version of the combinations whose history manifest version
-/// is `history`, when they all share one (loj-history/v1alpha2 is only in the
-/// row with loj-glyphs/v1alpha3). A requirement of the glyph-notes version
+/// is `history`, when they all share one (the rows of loj-history/v1alpha2
+/// and v1alpha3 have loj-glyphs/v1alpha3). A requirement of the glyph-notes version
 /// that reads the history manifest applies even without a glyph-notes file
 /// (GLYPH-10 of v1alpha3), so the version comes from the table.
 pub(crate) fn glyphs_with_history(history: &str) -> Option<&'static str> {
@@ -182,7 +250,7 @@ impl Versions {
             .collect()
     }
 
-    /// CORE-05 (common/v1alpha3): the combination of one Record, from the
+    /// CORE-05 (from common/v1alpha3 on): the combination of one Record, from the
     /// versions of its files and of the registry. Of the combinations it
     /// fits, the one with the newest common version, then the one with the
     /// smallest number.
@@ -259,7 +327,9 @@ mod tests {
     const G1: &str = "loj-glyphs/v1alpha1";
     const G2: &str = "loj-glyphs/v1alpha2";
     const G3: &str = "loj-glyphs/v1alpha3";
+    const L5: &str = "loj/v1alpha5";
     const H2: &str = "loj-history/v1alpha2";
+    const H3: &str = "loj-history/v1alpha3";
     const R1: &str = "loj-registry/v1alpha1";
     const R2: &str = "loj-registry/v1alpha2";
     const R3: &str = "loj-registry/v1alpha3";
@@ -287,6 +357,19 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(v2.record_combination(), Some(13));
+        // Rows 14 and 15 share their history and common versions: the
+        // smallest number, unless the packages give the row.
+        let mut v3 = Versions {
+            history: [H3].into(),
+            ..Default::default()
+        };
+        assert_eq!(v3.fitting(), [14, 15]);
+        assert_eq!(v3.record_combination(), Some(14));
+        assert_eq!(v3.record_common(), Some(COMMON_V4));
+        v3.loj.insert(L5);
+        assert_eq!(v3.record_combination(), Some(15));
+        v3.loj.insert(L4);
+        assert_eq!(v3.record_combination(), None);
         let misfit = Versions {
             loj: [L3].into(),
             history: [H2].into(),
@@ -351,9 +434,31 @@ mod tests {
         assert_eq!(row_13.record_combination(), Some(13));
     }
 
+    /// VAL-04: the version a reason is reported under follows the Record's
+    /// combination, else the newest row processed.
+    #[test]
+    fn the_newest_versions_follow_the_rows_and_the_record() {
+        assert_eq!(newest(), NEWEST_V4);
+        with_rows(&[11, 13].into(), || assert_eq!(newest(), NEWEST_V3));
+        with_rows(&[1, 4].into(), || assert_eq!(newest(), NEWEST_V3));
+        with_rows(&[14].into(), || assert_eq!(newest(), NEWEST_V4));
+        assert_eq!(newest_with(Some("common/v1alpha1")), NEWEST_V3);
+        assert_eq!(newest_with(Some(COMMON_V3)), NEWEST_V3);
+        assert_eq!(newest_with(Some(COMMON_V4)), NEWEST_V4);
+        assert_eq!(newest_with(None), NEWEST_V4);
+        // They are rows of the table.
+        for n in [NEWEST_V3, NEWEST_V4] {
+            assert!(TABLE.iter().any(|c| {
+                (c.loj, c.history, c.glyphs) == (n.loj, n.history, n.glyphs)
+                    && common_version(c.number) == Some(n.common)
+            }));
+        }
+    }
+
     #[test]
     fn the_history_version_selects_a_glyph_version_only_when_unique() {
         assert_eq!(glyphs_with_history(H2), Some(G3));
+        assert_eq!(glyphs_with_history(H3), Some(G3));
         // loj-history/v1alpha1 rows have loj-glyphs v1alpha1 and v1alpha2.
         assert_eq!(glyphs_with_history(HISTORY), None);
         assert_eq!(glyphs_with_history("loj-history/v9"), None);
@@ -371,10 +476,14 @@ mod tests {
                 (5, versions(&[L3], &[G2], false, registry)),
                 (11, versions(&[L4], &[G2], false, registry)),
                 (13, versions(&[L4], &[G3], false, registry)),
+                (14, versions(&[L4], &[G3], false, registry)),
+                (15, versions(&[L5], &[G3], false, registry)),
             ] {
                 let mut v = v;
-                if expected == 13 {
-                    v.history = [H2].into();
+                match expected {
+                    13 => v.history = [H2].into(),
+                    14 | 15 => v.history = [H3].into(),
+                    _ => {}
                 }
                 assert_eq!(v.fitting(), [expected], "{v:?}");
                 assert!(v.misfit().is_none());
@@ -443,11 +552,11 @@ mod tests {
             .map(|r| r[..5].to_vec())
             .collect();
         assert_eq!(rows, listed);
-        let registries: Vec<Vec<String>> = (1..=3)
+        let registries: Vec<Vec<String>> = (1..=4)
             .map(|c| vec![format!("v1alpha{c}"), registry_versions(c).join("、")])
             .collect();
         assert_eq!(registries, section("登録台帳の版"));
-        assert!(registry_versions(4).is_empty());
+        assert!(registry_versions(5).is_empty());
         let rebuilds: Vec<(String, String)> = section("再構築報告の版")
             .into_iter()
             .map(|r| (r[0].clone(), r[1].clone()))
@@ -470,10 +579,14 @@ mod tests {
             (5, with_rebuild(&[L3], &[G2], &[REBUILD_V2], &[R2])),
             (11, with_rebuild(&[L4], &[G2], &[REBUILD_V2], &[R3])),
             (13, with_rebuild(&[L4], &[G3], &[REBUILD_V2], &[R3])),
+            (14, with_rebuild(&[L4], &[G3], &[REBUILD_V2], &[R3])),
+            (15, with_rebuild(&[L5], &[G3], &[REBUILD_V2], &[R3])),
         ] {
             let mut v = v;
-            if expected == 13 {
-                v.history = [H2].into();
+            match expected {
+                13 => v.history = [H2].into(),
+                14 | 15 => v.history = [H3].into(),
+                _ => {}
             }
             assert_eq!(v.record_combination(), Some(expected), "{v:?}");
         }
@@ -524,6 +637,9 @@ mod tests {
             versions(&[L4], &[G1], false, &[]),
             versions(&[L4], &[G1], false, &[R1]),
             versions(&[L3], &[G3], false, &[R3]),
+            // loj/v1alpha5 with the earlier history manifests.
+            versions(&[L5], &[], false, &[]),
+            versions(&[L5], &[G3], false, &[R3]),
         ] {
             let why = v.misfit().unwrap_or_else(|| panic!("{v:?} fits"));
             assert!(why.contains("CORE-05"), "{why}");

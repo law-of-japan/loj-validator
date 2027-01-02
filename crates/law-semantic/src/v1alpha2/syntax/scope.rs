@@ -29,13 +29,14 @@ use std::sync::LazyLock;
 
 const IROHA: &str = "イロハニホヘトチリヌルヲワカヨタレソツネナラムウヰノオクヤマケフコエテアサキユメミシヱヒモセス";
 const ARTICLE: usize = 6;
+const ITEM: usize = 8;
 
 /// The version of the rules of TYPE-07.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Rules {
     /// common/v1alpha2.
     V2,
-    /// common/v1alpha3.
+    /// common/v1alpha3 and later.
     V3,
 }
 
@@ -169,7 +170,7 @@ fn steps(text: &str) -> (Vec<Step>, &str) {
             let (level, kind) = match &c[2] {
                 "条" | "條" => (ARTICLE, "article"),
                 "項" => (7, "paragraph"),
-                "号" | "號" => (8, "item"),
+                "号" | "號" => (ITEM, "item"),
                 unit => match division(unit) {
                     Some(d) => d,
                     None => break,
@@ -555,6 +556,27 @@ fn align_with(
                 .is_some_and(|(s, e)| within_range(n, s, e))
         })
     };
+    // common/v1alpha4: whether a range of deleted items (DISP-02, loj/v1alpha5)
+    // holds the item that `steps` name. No earlier version has such a node.
+    let in_deleted_items = |steps: &[Step]| {
+        let Some((last, above)) = steps.split_last().filter(|(s, _)| s.level == ITEM) else {
+            return false;
+        };
+        ids().iter().any(|id| {
+            let range = match node_segments(id).as_slice() {
+                [.., "item", range] => range.split_once(':').map(|ends| (*range, ends)),
+                _ => None,
+            };
+            range.is_some_and(|(range, (start, end))| {
+                let mut steps = above.to_vec();
+                steps.push(Step {
+                    level: ITEM,
+                    segments: vec!["item".into(), range.into()],
+                });
+                within_range(&last.segments[1], start, end) && matches(&steps, id, false)
+            })
+        })
+    };
     let mut named = vec![false; nodes.len()];
     let (mut error, mut unknown) = (false, false);
     for part in &parts {
@@ -568,6 +590,10 @@ fn align_with(
                     }
                 }
                 if found {
+                    continue;
+                }
+                if rules == Rules::V3 && in_deleted_items(steps) {
+                    unknown = true;
                     continue;
                 }
                 // One article of a deleted range is named by number but
@@ -656,7 +682,7 @@ fn align_with(
                         found = true;
                     }
                 }
-                error |= !found;
+                error |= !found && !in_deleted_items(steps);
             }
             Part::Opaque => unknown = true,
         }

@@ -4,12 +4,14 @@
 use super::{
     glyphs::{self, Field, NodeText},
     history::{self, list},
-    json, Check, Class, Findings, HashMap, HashSet, Loaded, Path, Value, EVIDENCE, HISTORY_V2, SM,
+    json, Check, Class, Findings, HashMap, HashSet, Loaded, Path, Value, EVIDENCE, SM,
 };
 use crate::common::{documents::DocumentPaths, Diagnostic, MAX_FILE_BYTES};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+/// The version the findings are written with; a Record of a later common
+/// version has them reported under that one (see `check_with_fetch`).
 pub(super) const COMMON: &str = "common/v1alpha3";
 const COLL: &str = "loj-collation/v1alpha1";
 
@@ -679,13 +681,13 @@ pub(super) fn check(
         // of the revision is undetermined (`unprocessableCollation`).
         let mut unprocessable = matches!(doc, Optional::Unprocessable);
         if let Optional::Read(d) = &doc {
-            if h["schemaVersion"] != HISTORY_V2 {
+            if !super::since_v2(h) {
                 f.note(
                     SM,
                     Class::Undetermined,
                     "CORE-05",
                     COMMON,
-                    "Collation requires combination 13",
+                    "Collation requires a combination with loj-history/v1alpha2 or later",
                     &file,
                     "",
                 );

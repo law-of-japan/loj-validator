@@ -80,10 +80,10 @@ impl Findings {
                     && d.class == Class::Undetermined
                     && !(matches!(
                         d.schema_version.as_str(),
-                        "loj-history/v1alpha1" | "loj-history/v1alpha2"
+                        "loj-history/v1alpha1" | "loj-history/v1alpha2" | "loj-history/v1alpha3"
                     ) && matches!(d.rule.as_str(), "HIST-06" | "HIST-12"))
                     // CLREF-03: the recheck of later revisions only warns.
-                    && d.code != crate::xref::LATER_REVISION
+                    && !d.code.ends_with(crate::xref::LATER_REVISION)
             })
         {
             ResultValue::Incomplete
@@ -168,6 +168,7 @@ pub fn common_type_rule(schema_path: &str) -> Option<(Check, &'static str)> {
         "TimePoint" | "Calc" | "Delegation" | "DeterminedBy" | "SameAs" | "date" => {
             (Check::HISTORY_STRUCTURE, "TIME-01")
         }
+        "PreviousTerm" => (Check::HISTORY_STRUCTURE, "TIME-08"),
         "RecordRef" | "recordId" | "spaceId" => (Check::EVIDENCE, "TYPE-01"),
         "Source" => (Check::EVIDENCE, "TYPE-02"),
         "Evidence" | "evidenceList" => (Check::EVIDENCE, "TYPE-03"),
@@ -242,7 +243,7 @@ mod tests {
             Check::CLAUSE_REFERENCE,
             Diagnostic::error("CLREF-03", "common/v1alpha3", "later revision")
                 .with_class(Class::Undetermined)
-                .with_code(crate::xref::LATER_REVISION),
+                .with_code(&format!("common/v1alpha4{}", crate::xref::LATER_REVISION)),
         );
         assert_eq!(f.result(Check::CLAUSE_REFERENCE), ResultValue::Pass);
         f.note(

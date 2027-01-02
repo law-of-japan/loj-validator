@@ -1,5 +1,6 @@
 //! L4 (common/v1alpha1 XREF-01..03): relationResolution, relationConsistency
 //! and timeConsistency over the registry and several law repositories.
+use crate::common::combination::since_v3;
 use crate::common::findings::Findings;
 use crate::common::time::fixed_day;
 use crate::common::{Check, Class, Report, COMMON};
@@ -16,7 +17,6 @@ const RES: Check = Check::RELATION_RESOLUTION;
 const CON: Check = Check::RELATION_CONSISTENCY;
 const TIME: Check = Check::TIME_CONSISTENCY;
 const DISPLAY: Check = Check::DISPLAY_CONSISTENCY;
-const V3: &str = "common/v1alpha3";
 
 pub fn check_with_space(
     registry_dir: &Path,
@@ -124,9 +124,10 @@ pub fn check_with_space(
     } else {
         Some(unread.join("; "))
     };
-    // CORE-05 of common/v1alpha3: when the inputs fit no one combination, the
-    // combination is decided per Record, if a Record has one of common/v1alpha3
-    // (11 or 13) or none has any (a registry of mixed versions among others).
+    // CORE-05 from common/v1alpha3 on: when the inputs fit no one combination,
+    // the combination is decided per Record, if a Record has one of these
+    // common versions (11 or later) or none has any (a registry of mixed
+    // versions among others).
     // - A Record that fits none is unprocessable alone: its own judgments are
     //   left undetermined and the others go on, reading it neither as a
     //   counterpart nor as a target.
@@ -137,7 +138,7 @@ pub fn check_with_space(
     let mut misfits = Vec::new();
     let mut unjudged = std::collections::BTreeSet::new();
     // The common version of the diagnostics of a Record judged by its own
-    // combination (11 or 13). With one combination of all inputs, every Record
+    // combination (11 or later). With one combination of all inputs, every Record
     // is judged by the common version of that combination.
     let mut commons: BTreeMap<String, &'static str> = BTreeMap::new();
     let why = match why {
@@ -151,14 +152,14 @@ pub fn check_with_space(
                 v.registry.clone_from(&reg.versions);
                 per_record.push((id.clone(), v.record_common()));
             }
-            if per_record.iter().any(|(_, c)| *c == Some(V3))
+            if per_record.iter().any(|(_, c)| c.is_some_and(since_v3))
                 || (!per_record.is_empty() && per_record.iter().all(|(_, c)| c.is_none()))
             {
                 for (id, common) in per_record {
                     match common {
                         None => misfits.push(id),
-                        Some(V3) => {
-                            commons.insert(id, V3);
+                        Some(common) if since_v3(common) => {
+                            commons.insert(id, common);
                         }
                         Some(_) => {
                             unjudged.insert(id);
@@ -172,18 +173,16 @@ pub fn check_with_space(
         }
         why => why,
     };
-    if why.is_none()
-        && misfits.is_empty()
-        && unjudged.is_empty()
-        && versions.record_common() == Some(V3)
-    {
-        for id in manifests.keys() {
-            commons.insert(id.clone(), V3);
+    if why.is_none() && commons.is_empty() && misfits.is_empty() && unjudged.is_empty() {
+        if let Some(common) = versions.record_common().filter(|c| since_v3(c)) {
+            for id in manifests.keys() {
+                commons.insert(id.clone(), common);
+            }
         }
     }
     for id in &misfits {
         unprocessable.insert(id.clone());
-        if let Some((path, _)) = manifests.remove(id) {
+        if let Some((path, h)) = manifests.remove(id) {
             for c in categories() {
                 f.incomplete.insert(c);
             }
@@ -192,7 +191,8 @@ pub fn check_with_space(
                     c,
                     crate::common::Diagnostic::error(
                         "CORE-05",
-                        "common/v1alpha3",
+                        crate::repository::rules_common(Path::new(&path), &h)
+                            .unwrap_or(crate::common::combination::COMMON_V3),
                         format!(
                             "the files of Record {id} ({path}) fit no combination of the CORE-05 table"
                         ),
@@ -382,7 +382,7 @@ fn display_numbers(
                 DISPLAY,
                 Class::Undetermined,
                 "XREF-05",
-                COMMON,
+                common,
                 "package could not be read for display comparison",
                 &path,
                 "/law/number",
@@ -408,7 +408,7 @@ fn display_numbers(
                 DISPLAY,
                 Class::Warning,
                 "XREF-05",
-                COMMON,
+                common,
                 "law.number differs from the adopted number claim",
                 &path,
                 "/law/number",
@@ -450,12 +450,13 @@ fn promulgated_consistency(
         }
         for record in records.keys() {
             let file = format!("{}/history.yaml", manifests[*record].0);
+            let common = commons.get(*record).copied().unwrap_or(COMMON);
             if records.values().any(|days| days.contains(&None)) {
                 f.note(
                     TIME,
                     Class::Undetermined,
                     "XREF-06",
-                    COMMON,
+                    common,
                     format!("promulgation of {origin} is not fixed in all Records"),
                     &file,
                     "/relations",
@@ -473,7 +474,7 @@ fn promulgated_consistency(
                 f.error(
                     TIME,
                     "XREF-06",
-                    COMMON,
+                    common,
                     format!("promulgation of {origin} differs across Records"),
                     &file,
                     "/relations",
@@ -534,6 +535,15 @@ impl Subject<'_> {
         for (ptr, point) in points {
             if let Some(record) = point.pointer("/determinedBy/record") {
                 endpoints.push((format!("{ptr}/determinedBy/record"), record, false));
+            }
+        }
+        // TIME-08: the law that replaced an earlier term, and the one that
+        // determined it, are read as `determinedBy` is.
+        for (ptr, item) in crate::repository::history::previous_terms(h) {
+            for path in ["changedBy/record", "time/determinedBy/record"] {
+                if let Some(record) = item.pointer(&format!("/{path}")) {
+                    endpoints.push((format!("{ptr}/{path}"), record, false));
+                }
             }
         }
         for (ptr, rref, confirmed) in endpoints {
@@ -679,7 +689,8 @@ impl Subject<'_> {
         crate::repository::history::time_points(self.h, String::new(), &mut tps);
         for (ptr, tp) in tps {
             let s = &tp["sameAs"];
-            if !s.is_object() {
+            // TIME-08: only the current term is compared with other times.
+            if !s.is_object() || ptr.contains("/previousTerms/") {
                 continue;
             }
             let rev = s["revision"].as_str().unwrap_or("");

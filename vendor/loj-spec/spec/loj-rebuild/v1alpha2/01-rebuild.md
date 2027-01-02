@@ -31,7 +31,7 @@
 ## REB-04 原典資料の事前の確認
 
 - 再構築に使う原典資料（e-Govのデータ、官報等）について、旧字体・異体字・異体字セレクタをどこまで保持しているかを、再構築を始める前に確かめる。
-- 使う資料はSourceとして記録し、その内容を固定することを推奨する（SHOULD）。固定の手段は、Recordのファイルの組（[規範仕様の入口](../../README.md#組み合わせて使える版)）の共通の型のSourceによる。共通の型のv1alpha2（組3・5）では`fixed`（[TYPE-02](../../common/v1alpha2/05-types.md#type-02-source)）、v1alpha3（組11・13）では、LoJの外の資料は`artifacts`、LoJの中の資料は`fixed`（[TYPE-02](../../common/v1alpha3/05-types.md#type-02-source)）である。
+- 使う資料はSourceとして記録し、その内容を固定することを推奨する（SHOULD）。固定の手段は、Recordのファイルの組（[規範仕様の入口](../../README.md#組み合わせて使える版)）の共通の型のSourceによる。共通の型のv1alpha2（組3・5）では`fixed`（[TYPE-02](../../common/v1alpha2/05-types.md#type-02-source)）、v1alpha3以後（組11・13〜15）では、LoJの外の資料は`artifacts`、LoJの中の資料は`fixed`（[TYPE-02](../../common/v1alpha3/05-types.md#type-02-source)）である。
 - 文字情報の保持を確かめていない資料から起こした本文は、その資料の性質をSourceの`glyphPreservation`に記録し、資料を確かめた根拠を再構築報告の`sourceChecks`に記録する。原典どおりと主張しないことは、[REBR-03](02-report.md)による。
 
 ## REB-05 原典の入手経路と記録

@@ -71,6 +71,7 @@ fn run(case: &Value, checks: &[Check], suite: &str) -> Actual {
         "package" => {
             use law_semantic::v1alpha2::{check_with_fallback, Version};
             let fallback = match suite {
+                "loj/v1alpha5" => Version::V1alpha5,
                 "loj/v1alpha4" => Version::V1alpha4,
                 "loj/v1alpha3" => Version::V1alpha3,
                 "loj/v1alpha2" => Version::V1alpha2,
@@ -531,7 +532,7 @@ fn problems(case: &Value, expected: &Value, actual: &Actual) -> Vec<String> {
 
 /// VAL-03: a change check records with `target` the `base` and legacy
 /// boundary it was given, as `base` and `legacyBoundary`, where the report
-/// schema has them (common/v1alpha3). The common/v1alpha1 suite's reports
+/// schema has them (common/v1alpha3 and v1alpha4). The common/v1alpha1 suite's reports
 /// keep the `target` of its schema.
 fn change_target(case: &Value, suite: &str, report: &Value) -> Vec<String> {
     let input = &case["input"];
@@ -542,7 +543,7 @@ fn change_target(case: &Value, suite: &str, report: &Value) -> Vec<String> {
     {
         problems.push(format!("target has no commit: {target}"));
     }
-    // A report with a diagnostic of common/v1alpha3 is of that version and
+    // A report with a diagnostic of the suite's version is of that version and
     // must record the range; one without may still be (a commit compared
     // under its rules, which the report does not show), so a value recorded
     // there must be the one given. a_change_check_records_its_base_and_legacy_boundary
@@ -551,10 +552,12 @@ fn change_target(case: &Value, suite: &str, report: &Value) -> Vec<String> {
         .as_array()
         .unwrap()
         .iter()
-        .any(|d| d["schemaVersion"] == "common/v1alpha3");
+        .any(|d| d["schemaVersion"] == suite);
     for (given, recorded) in [("base", "base"), ("legacyBoundary", "legacyBoundary")] {
         let want = match suite {
-            "common/v1alpha3" if v3 || target.get(recorded).is_some() => input.get(given),
+            "common/v1alpha3" | "common/v1alpha4" if v3 || target.get(recorded).is_some() => {
+                input.get(given)
+            }
             _ => None,
         };
         if target.get(recorded) != want {
@@ -572,10 +575,13 @@ fn change_target(case: &Value, suite: &str, report: &Value) -> Vec<String> {
 const SUITE_ROWS: &[(&str, &[u8])] = &[
     ("common/v1alpha1", &[1, 4]),
     ("common/v1alpha3", &[11, 13]),
+    ("common/v1alpha4", &[14, 15]),
     ("loj/v1alpha2", &[1, 4]),
     ("loj/v1alpha3", &[3, 5]),
     ("loj/v1alpha4", &[11, 13]),
+    ("loj/v1alpha5", &[15]),
     ("loj-history/v1alpha1", &[1, 4]),
+    ("loj-history/v1alpha3", &[14, 15]),
     ("loj-collation/v1alpha1", &[13]),
     ("loj-glyphs/v1alpha1", &[1]),
     ("loj-glyphs/v1alpha2", &[4]),
@@ -659,13 +665,16 @@ const SUITES: &[&str] = &[
     "v1alpha2",
     "v1alpha3",
     "v1alpha4",
+    "v1alpha5",
     "common/v1alpha1",
     "common/v1alpha3",
+    "common/v1alpha4",
     "loj-collation/v1alpha1",
     "loj-glyphs/v1alpha1",
     "loj-glyphs/v1alpha2",
     "loj-glyphs/v1alpha3",
     "loj-history/v1alpha1",
+    "loj-history/v1alpha3",
     "loj-registry/v1alpha1",
     "loj-registry/v1alpha2",
     "loj-registry/v1alpha3",
@@ -679,6 +688,11 @@ fn suite(name: &str) {
     let report_schema = law_semantic::common::validator(
         if matches!(
             name,
+            "v1alpha5" | "common/v1alpha4" | "loj-history/v1alpha3"
+        ) {
+            include_str!("../../../vendor/loj-spec/schemas/common/v1alpha4/report.schema.json")
+        } else if matches!(
+            name,
             "v1alpha4" | "common/v1alpha3" | "loj-collation/v1alpha1" | "loj-glyphs/v1alpha3"
         ) {
             include_str!("../../../vendor/loj-spec/schemas/common/v1alpha3/report.schema.json")
@@ -687,9 +701,10 @@ fn suite(name: &str) {
         } else {
             include_str!("../../../vendor/loj-spec/schemas/common/v1alpha1/report.schema.json")
         },
-        &[include_str!(
-            "../../../vendor/loj-spec/schemas/common/v1alpha3/types.schema.json"
-        )],
+        &[
+            include_str!("../../../vendor/loj-spec/schemas/common/v1alpha3/types.schema.json"),
+            include_str!("../../../vendor/loj-spec/schemas/common/v1alpha4/types.schema.json"),
+        ],
     );
     let mut results = Vec::new();
     let mut failures = Vec::new();
@@ -755,6 +770,18 @@ fn collation_v1alpha1() {
 #[test]
 fn package_v1alpha4() {
     suite("v1alpha4");
+}
+#[test]
+fn package_v1alpha5() {
+    suite("v1alpha5");
+}
+#[test]
+fn common_v1alpha4() {
+    suite("common/v1alpha4");
+}
+#[test]
+fn history_v1alpha3() {
+    suite("loj-history/v1alpha3");
 }
 #[test]
 fn common_v1alpha3() {
@@ -875,7 +902,7 @@ fn the_rows_processed_decide_the_combination_of_a_record() {
 fn only_rows_of_the_table_restrict_the_checks() {
     use law_semantic::checks::with_combinations;
     assert_eq!(with_combinations(&[1, 13], || 1), Some(1));
-    for rows in [&[][..], &[2], &[6], &[7], &[8], &[12], &[0], &[11, 14]] {
+    for rows in [&[][..], &[2], &[6], &[7], &[8], &[12], &[0], &[11, 16]] {
         assert_eq!(with_combinations(rows, || ()), None, "{rows:?}");
     }
 }

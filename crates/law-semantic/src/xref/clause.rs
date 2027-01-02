@@ -4,10 +4,9 @@ use crate::common::{documents::DocumentPaths, Diagnostic, ResultValue};
 use crate::repository::history::{package_path, valid_revision_id};
 use std::collections::BTreeSet;
 
+/// The versions that introduced clause references, cited for a Record that no
+/// combination of theirs or later has.
 const SV: &str = "common/v1alpha3";
-/// The `loj` version of the combinations whose rules judge clause references
-/// (11 and 13): a candidate package of another version is unprocessable
-/// (CORE-05), as its AST is not read by the rules of the referring Record.
 const LOJ: &str = "loj/v1alpha4";
 
 /// Why a package gives no AST: the result of a mark whose candidate it is,
@@ -30,6 +29,12 @@ pub(super) fn load(manifests: &BTreeMap<String, (String, Value)>, packages: &mut
         let Ok(mut paths) = DocumentPaths::new(&Path::new(dir).join("history.yaml")) else {
             continue;
         };
+        // VAL-04: the version of a package whose own one cannot be read.
+        let common = crate::repository::versions(Path::new(dir), h)
+            .ok()
+            .and_then(|v| v.record_common());
+        let fallback = Version::parse(crate::common::combination::newest_with(common).loj)
+            .unwrap_or_else(crate::v1alpha2::newest_version);
         for rev in list(&h["revisions"]) {
             if crate::cancellation::checkpoint() {
                 return;
@@ -43,7 +48,7 @@ pub(super) fn load(manifests: &BTreeMap<String, (String, Value)>, packages: &mut
             let Ok(path) = paths.resolve_yaml(&package_path(rev)) else {
                 continue;
             };
-            let pkg = check_with_budget(&path, &[Check::L1], Version::V1alpha4, &mut budget);
+            let pkg = check_with_budget(&path, &[Check::L1], fallback, &mut budget);
             let version = crate::common::load_yaml(&path).version("loj/");
             // VAL-04: a package whose version this checker does not process
             // is unprocessable; its own diagnostic gives the reason.
@@ -161,14 +166,31 @@ fn before<'a>(
 }
 
 impl Subject<'_> {
+    /// The common version of the clause-reference rules this Record is judged by.
+    fn clause_common(&self) -> &'static str {
+        Some(self.common).filter(|c| since_v3(c)).unwrap_or(SV)
+    }
+
+    /// The `loj` version of this Record's combination, which is that of its
+    /// own packages: a candidate package of another version is unprocessable
+    /// (CORE-05), as its AST is not read by the rules of the referring Record.
+    fn loj(&self, packages: &Packages) -> &'static str {
+        packages
+            .iter()
+            .filter(|((record, _), _)| record == self.this)
+            .find_map(|(_, package)| package.version)
+            .unwrap_or(LOJ)
+    }
+
     pub(super) fn clauses(&self, packages: &Packages, f: &mut Findings) -> Vec<Value> {
+        let sv = self.clause_common();
         let mut entries = Vec::new();
         if !self.h["revisions"].is_array() {
             f.note(
                 CLAUSE,
                 Class::Undetermined,
                 "XREF-04",
-                SV,
+                sv,
                 "Cannot enumerate source revisions",
                 &self.file,
                 "/revisions",
@@ -192,7 +214,7 @@ impl Subject<'_> {
                     CLAUSE,
                     Class::Undetermined,
                     "XREF-04",
-                    SV,
+                    sv,
                     format!("Cannot inspect source revision {}", rev["id"]),
                     &self.file,
                     "/revisions",
@@ -237,7 +259,7 @@ impl Subject<'_> {
                             CLAUSE,
                             class,
                             rule,
-                            SV,
+                            sv,
                             format!("{target}: {result}"),
                             &self.file,
                             "/revisions",
@@ -255,7 +277,7 @@ impl Subject<'_> {
                         CLAUSE,
                         Class::Warning,
                         "CLREF-03",
-                        SV,
+                        sv,
                         format!("{target}: {warning}"),
                         &self.file,
                         "/revisions",
@@ -266,9 +288,9 @@ impl Subject<'_> {
                 for why in out.undetermined {
                     f.push(
                         CLAUSE,
-                        Diagnostic::error("CLREF-03", SV, format!("{target}: {why}"))
+                        Diagnostic::error("CLREF-03", sv, format!("{target}: {why}"))
                             .with_class(Class::Undetermined)
-                            .with_code(LATER_REVISION)
+                            .with_code(&format!("{sv}{LATER_REVISION}"))
                             .at_pointer(&self.file, "/revisions"),
                     );
                 }
@@ -288,6 +310,7 @@ impl Subject<'_> {
         packages: &Packages,
         out: &mut Outcome,
     ) -> (&'static str, &'static str) {
+        let (sv, loj) = (self.clause_common(), self.loj(packages));
         let (dest, node) = target
             .split_once('#')
             .map_or((target, None), |(d, n)| (d, Some(n)));
@@ -298,7 +321,7 @@ impl Subject<'_> {
         let record = match self.reg.trace(
             &json!({"id":id}),
             Some(&mut out.records),
-            registry::aliases_resolve(SV),
+            registry::aliases_resolve(sv),
         ) {
             Resolution::Resolved(id) => id,
             Resolution::Candidates(ids) => {
@@ -409,15 +432,15 @@ impl Subject<'_> {
             let Some(package) = packages.get(&key) else {
                 return ("unavailable", false);
             };
-            if let Some(version) = package.version.filter(|v| *v != LOJ) {
+            if let Some(version) = package.version.filter(|v| *v != loj) {
                 if let Some(reasons) = reasons {
                     reasons.push((
                         key.clone(),
                         Diagnostic::error(
                             "CORE-05",
-                            SV,
+                            sv,
                             format!(
-                                "version package {record}/{id} is {version}, not {LOJ} of the referring Record's combination"
+                                "version package {record}/{id} is {version}, not {loj} of the referring Record's combination"
                             ),
                         ),
                     ));
@@ -442,7 +465,7 @@ impl Subject<'_> {
             let (result, deleted) = inspect(id, Some(&mut reasons));
             results.insert(result);
             if deleted {
-                out.warnings.push(format!("deleted article in {id}"));
+                out.warnings.push(format!("deleted provision in {id}"));
             }
         }
         out.reasons = reasons;
@@ -493,9 +516,9 @@ impl Subject<'_> {
     }
 }
 
-/// The code of the undetermined notes of the CLREF-03 recheck of later
+/// The end of the code (after the common version) of the undetermined notes of the CLREF-03 recheck of later
 /// revisions, which VAL-04 does not count in the result of the category.
-pub(crate) const LATER_REVISION: &str = "common/v1alpha3/clref-03/later-revision";
+pub(crate) const LATER_REVISION: &str = "/clref-03/later-revision";
 
 #[test]
 fn split_outcomes_do_not_warn_and_unknown_upper_bounds_stop_later_checks() {

@@ -4,8 +4,8 @@
 //! The two versions have the same rules and the same schema apart from the
 //! `schemaVersion` value; they differ in the combinations they belong to
 //! (REB-01): v1alpha1 with `loj/v1alpha2` packages (common/v1alpha1),
-//! v1alpha2 with `loj/v1alpha3` (common/v1alpha2) or `loj/v1alpha4`
-//! (common/v1alpha3). The rules are written once, with the v1alpha1 names,
+//! v1alpha2 with `loj/v1alpha3` (common/v1alpha2), `loj/v1alpha4`
+//! (common/v1alpha3 or v1alpha4) or `loj/v1alpha5` (common/v1alpha4). The rules are written once, with the v1alpha1 names,
 //! and the diagnostics are named after the version read (see [`relabel`]).
 use crate::common::findings::{common_type_rule, Findings};
 use crate::common::{load_yaml, Check, Class, Loaded, COMMON};
@@ -45,17 +45,18 @@ fn validator(version: &str) -> &'static jsonschema::Validator {
 
 /// The common-type version of the combinations a rebuild report v1alpha2
 /// belongs to, from the version of the packages read with it: rows with
-/// `loj/v1alpha3` use common/v1alpha2, rows with `loj/v1alpha4`
-/// common/v1alpha3. Without a readable package, common/v1alpha2 is assumed.
+/// `loj/v1alpha3` use common/v1alpha2, rows with `loj/v1alpha4` or later
+/// that of the Record (common/v1alpha3 or later). Without a readable
+/// package, common/v1alpha2 is assumed.
 fn common_v2(repo: &Path, h: Option<&Value>) -> &'static str {
-    let v4 = h
-        .and_then(|h| crate::repository::versions(repo, h).ok())
-        .is_some_and(|v| v.loj.contains(crate::v1alpha2::SCHEMA_VERSION_V4));
-    if v4 {
-        "common/v1alpha3"
-    } else {
-        "common/v1alpha2"
-    }
+    use crate::v1alpha2::{SCHEMA_VERSION_V4, SCHEMA_VERSION_V5};
+    h.filter(|h| {
+        crate::repository::versions(repo, h)
+            .is_ok_and(|v| v.loj.contains(SCHEMA_VERSION_V4) || v.loj.contains(SCHEMA_VERSION_V5))
+    })
+    .map_or("common/v1alpha2", |h| {
+        crate::repository::rules_common(repo, h).unwrap_or("common/v1alpha3")
+    })
 }
 
 /// Name the diagnostics found from index `from` on after the rebuild
@@ -196,7 +197,7 @@ fn load(repo: &Path, f: &mut Findings) -> Option<Value> {
         f.push(
             RB,
             // VAL-04: the newest rebuild-report version of the combinations
-            // of common/v1alpha3, as the file's own version cannot be read.
+            // of the newest common version, as the file's own version cannot be read.
             crate::common::Diagnostic::error("REBR-01", REBUILD_V2, "unsupported schemaVersion")
                 .with_code("loj-rebuild/v1alpha2/unsupported-version")
                 .at_pointer(FILE, "/schemaVersion"),

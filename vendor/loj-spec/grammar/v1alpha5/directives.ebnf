@@ -1,0 +1,43 @@
+(* ISO-style EBNF for loj/v1alpha5 markers. Applied only in MD-01 eligible regions; no line ending here.
+   Attribute order is free (DIR-01); the alternatives below list the permitted sets, not an order. *)
+marker = open | close ;
+open = "<!-- loj:", (paragraph | item | subitem | list | table | row | cell | amendment
+                    | "amendment-content" | "preamble" | "enact-statement" | "toc" | heading | figure), " -->" ;
+paragraph = "paragraph", space, attrs(number_attr, [numbering_attr], [caption_attr], [display_length_attr], [status_attr]) ;
+item = "item", space, (attrs(number_attr, [display_length_attr], [status_attr])
+                       | attrs(range_attr, [display_length_attr], status_attr)) ;   (* DISP-02: a range only with status=deleted *)
+list = "list", space, number_attr ;   (* LIST-01: the order among sibling lists; no display number *)
+subitem = "subitem", space, attrs(level_attr, number_attr, [display_length_attr], [status_attr]) ;
+table = "table", space, number_attr ;
+row = "row", space, attrs(key_attr, [role_attr]) ;
+role_attr = "role=header" ;
+cell = "cell", [space, (rowspan_attr | colspan_attr | attrs(rowspan_attr, colspan_attr))] ;
+amendment = "amendment", space, attrs(number_attr, [instruction_attr]) ;   (* AMEND-01; "amendment-content" has no attributes *)
+heading = "heading", space, (attrs(kind_attr, number_attr) | attrs(group_kind_attr, "numbering=none")) ;
+          (* HEAD-05, HEAD-06 (no number): applies to the heading on the next line; no close *)
+figure = "figure", space, number_attr ;   (* FIG-01: the place of a figure; the order among sibling figures; no close *)
+kind_attr = group_kind_attr | "kind=article" ;
+group_kind_attr = "kind=", ("part" | "chapter" | "section" | "subsection" | "division") ;
+close = "<!-- loj:end-", ("paragraph" | "item" | "subitem" | "list" | "table" | "row" | "cell" | "amendment"
+                         | "amendment-content" | "preamble" | "enact-statement" | "toc"), " -->" ;
+(* attrs(a, b, ...) = the listed attributes in any order, each once, separated by one space;
+   optional ones may be absent. A cell without attributes is "<!-- loj:cell -->" (DIR-01). *)
+number_attr = "number=", number ;
+range_attr = "number=", number, ":", number ;
+status_attr = "status=deleted" ;   (* DISP-02: the only value; omit it otherwise *)
+numbering_attr = "numbering=", ("explicit" | "implicit") ;
+caption_attr = "caption=present" ;   (* PARA-02: the only value; omit the attribute when there is no caption *)
+instruction_attr = "instruction=implicit" ;   (* AMEND-01: the only value; omit it when the amendment has an instruction *)
+level_attr = "level=", (nonzero | "10") ;
+display_length_attr = "display-length=", nonzero, [digit] ;   (* DISP-01: code points of a display number with no separator after it *)
+key_attr = "key=", crockford, crockford, crockford, crockford ;
+rowspan_attr = "rowspan=", span ;
+colspan_attr = "colspan=", span ;
+span = ("2" | "3" | "4" | "5" | "6" | "7" | "8" | "9") | (nonzero, digit, {digit}) ;
+number = component, {"-", component} ;
+component = nonzero, [digit, [digit, [digit]]] ;
+nonzero = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
+digit = "0" | nonzero ;
+crockford = digit | "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "j" | "k" | "m" | "n"
+          | "p" | "q" | "r" | "s" | "t" | "v" | "w" | "x" | "y" | "z" ;
+space = " " ;
